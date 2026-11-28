@@ -11,7 +11,7 @@
 'use strict';
 
 const TREE = 100, GHOST = 50, STAMP = 1000, CARD = 10, CARD_EATS = STAMP * CARD;
-// A claim's count (supabase/eater-claims.sql mirrors checkedEaten): a run's Lemons and Meat count up to CLAIM_CAP a minute. The fastest real
+// A claim's count (supabase/eater-claims-any-potion.sql mirrors checkedEaten): a run's potions and food count up to CLAIM_CAP a minute. The fastest real
 // drinking on record is 41 Lemons in 5.55 minutes (7.4 a minute, the 2026-10-31 Tomb replay) and All time's usual is about 440 an hour
 // (7.3 a minute), so 20 leaves room for two potions on the go and then some. CLAIM_SLACK_MIN: how late a run's first save can be
 const CLAIM_CAP = 20, CLAIM_SLACK_MIN = 5;
@@ -70,13 +70,15 @@ function trailOf(maps, favId, newestId, max) {
 function podiumOf(tops) {
   return [[1, 2], [0, 1], [2, 3]].filter(([i]) => tops && tops[i]).map(([i, place]) => ({ id: tops[i].id, n: tops[i].n, place }));
 }
+// what stamps the card: any potion or food (client ids 2000000 to 2029999), not ammo, coupons or map tricks
+const isPotion = id => +id >= 2000000 && +id < 2030000;
 // what a claim may count, from saved runs as the database holds them (created_at is the database's own clock, at a run's first save).
 // A run counts when it gained EXP and has active minutes. Its time runs from its start, but never from before the run before it ended
 // (runs can't overlap) nor from more than slackMin before it was first saved (a run saved while it happened was saved in its first
-// minutes; one pasted in afterwards gets the slack and no more), up to its end or now. Lemons and Meat count up to cap a minute of that.
-// o: { lemon, meat, cap, slackMin, now }. Returns { eaten, hours, runs, perHour, top3 } (top3: what the three biggest runs added)
+// minutes; one pasted in afterwards gets the slack and no more), up to its end or now. Potions and food count up to cap a minute of that.
+// o: { cap, slackMin, now }. Returns { eaten, hours, runs, perHour, top3 } (top3: what the three biggest runs added)
 function checkedEaten(rows, o) {
-  const slack = o.slackMin * 60000, ids = o.lemon.concat(o.meat), each = [];
+  const slack = o.slackMin * 60000, each = [];
   const runs = rows.map(r => ({ r, a: Date.parse(r.started_at), b: Math.min(Date.parse(r.ended_at), o.now), c: Date.parse(r.created_at) }))
     .filter(x => x.r.exp > 0 && x.r.active_min > 0 && isFinite(x.a) && isFinite(x.b) && isFinite(x.c))
     .sort((p, q) => p.a - q.a || p.c - q.c);
@@ -86,7 +88,7 @@ function checkedEaten(rows, o) {
     end = Math.max(end, x.b);
     if (!(m > 0)) continue;
     let ate = 0;
-    for (const p of x.r.potions || []) if (ids.includes(+p.id) && p.used > 0) ate += +p.used;
+    for (const p of x.r.potions || []) if (isPotion(p.id) && p.used > 0) ate += +p.used;
     const n = Math.min(Math.floor(ate), Math.floor(o.cap * m));
     eaten += n; mins += m; each.push(n);
   }
@@ -300,15 +302,17 @@ function build({ el, pics, mapName, mobName, sprites, mesos, claims }) {
     low.replaceChildren(...G.low.flatMap(ghost));
   }
   function drawTab(L) {
-    const lemon = L.lemon, meat = L.meat, eaten = lemon.used + meat.used, thirst = L.thirst, best = L.best && L.best.lemons;
-    const key = JSON.stringify([lemon.used, lemon.bought, lemon.spent, meat.used, meat.bought, meat.spent, L.first, thirst, best && best.v]);
+    const lemon = L.lemon, meat = L.meat, other = L.other, thirst = L.thirst, best = L.best && L.best.lemons;
+    const key = JSON.stringify([lemon.used, lemon.bought, lemon.spent, meat.used, meat.bought, meat.spent, other.drinks, other.bought, other.spent, L.first, thirst, best && best.v]);
     if (key === tabDrew) return;
     tabDrew = key;
     since.textContent = (L.first != null ? 'since ' + day(L.first) + ' · ' : '') + 'only what your runs saw';
     const row = (pic, name, g) => el('tr', {}, el('td', {}, pic ? el('img', { src: pic, alt: '' }) : null, name), el('td', {}, fmt(g.bought)), el('td', {}, fmt(g.used)), el('td', {}, fmt(g.spent)));
-    const spent = lemon.spent + meat.spent;
-    bill.replaceChildren(row(pics.lemon, 'Lemons', lemon), row(pics.meat, 'Meat', meat),
-      el('tr', { class: 'tot' }, el('td', {}, 'Total'), el('td', {}, fmt(lemon.bought + meat.bought)), el('td', {}, fmt(eaten)), el('td', {}, spent ? fmt(spent) : 'On the house')));
+    // everything else that stamps the card gets one row, only once there is some
+    const rest = { used: other.drinks, bought: other.drinks ? other.bought : 0, spent: other.drinks ? other.spent : 0 };
+    const spent = lemon.spent + meat.spent + rest.spent;
+    bill.replaceChildren(row(pics.lemon, 'Lemons', lemon), row(pics.meat, 'Meat', meat), ...(rest.used ? [row(null, 'Other potions', rest)] : []),
+      el('tr', { class: 'tot' }, el('td', {}, 'Total'), el('td', {}, fmt(lemon.bought + meat.bought + rest.bought)), el('td', {}, fmt(lemon.used + meat.used + rest.used)), el('td', {}, spent ? fmt(spent) : 'On the house')));
     spot.el.hidden = !thirst;
     if (thirst) spot.v.textContent = mapName(thirst.id) + ' · ' + fmt(thirst.n) + (thirst.n === 1 ? ' Lemon' : ' Lemons');
     sitting.el.hidden = !best;
@@ -316,13 +320,13 @@ function build({ el, pics, mapName, mobName, sprites, mesos, claims }) {
   }
   // The Frequent Eater card. With claims off it only counts: every 10,000 is a card filled, for nothing. With claims on a full card
   // waits to be claimed, one at a time, and the count of claims (the database's) says which card this is
-  const PER = 'One stamp for every ' + fmt(STAMP) + ' Lemons or Meat. ';
+  const PER = 'One stamp for every ' + fmt(STAMP) + ' potions or food. ';
   const prize = kind => REWARD_N + (kind === 'meat' ? ' Meat' : ' Lemons');
   let pick = 'lemon', busy = false, oops = '', asking = false, lastL = null, lastRows = [];
   function drawCard(L, rows) {
     lastL = L; lastRows = rows || [];
-    const lemon = L.lemon.used, meat = L.meat.used, eaten = lemon + meat, signed = !!(C.on && C.signedIn());
-    const key = JSON.stringify([lemon, meat, C.on, signed, lastRows.map(r => [r.card_no, r.reward, r.created_at]), pick, busy, oops, asking]);
+    const lemon = L.lemon.used, meat = L.meat.used, eaten = lemon + meat + L.other.drinks, signed = !!(C.on && C.signedIn());
+    const key = JSON.stringify([lemon, meat, eaten, C.on, signed, lastRows.map(r => [r.card_no, r.reward, r.created_at]), pick, busy, oops, asking]);
     if (key === cardDrew) return;
     cardDrew = key;
     const filled = C.on ? lastRows.length : Math.floor(eaten / CARD_EATS), S = cardOf(eaten, filled);
