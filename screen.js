@@ -1674,7 +1674,8 @@ function underName(img, q, s, pt) {
 // readRingTip(src, bag, rings): the hovered ring's tooltip over the bag's Deco tab. bag: { win } from the last readBag
 // that found the window (the tooltip can cover its meso box); rings: [{ id, img }] the crate pictures of the rings to
 // check. { ok, id, say: 'sell' | 'worn' | null, why, e, zone } or { ok: false, reason }. Only the left tooltip counts:
-// the compared one (a second square a tooltip to its left, or an orange line above its name) is thrown out
+// the compared one (a second square a tooltip to its left, its orange first line above its name, or a tooltip right of
+// the pointer) is thrown out
 function readRingTip(src, bag, rings) {
   const win = bag && bag.win;
   if (!win || !rings || !rings.length) return { ok: false, reason: 'nothing to check' };
@@ -1689,23 +1690,29 @@ function readRingTip(src, bag, rings) {
   const img = region(src, rx, ry, Math.min(FW, Math.round(pt.x + tw + 20)) - rx, Math.min(FH, Math.round(pt.y + 150 * s)) - ry);
   img.s = s;
   const squares = tipSquares(img, s), tips = [];
-  for (const q of squares) {
-    // the compared tooltip: another square a tooltip to the left, or an orange line two or three lines above the square
-    const leftOf = squares.some(o => o !== q && Math.abs(q.x - o.x - (tw + 5.3 * s)) < 10 * s && Math.abs(q.y - o.y) < 120 * s);
-    let wide = false;
-    for (const k of [2, 3]) {
-      const y1 = q.y - TIP.under * s - (k - 1) * TIP.line * s, y0 = y1 - (TIP.line - 1) * s;
-      const cols = new Set();
-      for (let y = Math.round(y0); y < y1; y++) for (let x = Math.round(q.x - TIP.inset * s); x < q.x - TIP.inset * s + tw; x++) {
-        if (y < img.y || x < img.x || x >= img.x + img.w) continue;
-        const kk = ((y - img.y) * img.w + (x - img.x)) * 4;
-        if (orange(img.data[kk], img.data[kk + 1], img.data[kk + 2])) cols.add(x);
-      }
-      if (cols.size > 120 * s) wide = true;
+  // the compared tooltip's own first line, "Press mouse wheel to compare rings" in orange, k lines above its square: orange
+  // across a good part of the tooltip, thin strokes (a quarter of each column, 0.21 to 0.27 measured) on the tooltip's
+  // dark blue (under 1% light pixels). A hovered ring with no Untradable line has only its name over the square, so those
+  // lines are the bag's item rows or the scene above the tooltip: light slots (13% and up) or solid orange (0.5)
+  const header = (q, k) => {
+    const y1 = q.y - TIP.under * s - (k - 1) * TIP.line * s, y0 = y1 - (TIP.line - 1) * s;
+    const cols = new Set(); let n = 0, light = 0, ink = 0;
+    for (let y = Math.round(y0); y < y1; y++) for (let x = Math.round(q.x - TIP.inset * s); x < q.x - TIP.inset * s + tw; x++) {
+      if (y < img.y || x < img.x || x >= img.x + img.w) continue;
+      const kk = ((y - img.y) * img.w + (x - img.x)) * 4, r = img.data[kk], g = img.data[kk + 1], b = img.data[kk + 2]; n++;
+      if (orange(r, g, b)) { cols.add(x); ink++; } else if (Math.min(r, g, b) > 150) light++;
     }
-    if (leftOf || wide) { tips.push({ x: q.x, y: q.y, compared: true }); continue; }
+    return cols.size > 120 * s && light < 0.05 * n && ink < 0.35 * cols.size * (y1 - y0);
+  };
+  for (const q of squares) {
+    // the compared tooltip: another square a tooltip to the left, its orange first line two or three lines above the
+    // square, or a tooltip that starts right of the pointer (the hovered one starts 8 right of the pointer's corner, or
+    // further left when the screen's edge pushes it; the compared one a tooltip's width on from that)
+    const leftOf = squares.some(o => o !== q && Math.abs(q.x - o.x - (tw + 5.3 * s)) < 10 * s && Math.abs(q.y - o.y) < 120 * s);
+    const wide = header(q, 2) || header(q, 3), right = q.x - TIP.inset * s > pt.x + 20 * s;
+    if (leftOf || wide || right) { tips.push({ x: q.x, y: q.y, compared: true }); continue; }
     const scores = rings.map(r => ({ id: r.id, e: ringOn(img, q, ringPic(r, s), pt) })).sort((a, b) => a.e - b.e);
-    tips.push({ x: q.x, y: q.y, cut: q.cut || q.x + q.len > FW - 2, compared: leftOf || wide, top: scores[0], next: scores[1] ? scores[1].e : Infinity });
+    tips.push({ x: q.x, y: q.y, cut: q.cut || q.x + q.len > FW - 2, compared: false, top: scores[0], next: scores[1] ? scores[1].e : Infinity });
   }
   const mine = tips.filter(t => !t.compared && t.top && t.top.e <= RING_SURE && t.next >= t.top.e * RING_LEAD);
   if (!mine.length) return { ok: false, reason: 'no ring tooltip', tips };

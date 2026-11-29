@@ -116,7 +116,7 @@
     var head = '<div class="bx-dhead"><h3>My Deco</h3><span class="bx-dwhen">' + (b ? esc((o.when ? 'read ' + o.when + ', ' : '') + b.count + (b.count === 1 ? ' item' : ' items')) : '') + '</span></div>';
     var btn = o.sharing ? '' : '<div class="bx-dbar"><button type="button" class="k-btn sm" id="bx-deco-read">Read my Deco tab</button></div>';
     if (!b) {
-      return head + '<p class="bx-dnote">' + esc(o.sharing ? "Open your bag's Deco tab and scroll it from the top to the bottom." : 'Share the game, open your bag on its Deco tab and scroll it from the top to the bottom. Everything in it gets listed with its price.') + '</p>' + btn;
+      return head + btn + '<p class="bx-dnote">' + esc(o.sharing ? "Open your bag's Deco tab and scroll it from the top to the bottom." : 'Share the game, open your bag on its Deco tab and scroll it from the top to the bottom. Everything in it gets listed with its price.') + '</p>';
     }
     var groups = ['all', 'sell', 'keep', 'worn'].concat(b.check.n ? ['check'] : []);
     var show = groups.indexOf(o.show) >= 0 ? o.show : 'all';
@@ -130,11 +130,11 @@
     if (o.nobag) notes.push("Open your bag's Deco tab and scroll it from the top to the bottom to add what's in it.");
     else if (!o.whole) notes.push('Scroll to the bottom to finish.');
     if (!o.on) notes.push("Open your equipment window's Deco tab to count what you have on.");
-    return head +
+    return head + btn +
       '<div class="bx-dchips">' + chips + '</div>' +
       notes.map(function (t) { return '<p class="bx-dnote">' + esc(t) + '</p>'; }).join('') +
       '<div class="bx-dlist">' + rows.map(function (r) { return rowHtml(r, show === 'all'); }).join('') + '</div>' +
-      '<p class="bx-dnote">' + esc(rows.length ? ABOUT[show] : EMPTY[show]) + '</p>' + btn;
+      '<p class="bx-dnote">' + esc(rows.length ? ABOUT[show] : EMPTY[show]) + '</p>';
   }
 
   function mount(el, o) {
