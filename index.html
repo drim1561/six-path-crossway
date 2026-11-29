@@ -53,6 +53,7 @@ window.BT_ERRORS = [];
 })();
 </script>
 <script src="pixel-icons.js"></script>
+<script src="update-line.js"></script>
 <style>
 :root {
   color-scheme: dark;
@@ -149,6 +150,13 @@ h1 { font-size: var(--tt-m); margin: 0; }
 .testing p { margin: 0; }
 .testing .k-btn { margin-top: 0; --face: var(--stone); --face-hi: var(--stone-hi); --face-lo: var(--stone-lo); --mossy: var(--stone-moss); color: var(--ink); }
 body.testing-off #testing, body.testing-off .testing-only { display: none; }
+/* the update line (update-line.js, 2026-11-29): a newer version is live. The testing strip's glass, a lime dot, one amber Reload */
+.upd { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px var(--gap); padding: 6px 22px 8px; background: var(--surface); border-bottom: 1px solid var(--at-line); color: var(--ink); font-size: var(--fs-sm); }
+.upd p { margin: 0; }
+.upd .upd-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--lime); vertical-align: 1px; }
+.upd .k-btn { margin-top: 0; }
+.upd .upd-small { flex-basis: 100%; text-align: center; }
+.upd[hidden], .upd [hidden] { display: none; }
 .topbar { color: var(--ink); }
 /* wide screens: the logo lines up with the left edge of the panels (the Grind and Builds columns are 1120 wide less their padding) and the tabs and sign in with the right edge */
 .topbar { --hpad: max(22px, calc((100vw - 1088px) / 2)); }
@@ -1590,6 +1598,9 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="tile"] .g-body { display: contents; }
 .g-strip[data-layout="tile"] .g-top { grid-area: top; margin-bottom: .3em; }
 .g-strip[data-layout="tile"] .g-l3 { grid-area: alert; align-self: end; margin-top: .4em; }
+/* the update line's words (update-line.js): one quiet line across the foot of the panel, in every layout, wrapping at its width */
+.g-upd { grid-column: 1 / -1; min-width: 0; margin: .3em 0 0; font-size: .8em; font-weight: 600; line-height: 1.3; white-space: normal; text-align: center; color: var(--muted); }
+.g-strip[data-layout="tile"] .g-upd { grid-row: -1 / span 1; }
 .g-strip[data-layout="tile"] .g-chip { flex-wrap: wrap; column-gap: .3em; }
 .g-strip[data-layout="tile"] .g-over { margin-left: 0; }
 /* Tile: every number in its own spot, two across (Level in beside Mesos an hour), opened Profit beside Mesos per 1%
@@ -2607,6 +2618,7 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
   <i class="ns-slime" style="left:28px"><i></i></i><i class="ns-slime flip" style="right:max(16%,260px);--s:.95;--t:11s;--at:-4s"><i></i></i><i class="ns-slime" style="left:36%;--s:.6;--t:14s;--at:-9s;opacity:.5"><i></i></i></div>
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MDNKTKB5" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <div id="testing" class="testing"><p data-path-off="Trail under construction. Grind is in testing, nothing is fully launched. See something odd?">Trail under construction. Grind and Your Path are in testing, nothing is fully launched. See something odd?</p><button id="testing-report" class="k-btn sm" type="button">Report a problem</button></div>
+<div id="update-line" class="upd" role="status" hidden><p><i class="upd-dot" aria-hidden="true"></i><span id="upd-t"></span></p><button id="upd-reload" class="k-btn sm key" type="button">Reload</button><p id="upd-small" class="upd-small" hidden></p></div>
 <header class="topbar"><div class="in">
   <h1 class="logo">Six Path <b>Crossway</b></h1>
   <nav class="tabs" role="tablist" aria-label="Pages">
@@ -2983,7 +2995,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-11-29e',
+  version: '2026-11-29f',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -2992,14 +3004,21 @@ document.getElementById('credit-ver').textContent = CONFIG.version;
 const APP = window.sixPathApp || null;
 // the app's version at the bottom of every tab, with what its own update check found, so a player can see an old one (2026-11-24h);
 // a plain browser has none, and a check that can't be made shows just the version
+let askApp = null;
 if (APP && APP.version) {
   const putApp = t => { document.getElementById('credit-app').textContent = 'App ' + APP.version + (t ? ', ' + t : ''); document.getElementById('credit-appwrap').hidden = false; };
   putApp('');
-  new Promise(res => res(APP.checkUpdate())).then(r => {
+  askApp = () => new Promise(res => res(APP.checkUpdate())).then(r => {
     const v = r && r.version ? r.version : 'a new version';
     putApp(!r ? '' : r.state === 'latest' ? 'up to date' : r.state === 'available' ? v + ' is downloading' : r.state === 'ready' ? v + ' installs when you close the app' : '');
-  }, () => putApp(''));
+    if (window.UpdateLine) UpdateLine.setApp(r);   // a release ready takes the update line
+  }, () => {});
+  askApp();
 }
+// the update line above the tabs (update-line.js): a newer version is live, or an app release is ready. Its small print
+// shows while a Grind run or share is on, since Reload ends the share. The app's check is asked again with every check
+if (window.UpdateLine) UpdateLine.start({ mine: CONFIG.version, el: document.getElementById('update-line'), inApp: !!APP, askApp,
+  busy: () => { try { return !!(reporters.grind && reporters.grind.busy && reporters.grind.busy()); } catch (e) { return false; } } });
 
 /* BOSSES:START */
 const BOSSES = [

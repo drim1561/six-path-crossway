@@ -599,6 +599,8 @@ function mount(root, deps) {
       SP.tilesBox = el('div', { class: 'g-tiles' }, SP.pots[0].box, SP.quip = el('div', { class: 'g-quip', hidden: '' }, SP.quipB = el('b', {}), SP.quipS = el('span', {}))),
       SP.sumLink),
     SP.l3 = el('div', { class: 'g-l3 g-alert', hidden: '' }),
+    // a newer version is live (update-line.js): the words only, no button (the overlay is small and clicks can pass through it)
+    SP.upd = el('p', { class: 'g-upd', role: 'status', hidden: '' }),
     // moss tufts along the frame's top, and the Orange Mushroom in the room above the panel's top left (clipped at the bark's
     // inner edge) with its bubble: they come out with the one line worth saying (shroomLine) and never size the window
     el('span', { class: 'g-moss k-moss', 'aria-hidden': 'true' }),
@@ -670,7 +672,7 @@ function mount(root, deps) {
     width: () => Math.round((WIDTHS[strip.dataset.layout] || WIDTHS[layout])[potCount() === 2 ? 2 : 1] * scale / 100), room: ROOM,
     font: () => FONT * scale / 100,
     wide: () => { const was = strip.dataset.open; strip.dataset.open = '1'; return () => { strip.dataset.open = was; }; },
-    hide: () => [SP.l3, strip.dataset.layout === 'column' && SP.lamp], alert: () => SP.l3,
+    hide: () => [SP.l3, SP.upd, strip.dataset.layout === 'column' && SP.lamp], alert: () => SP.l3,
     // the window closed (Settings with it, if it was open); the share and the session go on
     onClose: () => { SP.gear.setAttribute('aria-pressed', 'false'); showPop(); popGone.slice().forEach(cb => { try { cb(); } catch (e) { setTimeout(() => { throw e; }); } }); },
     // the app's Settings window closed by itself, as its × does
@@ -679,6 +681,15 @@ function mount(root, deps) {
     // the page has them off, the app is asked again (at most every 2 seconds), since its tray may have turned them on.
     // passing(false) only looks (the panel going solid under the mouse asks on every move)
     passing: (ask = true) => { if (ask && !prefs.pass && Date.now() - prefsAt > 2000) readPrefs(); return prefs.pass; } });
+  // the update line's words in the panel, kept up as the page's check finds a newer version or an app release ready. Its
+  // width is left out of the measure (hide), so it wraps at the panel's width and only adds its height
+  const putUpd = line => {
+    const t = window.UpdateLine ? window.UpdateLine.overlayWords(line) : '';
+    if (SP.upd.textContent !== t) SP.upd.textContent = t;
+    if (SP.upd.hidden !== !t) { SP.upd.hidden = !t; overlay.fit(); }
+  };
+  window.addEventListener('bt-update', e => putUpd(e.detail));
+  putUpd(window.UpdateLine ? window.UpdateLine.current() : null);
   // See-through on the panel (the app only): --g-see is the rest level, which the bark, glass, moss and cards fade to
   // while the overlay is left alone (under the mouse or keyboard focus it's solid, g-solid from the overlay), and at 60%
   // or less its words and numbers get a dark halo so they read over a bright map
@@ -2605,6 +2616,8 @@ function mount(root, deps) {
   reporter.allTime = { el: alltime.el, home: alltime.el.parentNode, setHome: alltime.setHome };   // setHome: holds still on Home, five potions named
   reporter.who = () => claims.ign();
   reporter.pop = pop;
+  // a run or share is on: the update line's small print says the run carries on after Reload (update-line.js)
+  reporter.busy = () => !!(st.sharing || session);
   reporter.listed = firstList;   // the first listing of runs: until it lands, Home doesn't say there is no record
   reporter.refresh = () => listSessions();
   // the header's Sign out: the run you were looking at and this device's runs go with the player; a run still going stays
