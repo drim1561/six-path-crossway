@@ -296,6 +296,7 @@ function build(o) {
     if (eng && eng.close) { try { eng.close(); } catch (e) { /* gone */ } }
     eng = null; reader = null; opening = null;   // Get Chat starts them again from the new files
     shown = []; drawLines();
+    input.value = ''; typed();   // the last reply goes too
     draw();
     return st;
   }

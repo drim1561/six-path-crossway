@@ -35,6 +35,10 @@
     return { u: o, bw, bh };
   }
 
+  // How far from a row's text colour a pixel still counts whole, and where it stops counting (the stretch blends a letter's
+  // edge with what's behind it). Used for the row's picture (clean) and the finder's rows (byColour).
+  const CLEAN_FULL = 50, CLEAN_NONE = 120, CLEAN_SOFT = [0.1, 0.45, 0.85], CLEAN_FAR = 0.25;
+
   /* ===== RowFinder (reader.cs) */
   // Rows compare on their middle lines. Two rows are the same only if no letter sized patch differs, which keeps a laugh of two
   // letters apart from a laugh of three, and the total difference stays small.
@@ -82,6 +86,9 @@
     this.markBaseH = markBaseH || 0; this.col = -1; this.topMod = -1; this.resets = 0; this.bandsSkipped = 0; this.lastInk = 0;
     // histOnReset: a cold start (prev gone) also skips rows seen lately. Off for the port tests, on for Box (its box can grow).
     this.histOnReset = false;
+    // byColour: a row's ink is only what is near its own text colour, so a bright scene moving behind a see through chat box
+    // doesn't make its rows look new. Off for the port tests, on for Box.
+    this.byColour = false;
     this.votes = new Map(); this.hist = []; this.prev = null; this.W = 0; this.X0 = 0; this.X1 = 0; this.lastBrackets = [];
   }
   RowFinder.prototype = {
@@ -127,6 +134,19 @@
         n++; if (lowest > 105) bright++;
       }
       r.band = n > 0 && bright * 10 >= n * 4;
+      if (this.byColour && !r.band) {
+        const fg = rowColour(u, bw, top, X0, X1).fg;
+        if (fg) {
+          c = 0;
+          for (let y = 0; y < P; y++) for (let x = 0; x < bw; x++) {
+            if (!r.m[y * bw + x]) continue;
+            const j = ((top + y) * bw + x) * 3, dr = u[j] - fg[0] - 8, dg = u[j + 1] - fg[1] - 8, db = u[j + 2] - fg[2] - 8;
+            if (dr * dr + dg * dg + db * db > CLEAN_NONE * CLEAN_NONE) r.m[y * bw + x] = 0;
+            else if (y >= L0 && y < L1 && x >= X0 && x < X1) c++;
+          }
+          r.ink = c;
+        }
+      }
       if (r.band) {
         // On a band the ink is the dark pixels.
         c = 0;
@@ -235,10 +255,12 @@
     }
     // Your own name also comes back with junk in front (GjFirnmah), so the last four letters of it are enough.
     function isOwn(name, own) { if (sameName(name, own)) return true; const o = normName(own); return o.length >= 5 && normName(name).indexOf(o.slice(-4)) >= 0; }
-    // Drops () after friend names, a world tag after whisper names (Sorsina[Windia-21]), time scraps in front and scraps after.
-    function cleanName(s) { return String(s || '').replace(/\(\s*\)/g, '').replace(/\s*\[[A-Za-z]+\s*-?\s*\d*\]\s*$/, '').replace(/^[^A-Za-z가-힣]+/, '').replace(/[^A-Za-z0-9가-힣]+$/, '').replace(/\s+/g, ' ').trim(); }
+    // Drops () after friend names, a world tag after whisper names (Sorsina[Windia-21], or its -21] when the [ was lost), time
+    // scraps in front and scraps after.
+    function cleanName(s) { return String(s || '').replace(/\(\s*\)/g, '').replace(/\s*\[[A-Za-z]+\s*-?\s*\d*\]\s*$/, '').replace(/-\s*\d+\]\s*$/, '').replace(/^[^A-Za-z가-힣]+/, '').replace(/[^A-Za-z0-9가-힣]+$/, '').replace(/\s+/g, ' ').trim(); }
     // Whispers have no colon: "Layla<< hi" is one you sent to Layla, "Layla>> hi" one Layla sent you.
-    const WHISPER = /^\s*([^\s<>«»:]+)\s*(<<|>>|«|»)\s*/;
+    // The mark also reads as one < or >, and a whisper from another channel has its world after the name (Layla[Windia-7]>> hi).
+    const WHISPER = /^\s*([^\s<>«»:]+)\s*(<<|>>|«|»|<|>)\s*/;
     // Megaphone bands are opaque and bright.
     function isMegaphone(bg) { return !!bg && 0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2] > 120; }
     // Text colours measured 2026-10-27, steps of 16: friends (240,144..176,0), party (240,192,240) or (240,144,192), whisper
@@ -277,21 +299,28 @@
         (listed.indexOf(b) >= 0) - (listed.indexOf(a) >= 0) || b.length - a.length || (state.names[b] || 0) - (state.names[a] || 0) || known.indexOf(a) - known.indexOf(b))[0];
       return best || name;
     }
-    function createState() { return { sent: [], names: {} }; }
+    function createState() { return { sent: [], names: {}, mine: {} }; }
+    // A long reply of mine that came back in the box under a name: two of them and that name is mine (the page isn't told the
+    // player's name), so a reply read too badly to match what was sent is still dropped. A short one (ㅎㅇ) proves nothing.
+    function noteMine(state, name, k) { if (PLAIN.test(name || '') && k.length >= 15) state.mine[name] = (state.mine[name] || 0) + 1; }
+    function mineName(state) {
+      const ns = Object.keys(state.mine);
+      return ns.find(n => ns.reduce((t, o) => t + (sameName(n, o) ? state.mine[o] : 0), 0) >= 2) || null;
+    }
     // Replies this page made, so the same text coming back through game chat is not shown again.
     function noteSent(state, text) { state.sent.push(key(text)); if (state.sent.length > 20) state.sent.shift(); }
     function sentBefore(state, k) {
       return state.sent.some(s => similarity(s, k) >= 0.8 || (s.length >= 8 && k.length > s.length && within(s, k) >= 0.8) || (k.length >= 15 && s.length > k.length && within(k, s) >= 0.8));
     }
     return { nonSpace, lev, norm, similarity, within, normName, sameName, isOwn, cleanName, WHISPER, isMegaphone, isOrange, isPink, isGreen, isWhite,
-      isSystemColour, channel, jamo, key, countName, snapName, createState, noteSent, sentBefore };
+      isSystemColour, channel, jamo, key, countName, snapName, createState, noteSent, sentBefore, noteMine, mineName };
   })();
 
   /* ===== Rows (chat-translator index.html): one read row turned into a line, or into nothing */
   // The finder relists rows and a missed line is the thing to avoid, so repeats are dropped here, after reading, and a line
   // with no name is shown rather than lost.
   const Rows = (function () {
-    const KOREAN = /[가-힣ㄱ-ㆎ]/, REPEAT = 0.85;
+    const KOREAN = /[가-힣ㄱ-ㆎ]/, REPEAT = 0.85, LOOSE = 0.8;
     // [HH:MM] name : message, or a whisper, or a row with no time that carries on the row above.
     function parseRow(text) {
       const t = String(text || '').trim();
@@ -299,7 +328,7 @@
       const m = /^\[(\d\d):(\d\d)\]\s*(.*)$/.exec(t);
       if (!m) return { time: null, name: '', msg: t, friend: false, whisper: null, named: false, cont: true };
       const time = m[1] + ':' + m[2], rest = m[3], w = Lines.WHISPER.exec(rest);
-      if (w) return { time, name: Lines.cleanName(w[1]), msg: rest.slice(w[0].length).trim(), friend: false, whisper: /<<|«/.test(w[2]) ? 'out' : 'in', named: true, cont: false };
+      if (w) return { time, name: Lines.cleanName(w[1]), msg: rest.slice(w[0].length).trim(), friend: false, whisper: /<|«/.test(w[2]) ? 'out' : 'in', named: true, cont: false };
       let at = rest.indexOf(' : '), len = 3;
       if (at < 0) { at = rest.indexOf(':'); len = 1; }
       if (at <= 0) return { time, name: '', msg: rest.trim(), friend: false, whisper: null, named: false, cont: false };
@@ -307,11 +336,27 @@
       return { time, name: Lines.cleanName(raw), msg: rest.slice(at + len).trim(), friend: /\(\s*\)\s*$/.test(raw), whisper: null, named: true, cont: false };
     }
     function createState() { return { seen: [], prev: null }; }
-    function isRepeat(state, time, name, text) {
-      // A row with nothing to go on but its words matches on the words alone.
-      return state.seen.some(x => (!time || (x.time === time && (x.name === name || Lines.sameName(x.name, name)))) && Lines.similarity(x.text, text) >= REPEAT);
+    // The same row comes back read a little differently (a letter off, the scene's scraps on its end, its spaces gone), so the
+    // words are also compared as Korean letters alone, split into their strokes. Numbers must be the same ones: 3개 and 5개
+    // are two lines.
+    const digits = s => s.replace(/\D+/g, ' ').trim(), strokes = s => Lines.jamo(s.replace(/[^가-힣]+/g, ''));
+    function sameWords(a, b) {
+      if (digits(a) !== digits(b)) return false;
+      if (Lines.similarity(a, b) >= REPEAT) return true;
+      const ja = strokes(a), jb = strokes(b);
+      return Math.min(ja.length, jb.length) >= 12 && Lines.similarity(ja, jb) >= LOOSE;
     }
-    // row: { n (rows are numbered in the order they came), text, fg, bg, at }. opts: { ownName, lines (Lines state) }.
+    function isRepeat(state, time, name, text) {
+      // A row with nothing to go on but its words matches on the words alone. A time or a name that didn't read (null, '')
+      // matches any.
+      return state.seen.some(x => (!time || !x.time || x.time === time) && (!time || !name || !x.name || x.name === name || Lines.sameName(x.name, name)) && sameWords(x.text, text));
+    }
+    // English read as Korean junk (t>fame이poy): every Korean letter stands alone with other letters right against both its sides.
+    function stray(msg) {
+      if (/[ㄱ-ㆎ]/.test(msg) || /[가-힣]{2}/.test(msg)) return false;
+      return /[가-힣]/.test(msg) && !/(^|\s)[가-힣]|[가-힣](\s|$)/.test(msg);
+    }
+    // row: { n (rows are numbered in the order they came), text, fg, bg, at, noTime (its time didn't read) }. opts: { ownName, lines (Lines state) }.
     function take(state, row, opts) {
       const p = parseRow(row.text), prev = state.prev, follows = !!prev && row.n === prev.n + 1;
       if (!p) return null;
@@ -323,19 +368,22 @@
         } else if (Lines.isSystemColour(row.fg)) return null;
       }
       const drop = () => { state.prev = { n: row.n, drop: true }; return null; };
-      if (p.time && !p.named) return drop();
+      // a time and a bare colon (the name didn't read) is still someone's line
+      if (p.time && !p.named && !/^\s*:/.test(p.msg)) return drop();
+      if (!p.named) p.msg = p.msg.replace(/^\s*:\s*/, '');
       if (p.whisper === 'out') return drop();
-      if (p.name && opts.ownName && Lines.isOwn(p.name, opts.ownName)) return drop();
+      const mine = opts.ownName || (opts.lines && Lines.mineName(opts.lines));
+      if (p.name && mine && Lines.isOwn(p.name, mine)) return drop();
       let channel = Lines.channel({ fg: row.fg, bg: row.bg }, { whisper: p.whisper, friendMark: p.friend, named: true });
       // Colours can be misread over a bright map, and a real line with a name stays even in a system colour.
       if (channel === 'system') channel = 'all';
       const msg = p.msg, korean = KOREAN.test(msg), zzz = !korean && /^z{2,}[.,!?~]*$/i.test(Lines.nonSpace(msg));
       state.prev = { n: row.n, drop: false, time: p.time, name: p.name, friend: p.friend, whisper: p.whisper, named: p.named };
-      if (!korean && !zzz) return null;
-      if (opts.lines && Lines.sentBefore(opts.lines, Lines.key(msg))) return drop();
-      const text = Lines.nonSpace(msg);
-      if (isRepeat(state, p.time, p.name, text)) return null;
-      state.seen.push({ time: p.time, name: p.name, text });
+      if ((!korean && !zzz) || stray(msg)) return null;
+      if (opts.lines && Lines.sentBefore(opts.lines, Lines.key(msg))) { if (!p.whisper) Lines.noteMine(opts.lines, p.name, Lines.key(msg)); return drop(); }
+      const text = Lines.nonSpace(msg), time = row.noTime ? null : p.time;
+      if (isRepeat(state, time, p.name, text)) return null;
+      state.seen.push({ time, name: p.name, text });
       if (state.seen.length > 300) state.seen.shift();
       return { time: p.time || '', name: p.name, ko: zzz ? 'zzz' : msg, channel, parts: [zzz ? 'zzz' : msg], rows: [row.n], at: row.at };
     }
@@ -415,7 +463,7 @@
       const idx = [...box.seen.keys()], r0 = Math.min(...idx), r1 = Math.max(...idx);
       if (!box.rows || box.rows[0] !== r0 || box.rows[1] !== r1) {
         const had = box.finder;
-        box.rows = [r0, r1]; box.finder = new RowFinder(0); box.finder.histOnReset = true; box.finder.remember(LEFT, 3);
+        box.rows = [r0, r1]; box.finder = new RowFinder(0); box.finder.histOnReset = true; box.finder.byColour = true; box.finder.remember(LEFT, 3);
         // the rows it already listed stay listed when the box grows or shrinks
         if (had) box.finder.hist = had.hist;
       }
@@ -476,9 +524,11 @@
           // A timed row is read as two pictures, its time and the rest: read whole, the reader runs the ] into the name
           // ([2:5jJay) or loses the time.
           const split = r.timed && r.timeEnd > 0 ? Math.round(r.timeEnd * sx) : 0;
-          if (!split) return { r, parts: [{ box: [x, y, w, h], pic: cut(src, x, y, w, h) }] };
+          // a row on a megaphone's bright band is dark letters, and is read as it is
+          const wash = opts.clean !== false && r.fg && !Lines.isMegaphone(r.bg), ry = geo.gy + (sy - 1) / 2 + r.baseY * sy, pic = (...b) => (wash && cutClean(px, ...b, r.fg, Math.round(ry - sy / 2), Math.round(ry + 15.5 * sy), r.bg)) || cut(src, ...b);
+          if (!split) return { r, parts: [{ box: [x, y, w, h], pic: pic(x, y, w, h) }] };
           const t = [x, y, split, h], rest = [x + split, y, w - split, h];
-          return { r, parts: [{ box: t, pic: cut(src, ...t) }, { box: rest, pic: cut(src, ...rest) }] };
+          return { r, parts: [{ box: t, pic: pic(...t) }, { box: rest, pic: pic(...rest) }] };
         });
         const readPart = p => p.pic ? opts.ocr.read(p.pic, 0, 0, p.box[2], p.box[3]) : opts.ocr.read(src, ...p.box);
         for (const c of cuts) {
@@ -493,7 +543,7 @@
             read = await readPart(c.parts[0]);
             t = tidyRead(read.text, c.r.timed);
           }
-          const line = Rows.take(rows, { n: rowN, text: t.text, fg: c.r.fg, bg: c.r.bg, at }, { ownName: opts.ownName, lines });
+          const line = Rows.take(rows, { n: rowN, text: t.text, fg: c.r.fg, bg: c.r.bg, at, noTime: !t.time }, { ownName: opts.ownName, lines });
           if (!line) continue;
           if (!t.time) line.time = '';
           if (line.name) { Lines.countName(lines, line.name); line.name = Lines.snapName(lines, line.name, opts.always); }
@@ -505,13 +555,48 @@
     };
     return api;
   }
+  // The chat box is see through, so a row's picture holds the scene behind it too, and the reader reads that as letters (a
+  // poster's words on the end of a line, a taxi inside a name). The text is one flat colour, so everything that isn't near the
+  // row's colour is painted out: out is RGBA, w x h, the row's letters in black on white (the reader does better with dark
+  // letters on white than the other way: 떴 came out as 떻 and names lost letters in white on black). Lines outside y0 to y1
+  // (the row's own 16 lines; the picture is cut taller) are left white, so the tails of the row above stay out.
+  // px: the frame's { data, width }.
+  // fg: the row's colour as rowColour gives it (channels floored to 16).
+  function clean(px, x, y, w, h, fg, y0, y1, bg) {
+    if (y0 == null) { y0 = y; y1 = y + h; }
+    // A letter's own pixels are near the text colour. Over a dim panel its soft edges are far from it, and without them mm reads
+    // as rn, so a soft pixel is kept only where it touches a letter. Without the row's background the cut is the tight one.
+    const span = bg ? Math.hypot(fg[0] + 8 - bg[0], fg[1] + 8 - bg[1], fg[2] + 8 - bg[2]) : 0;
+    const FULL = Math.max(CLEAN_FULL, CLEAN_SOFT[0] * span), CORE = Math.max(CLEAN_NONE, CLEAN_SOFT[1] * span), NONE = Math.max(CLEAN_NONE, CLEAN_SOFT[2] * span);
+    const out = new Uint8ClampedArray(w * h * 4), dist = new Float32Array(w * h), d = px.data, fr = fg[0] + 8, fgr = fg[1] + 8, fb = fg[2] + 8;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const k = ((y + j) * px.width + x + i) * 4, dr = d[k] - fr, dg = d[k + 1] - fgr, db = d[k + 2] - fb;
+      dist[j * w + i] = y + j < y0 || y + j >= y1 ? 1e9 : Math.sqrt(dr * dr + dg * dg + db * db);
+    }
+    // how far a soft edge reaches: the game is drawn bigger by about this many pixels to one
+    const R = Math.max(1, Math.round((y1 - y0) / 16)), near = new Uint8Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (dist[j * w + i] < CORE)
+      for (let b = Math.max(0, j - R); b <= Math.min(h - 1, j + R); b++) for (let a = Math.max(0, i - R); a <= Math.min(w - 1, i + R); a++) near[b * w + a] = 1;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const t = dist[j * w + i], o = (j * w + i) * 4; let v = 255;
+      // Away from any letter the scene stays as a faint print: on a blank page the reader takes thin letters apart (mm as rn).
+      if (t < NONE) { v = t <= FULL ? 0 : Math.round(255 * (t - FULL) / (NONE - FULL)); if (!near[j * w + i]) v = 255 - Math.round(CLEAN_FAR * (255 - v)); }
+      out[o] = out[o + 1] = out[o + 2] = v; out[o + 3] = 255;
+    }
+    return out;
+  }
+  function cutClean(px, x, y, w, h, fg, y0, y1, bg) {
+    if (typeof OffscreenCanvas === 'undefined' || typeof ImageData === 'undefined' || w <= 0 || h <= 0) return null;
+    const c = new OffscreenCanvas(w, h); c.getContext('2d').putImageData(new ImageData(clean(px, x, y, w, h, fg, y0, y1, bg), w, h), 0, 0);
+    return c;
+  }
   function cut(src, x, y, w, h) {
     if (typeof OffscreenCanvas === 'undefined' || !src || w <= 0 || h <= 0) return null;
     const c = new OffscreenCanvas(w, h); c.getContext('2d').drawImage(src, x, y, w, h, 0, 0, w, h);
     return c;
   }
 
-  const api = { P, phase, scales, undo, ink, brackets, RowFinder, rowColour, Lines, Rows, tidyRead, readTime, fixColon, timeEnd, createBox, create };
+  const api = { P, phase, scales, undo, ink, brackets, RowFinder, rowColour, Lines, Rows, tidyRead, readTime, fixColon, timeEnd, clean, createBox, create };
   root.ChatRead = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
