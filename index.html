@@ -682,9 +682,14 @@ body:not(.in-app) #ga-win .ga-where .g-pickt:empty::after { content: 'Pick your 
 #home-board-ign:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 #home-board-err { font: 600 var(--fs-sm) var(--font-body); color: var(--ink); }
 #view-home .g-at-bill td { font-size: var(--n-m); }
-#view-home .g-at-bill td:first-child { font-size: var(--fs-lg); }
+#view-home .g-at-bill td:first-child { font-size: var(--fs-lg); white-space: normal; }
 #view-home .g-at-bill img { height: 28px; }
 #view-home .g-at-card h3 { font-size: var(--tt-l); }
+/* the receipt takes the whole column and the card goes under it, its ten stamps in a row: side by side the bigger bill ran off the paper */
+#view-home .g-at-tab { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+#view-home .g-at-tab .g-at-card { padding-block: 6px 7px; border-left: 0; border-top: 1px solid var(--at-line); }
+#view-home .g-at-stamps { grid-template-columns: repeat(10, 44px); }
+@container (max-width: 540px) { #view-home .g-at-stamps { grid-template-columns: repeat(5, 44px); } }
 #view-grind [hidden] { display: none !important; }
 .g-lbl { font: 700 var(--fs-xs) var(--font-body); color: var(--muted); }
 .g-check { list-style: none; margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); display: grid; gap: 6px; font-size: var(--fs-md); }
@@ -2978,7 +2983,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-11-29c',
+  version: '2026-11-29d',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
