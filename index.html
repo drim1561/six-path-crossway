@@ -662,6 +662,34 @@ body:not(.in-app) #ga-win .ga-where .g-pickt:empty::after { content: 'Pick your 
 #ga-win .ga-lemt { margin-left: 8px; font: 700 var(--fs-md) var(--font-body); color: var(--ink); }
 #ga-win #ga-went .g-nnm small { display: block; color: var(--muted); font: 400 var(--fs-sm) var(--font-body); }
 #ga-win #ga-went .g-nv.gold { color: var(--gold, var(--lime)); }
+/* Maple Chat's strip (chat-strip.js, app only): under the bar, a glass window. Off, nothing; files missing, the card; on, the last
+   lines (name and time, the English, the Korean small under it) and the reply box. A line fades out over its last 5 seconds */
+#ga-win #g-chat[aria-pressed="true"] { --face: var(--lime); --face-hi: var(--lime-hi); --face-lo: var(--lime-lo); color: var(--lime-ink); }
+#ga-win .ga-chat { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; background: var(--surface); border: 2px solid var(--card-o); border-radius: var(--r-card); }
+#ga-win .ga-chat p { margin: 0; }
+#ga-win .gc-card, #ga-win .gc-live { display: flex; flex-direction: column; gap: 8px; }
+#ga-win .gc-what { color: var(--ink); }
+#ga-win .gc-tick { display: flex; align-items: center; gap: 8px; color: var(--ink); cursor: pointer; }
+#ga-win .gc-tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--lime); }
+#ga-win .gc-getrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px var(--gap); }
+#ga-win .gc-getrow .k-btn { margin: 0; }
+#ga-win .gc-say, #ga-win .gc-note, #ga-win .gc-copied { color: var(--muted); font: 600 var(--fs-sm) var(--font-body); }
+#ga-win .gc-lines { display: flex; flex-direction: column; gap: 6px; }
+#ga-win .gc-line { transition: opacity 5s linear; }
+#ga-win .gc-line.fading { opacity: 0; }
+#ga-win .gc-head { display: flex; align-items: baseline; gap: 8px; }
+#ga-win .gc-name { color: var(--ink); font: 700 var(--fs-sm) var(--font-body); }
+#ga-win .gc-time { margin-left: auto; color: var(--muted); font: 600 var(--fs-xs) var(--font-num); font-variant-numeric: tabular-nums; }
+#ga-win .gc-en { color: var(--ink); font: 400 var(--fs-md) var(--font-body); }
+#ga-win .gc-kosmall { color: var(--muted); font: 400 var(--fs-xs) var(--font-body); }
+#ga-win .gc-inrow { display: flex; align-items: center; gap: 8px; }
+#ga-win .gc-in { flex: 1 1 auto; min-width: 0; min-height: 34px; padding: 0 10px; border: 2px solid var(--card-o); border-radius: var(--r-card); background: var(--card); color: var(--ink); font: 600 var(--fs-md) var(--font-body); }
+#ga-win .gc-in:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#ga-win .gc-count { flex: none; color: var(--muted); font: 600 var(--fs-sm) var(--font-num); font-variant-numeric: tabular-nums; }
+#ga-win .gc-count.over { color: var(--lime); }
+#ga-win .gc-ko { display: flex; align-items: baseline; gap: 8px; color: var(--ink); font: 400 var(--fs-md) var(--font-body); }
+#ga-win .gc-part { flex: none; padding: 0 8px; border-radius: var(--r-pill); background: var(--lime); color: var(--lime-ink); font: 700 var(--fs-xs) var(--font-num); }
+#ga-win .gc-live > .linkish { align-self: flex-start; }
 #ga-win .ga-print { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--gap); }
 #ga-win .ga-print .g-print { display: contents; }
 #ga-win .ga-print .g-note, #ga-win .ga-print p { margin: 0; font-size: var(--fs-xs); }
@@ -1808,6 +1836,9 @@ html:has(body.g-pip #g-set), html:has(body.g-pip .gq) { overflow-y: auto; }
 #g-set .g-set-sec h3 { margin: 0 0 8px; font-family: var(--font-title); font-size: var(--fs-lg); font-weight: 400; line-height: 1.4; color: var(--ink); }
 .g-set-row { display: flex; align-items: center; gap: 10px; min-height: 34px; }
 .g-set-row + .g-set-row { margin-top: 6px; }
+.gc-credits { margin: 0; color: var(--muted); font: 600 var(--fs-xs) var(--font-body); line-height: 1.4; }
+.gc-credits a { color: inherit; }
+.g-set-row + .gc-credits { margin-top: 8px; }
 .g-set-lbl { flex: 1; min-width: 0; }
 .g-set-lbl small { display: block; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; line-height: 1.3; }
 /* the layouts as little pictures: Cards, the chosen one lime */
@@ -2995,7 +3026,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-11-29f',
+  version: '2026-11-29g',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4091,7 +4122,12 @@ function loadGrind() {
     document.head.append(el('script', { src, onload: resolve, onerror: () => reject(new Error(src)) }));
   });
   const json = f => fetch('data/' + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
-  const scripts = loadReaderJs().then(() => Promise.all([script('screen.js'), script('grind-session.js'), script('grind-overlay.js'), script('grind-settings.js'), script('grind-now.js'), script('grind-app-view.js'), script('grind-card.js'), script('grind-alltime.js')])).then(() => script('grind.js'));
+  // Maple Chat (chat-strip.js, the Maple Chat spec): the app only, behind a closed switch until a live try goes well. window.BT_CHAT = true
+  // or localStorage bt.chat = 'on' opens it; closed, none of its code loads
+  let chatSwitch = false; try { chatSwitch = localStorage.getItem('bt.chat') === 'on'; } catch (e) { /* private mode */ }
+  const CHAT_ON = !!APP && (window.BT_CHAT === true || chatSwitch);
+  const chatJs = () => CHAT_ON ? Promise.all(['chat-models.js', 'chat-ocr.js', 'chat-read.js', 'chat-translate.js', 'chat-strip.js'].map(script)).catch(() => { delete window.ChatStrip; }) : null;   // a chat file that won't load leaves Grind without Chat
+  const scripts = loadReaderJs().then(() => Promise.all([script('screen.js'), script('grind-session.js'), script('grind-overlay.js'), script('grind-settings.js'), script('grind-now.js'), script('grind-app-view.js'), script('grind-card.js'), script('grind-alltime.js'), chatJs()])).then(() => script('grind.js'));
   // pickup lines (the live loot log from the game's pickup strip): on unless window.BT_PICKUPS is false
   const PICKUPS_ON = window.BT_PICKUPS !== false;
   const pickups = PICKUPS_ON ? Promise.all([script('pickup-lines.js'), json('pickup-templates.json')]).then(([, tpl]) => window.PickupLines.setTemplates(tpl)) : Promise.resolve();

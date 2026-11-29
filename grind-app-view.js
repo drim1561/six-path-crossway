@@ -5,8 +5,9 @@
 // overlay asks for the bag), then Drops here beside What you picked up (each scrolls by itself and keeps at least 280px, a window
 // too short for that scrolls the page), a quiet More row, and the small print.
 // window.GrindAppView.build({ el, parts, more, K, pic }) -> { el, update(state), live({ len, profit, tone }), open(key) }
-//   parts = { strip, where, nums, share, pop, set, quit, runs, steps, view, lines, loot, foot }: grind.js's own nodes (loot is What you picked up's
-//   block, cls the class picker for the Drops here head (null in the app), view the bar over a run being looked at (Back to live, Delete: it joins the buttons, the line names the run), foot the tab's own small print, which joins the drops' credit)
+//   parts = { strip, where, nums, share, pop, set, quit, runs, steps, view, lines, loot, foot, chat }: grind.js's own nodes (loot is What you picked up's
+//   block, cls the class picker for the Drops here head (null in the app), view the bar over a run being looked at (Back to live, Delete: it joins the buttons, the line names the run), foot the tab's own small print, which joins the drops' credit,
+//   chat the app's Maple Chat { btn, strip } from chat-strip.js or null: its button is an icon square before Settings, its strip sits under the bar)
 //   more = [{ key, label, el, show }]: blocks that open one at a time in place of the panes (show() runs as one opens; a hidden
 //   el is not offered)
 //   state = { session, sharing, noMap, mobs, D, cls, level, lootOn, log, total, ended }, ended = null | { empty: true, onNew } (a
@@ -38,7 +39,8 @@ function build({ el, parts, more, K, pic }) {
   const where = el('div', { class: 'ga-where' }, parts.where);
   // Settings and Quit as icon squares: the words stay for screen readers, and name the square on hover
   const ico = b => { if (!b) return null; const t = b.textContent.trim(); b.title = t; b.setAttribute('aria-label', t); b.classList.add('ga-ico'); return b; };
-  const icons = [ico(parts.set), ico(parts.quit)].filter(Boolean);
+  const chat = parts.chat || null;
+  const icons = [chat && chat.btn, ico(parts.set), ico(parts.quit)].filter(Boolean);
   // New run and End run are bark buttons here, the same as Stop (on the site they're plain words)
   if (parts.runs) for (const b of parts.runs.querySelectorAll('button')) b.classList.add('k-btn');
   // Show the overlay reads Overlay so the bar keeps one row at 953: "Show the" stays for screen readers and hover
@@ -75,7 +77,7 @@ function build({ el, parts, more, K, pic }) {
   const moreRow = el('nav', { class: 'ga-more', id: 'ga-more', 'aria-label': 'More' }, ...more.map(m => btns[m.key] = el('button', { type: 'button', class: 'linkish', 'data-key': m.key, 'aria-expanded': 'false', onclick: () => open(openKey === m.key ? null : m.key) }, m.label)));
   const credit = el('div', { class: 'ga-credit', hidden: '' });
   const print = el('div', { class: 'ga-print' }, credit, parts.foot || null);
-  const win = el('section', { class: 'ga-win', id: 'ga-win' }, strip, line, needs, panes, moreView, moreRow, print);
+  const win = el('section', { class: 'ga-win', id: 'ga-win' }, strip, line, chat ? chat.strip : null, needs, panes, moreView, moreRow, print);
   const home = new Map(more.map(m => [m.key, { parent: m.el.parentNode, next: m.el.nextSibling }]));
 
   let openKey = null, last = null, endId = null;

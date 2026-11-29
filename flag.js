@@ -17,7 +17,8 @@
   const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   // an <img> with no src yet (Grind's Lemon tile before a potion runs down, on the page and in the pop out) would be
   // fetched as the page itself and sink the drawing, so it's left out
-  const drawable = n => !(n.tagName === 'IMG' && !n.getAttribute('src'));
+  // (a part marked data-report="no" is never drawn: Maple Chat's strip, whose chat lines stay out of reports)
+  const drawable = n => !(n.tagName === 'IMG' && !n.getAttribute('src')) && !(n.dataset && n.dataset.report === 'no');
   // hidden parts of the page (the other tabs) add nothing to the picture and made it take many seconds, so they're left out.
   // SVG is always kept, and so is a box holding a sprite: icons point into symbols and defs that don't show themselves
   const onScreen = n => n.nodeType !== 1 || n.namespaceURI !== 'http://www.w3.org/1999/xhtml' || getComputedStyle(n).display !== 'none' || !!n.querySelector('symbol, defs');
@@ -111,6 +112,7 @@
     for (const e of root.querySelectorAll('input[id], select[id], textarea[id]')) {
       if (n >= 100) break;
       if (e.type === 'password' || e.type === 'file') continue;
+      if (e.closest('[data-report="no"]')) continue;   // Maple Chat's reply box: what's typed there never goes in a report
       out[e.id] = e.type === 'checkbox' || e.type === 'radio' ? e.checked : String(e.value).slice(0, 200);
       n++;
     }

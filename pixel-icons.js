@@ -63,6 +63,7 @@ const LINE_ICONS = {
   power: 'M12 4v8M7.8 6.8a7 7 0 1 0 8.4 0',
   frame: 'M4 9V5h4M16 5h4v4M20 15v4h-4M8 19H4v-4',
   end: 'M8 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z',
+  chat: 'M5 5.5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM8 10h8M8 13h5',
 };
 function lineIcon(name) {
   const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), d = LINE_ICONS[name];

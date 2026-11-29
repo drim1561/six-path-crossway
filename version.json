@@ -1,5 +1,10 @@
 {
-  "version": "2026-11-29f",
-  "note": "Open pages now tell you when a new version is ready",
-  "past": []
+  "version": "2026-11-29g",
+  "note": "Groundwork for a new app feature. Nothing changes for you yet",
+  "past": [
+    {
+      "version": "2026-11-29f",
+      "note": "Open pages now tell you when a new version is ready"
+    }
+  ]
 }

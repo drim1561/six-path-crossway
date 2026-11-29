@@ -432,6 +432,8 @@ function mount(root, deps) {
   // the app's Settings window from the main window too (Rimmah, 2026-11-04: with clicks passing through, the way back to
   // the overlay's ⚙ was Alt+Tab), the overlay open or not; the site keeps Settings in its pop-out
   const setBtn = app ? btn('g-settings', 'gear', 'Settings', () => openSettings()) : null;
+  // Maple Chat (chat-strip.js): the app only, and only when index.html loaded it (its switch is closed: window.BT_CHAT or bt.chat = on)
+  const chat = app && window.ChatStrip ? window.ChatStrip.build(Object.assign({ el, lineIcon }, typeof window.BT_CHAT_HOOKS === 'function' ? window.BT_CHAT_HOOKS() : null)) : null;
   // the app's version and what its own update check found (it checks each time it starts; the answer is kept a minute),
   // in small print under the buttons (Rimmah, 2026-11-04: not in the pop-out's Settings)
   const verLine = app ? el('p', { id: 'g-ver', class: 'g-note g-ver' }, 'Version ' + (app.version || '')) : null;
@@ -867,7 +869,8 @@ function mount(root, deps) {
     if (!settings) settings = window.GrindSettings.build({ el, app, layouts: ORDER,
       onLayout: l => setLayout(l), onLoot: on => setLoot(on), onSignIn: () => signIn(), onSignOut: () => signOut(),
       onProfile: () => openProfile(), onReport: deps.report ? () => toggleReport() : null, links: { builds: siteLink('#builds') }, onClose: () => closeSettings(),
-      onSee: v => setSee(v), onSize: v => setScale(v), onTop: on => setPref('onTop', 'setOnTop', on), onPass: on => setPref('pass', 'setClickThrough', on) });
+      onSee: v => setSee(v), onSize: v => setScale(v), onTop: on => setPref('onTop', 'setOnTop', on), onPass: on => setPref('pass', 'setClickThrough', on),
+      chat: chat ? { onRemove: () => chat.removeFiles(), credits: e => chat.credits(e) } : null });
     readPrefs();   // the app's tray may have changed Clicks pass through since
     settings.update(settingsState());   // before it's measured: who is signed in changes its height
     if (overlay.showSettings(settings.el)) SP.gear.setAttribute('aria-pressed', 'true');
@@ -1063,7 +1066,8 @@ function mount(root, deps) {
   // place, What it earned and the other stops under its More row. The class picker rides in the Drops here head on the site only
   const appView = window.GrindAppView && (app || window.BT_ONEWINDOW !== false) ? window.GrindAppView.build({ el, K: fmtK, pic: id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null,
     parts: { strip: nowCard.el.querySelector('.g-ground'), where: nowCard.el.querySelector('.g-ghead'), nums: nowCard.el.querySelector('#g-now'), share: shareArea, pop: popBtn, set: setBtn, quit: quitBtn, runs: runsRow, steps,
-      view: viewBar, lines: [V.problem, V.nudge, V.trade, check], loot: V.resLoot, foot: root.querySelector('.g-print'), cls: app ? null : classPick },
+      view: viewBar, lines: [V.problem, V.nudge, V.trade, check], loot: V.resLoot, foot: root.querySelector('.g-print'), cls: app ? null : classPick,
+        chat: chat && { btn: chat.btn, strip: chat.el } },
     more: [{ key: 'summary', label: 'Run summary', el: detail, show: () => setFold('g-detail', true) }, { key: 'earned', label: 'What it earned', el: nowCard.el.querySelector('.g-gres') },
       { key: 'runs', label: 'Your runs', el: runsWin, show: () => setFold('g-runs', true) }, { key: 'record', label: 'Your record', el: record, show: () => setFold('g-record', true) },
       { key: 'life', label: 'All time', el: life, show: () => setFold('g-life', true) }] }) : null;
@@ -1175,6 +1179,7 @@ function mount(root, deps) {
   // the ticks between only look at the bag and the shop while they're open, at the spots they were seen, so a page of the
   // bag shown for a second (Rimmah flips that fast) still reads twice and counts
   function frame(src, info) {
+    if (chat) chat.feed(src, info);   // the chat box, read on its own clock (one frame at a time)
     if (!picturesReady) return;
     readPickups(src, info);
     if (!st.mapsAsked) { st.mapsAsked = true; loadMaps(); loadBuffs(); }

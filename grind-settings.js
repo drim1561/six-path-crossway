@@ -7,7 +7,8 @@
 //   picture: the little SVG of a layout (⇆ Layout's row on the panel uses them too)
 //   updateLine: the app's update check in words (the main window's version line)
 //   o = { el, app, layouts, onLayout(l), onLoot(on), onSignIn(), onSignOut(), onProfile(),
-//         links: { builds }, onClose(), onReport() or null, onSee(v), onSize(scale), onTop(on), onPass(on) }; user { name, avatar }
+//         links: { builds }, onClose(), onReport() or null, onSee(v), onSize(scale), onTop(on), onPass(on), chat }; user { name, avatar }
+//   chat (the app's Maple Chat, else null): { onRemove() -> a promise, credits(el) -> the credits line }, the Remove Chat files row
 //   or null. With o.app (the app's bridge): See-through (25 to 100%), Size (60 to 160% by 10), Always on top of the game
 //   and Clicks pass through to the game. This map and the app's version are on the page (Rimmah, 2026-11-04)
 (function () {
@@ -97,6 +98,16 @@ function build(o) {
     who.replaceChildren(av, el('span', { class: 'g-set-lbl' }, user.name, el('small', {}, 'Signed in with Discord')), btn('Sign out', () => o.onSignOut()));
   }
 
+  // Chat: Remove Chat files frees the space; Get Chat brings them back
+  let chatRow = null;
+  if (o.chat) {
+    const say = el('small', {}, 'Frees the space. Get Chat brings them back');
+    const rm = btn('Remove Chat files', () => { rm.disabled = true; Promise.resolve().then(() => o.chat.onRemove()).then(() => { say.textContent = 'Removed. Get Chat brings them back'; }, () => { say.textContent = "Couldn't remove them. Try again"; }).then(() => { rm.disabled = false; }); });
+    rm.id = 'g-set-chatrm';
+    chatRow = section('g-set-chat', 'Chat', el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Chat files', say), rm),
+      o.chat.credits ? o.chat.credits(el) : null);
+  }
+
   // (the app's version and its update check are on the main window: grind.js, with updateLine)
   const root = el('div', { id: 'g-set', class: 'g-set', role: 'dialog', 'aria-label': 'Settings' },
     el('header', { class: 'g-set-h' }, el('h2', {}, 'Settings'),
@@ -105,6 +116,7 @@ function build(o) {
       section('g-set-ov', 'Overlay', el('div', { class: 'g-set-pics' }, pics), ...appRows),
       section('g-set-tr', 'Tracking',
         el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Count my loot', el('small', {}, 'Flip through Equip, Use and Etc at the start and the end')), loot)),
+      chatRow,
       section('g-set-you', 'You', who,
         el('div', { class: 'g-set-links' }, btn('Open my profile', () => o.onProfile(), 'k'), btn('Builds ↗', open(o.links.builds))))),
     // the foot: a report goes from here (the pop out used to have a flag of its own), only where the page can send one
