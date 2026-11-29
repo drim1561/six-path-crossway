@@ -11,7 +11,7 @@
 //        start() (starts the share, in the click), now()
 (function () {
   'use strict';
-  var KEY = 'box-deco-v1', KEEP = 'box-deco-keep-v1', ON = 'box-deco-on-v1', WORN_MS = 3000, QUICK = 2, LOOK_MS = 1000, NAMING_MS = 250, BUDGET = 60, GONE_MS = 3000;
+  var KEY = 'box-deco-v1', KEEP = 'box-deco-keep-v1', ON = 'box-deco-on-v1', RINGS = 'box-deco-rings-v1', WORN_MS = 3000, QUICK = 2, LOOK_MS = 1000, NAMING_MS = 250, BUDGET = 60, GONE_MS = 3000;
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var mes = function (n) { return window.BoxOdds ? window.BoxOdds.mes(n) : String(Math.round(n)); };
   var priceText = function (price, est) { return price == null ? '' : (est ? 'est. ' : '') + mes(price); };
@@ -40,17 +40,22 @@
   var WORDS = { sell: 'can sell', keep: 'keeping', worn: 'worn', check: '' }, ORDER = { sell: 0, keep: 1, worn: 2, check: 3 };
   // on: what the equipment window's Deco tab holds, [{ id, pic, recoloured, slot }]. All of it is Worn whatever its mark
   // (everything on the character is untradable, rings too), and says "on you"
-  function build(entries, crates, priceOf, keeps, on) {
+  // rings: what a hover said of each kind of ring, { item id: { say: 'sell' | 'worn', ts } }. It moves a ring out of To
+  // check, unless the bag holds two of it (a hover tells of one copy and the list can't tell which)
+  function build(entries, crates, priceOf, keeps, on, rings) {
     var idx = indexOf(crates), rows = [], total = 0, est = false, count = 0, kept = {};
     var g = { sell: { n: 0, sum: 0 }, keep: { n: 0, sum: 0 }, worn: { n: 0, sum: 0 }, check: { n: 0, sum: 0 } };
-    keeps = keeps || {};
+    keeps = keeps || {}; rings = rings || {};
+    var copies = {};
+    (entries || []).forEach(function (en) { if (en.id != null) copies[en.id] = (copies[en.id] || 0) + en.n; });
     (entries || []).concat((on || []).map(function (q) { return { id: q.id, pic: q.pic, recoloured: q.recoloured, n: 1, on: true }; })).forEach(function (en) {
       var hit = en.id != null ? idx[en.id] : null, it = hit && hit.item;
       var p = it ? priceOf(it) : { price: null, est: null }, ring = !!(it && it.slot === 'Ring');
       if (en.on) ring = false;
-      var side = en.on ? 'worn' : ring || !en.badge ? 'check' : en.badge === 'coin' ? 'sell' : 'worn';
+      var said = ring && copies[it.id] === 1 && rings[it.id] && (rings[it.id].say === 'sell' || rings[it.id].say === 'worn') ? rings[it.id].say : null;
+      var side = en.on ? 'worn' : said || (ring || !en.badge ? 'check' : en.badge === 'coin' ? 'sell' : 'worn');
       var extra = [];
-      if (ring) extra.push('ring, hover to check');
+      if (ring) extra.push(said ? 'ring checked' : 'ring, hover to check');
       if (en.on) extra.push('on you');
       if (en.recoloured) extra.push('recoloured');
       var k = side === 'sell' && it ? Math.max(0, Math.min(en.n, (+keeps[it.id] || 0) - (kept[it.id] || 0))) : 0;
@@ -61,7 +66,7 @@
         var group = part[0], n = part[1];
         if (!n) return;
         rows.push({ id: it ? it.id : null, name: it ? it.name : null, icon: it ? it.icon : en.pic || null, cz: it ? it.cz : null, n: n,
-          rate: hit ? hit.rate : null, crate: hit ? hit.crate.short : null, also: hit ? hit.also : [], group: group,
+          rate: hit ? hit.rate : null, crate: hit ? hit.crate.short : null, also: hit ? hit.also : [], group: group, ring: ring,
           mark: [WORDS[group]].concat(extra).filter(Boolean).join(', '), extra: extra.join(', '),
           quick: !!hit && hit.rate >= QUICK && (group === 'sell' || group === 'keep'), price: price, est: isEst });
         var worth = price != null ? price * n : 0;
@@ -101,7 +106,7 @@
 
   var NAMES = { all: 'All my NX', sell: 'Could sell', keep: 'Keeping', worn: 'Worn', check: 'To check' };
   var ABOUT = { all: 'Everything, highest price first.', sell: 'Quick seller means a common item that should sell fast.', keep: 'Yours to hold. Still counted in the total.',
-    worn: 'On you, or worn once, so these can never be sold or traded.', check: 'Rings and marks that could not be read. Hover them in the game to check.' };
+    worn: 'On you, or worn once, so these can never be sold or traded.', check: 'Rings and marks that could not be read. Hover each ring in your bag while sharing. It moves over by itself.' };
   var EMPTY = { all: 'Nothing read yet.', sell: 'Nothing to sell right now.', keep: 'Click Keep on anything you want to hold on to.', worn: 'Nothing worn in your bag.', check: '' };
 
   // what the part shows: b from build (or null before anything was read), whole: top and bottom both seen,
@@ -150,6 +155,11 @@
     try { var kv = JSON.parse(o.store.get(KEEP)); if (kv && typeof kv === 'object' && !Array.isArray(kv)) keeps = kv; } catch (e) { /* none saved */ }
     if (kept && kept.whole == null) kept.whole = true;   // saved before halves were kept: only whole reads were
     if (!kept || !kept.state || !(Array.isArray(kept.state.strips) || Array.isArray(kept.state.rows))) kept = null;
+    // rings: the hover answers kept by kind; bagWin: the bag's window from its last Deco read (a tooltip covers its meso
+    // box, so the bag can't be found while one is up); heard: the last look's answer, saved once the next agrees
+    var rings = {}, bagWin = null, heard = null, ringImgs = {};
+    try { var rv = JSON.parse(o.store.get(RINGS)); if (rv && typeof rv === 'object' && !Array.isArray(rv)) rings = rv; } catch (e) { /* none saved */ }
+    var saveRings = function () { try { o.store.set(RINGS, JSON.stringify(rings)); } catch (e) { /* this visit only */ } };
     Promise.resolve(o.deps).then(function (d) { deps = d; draw(); }, function () {});
 
     function draw() {
@@ -157,9 +167,9 @@
       // while a read goes on it shows, unless a whole one is kept and this one has nothing yet
       var live = cur && cur.state().strips.length && (cur.done() || !(kept && kept.whole)) ? cur : null;
       var mine = on ? on.items : null, nobag = false;
-      if (live) { b = build(live.items(), o.crates, o.priceOf, keeps, mine); whole = live.done(); when = 'now'; }
-      else if (kept && T) { var k = T.create(kept.state); b = build(k.items(), o.crates, o.priceOf, keeps, mine); whole = k.done(); when = day(kept.ts, now()); }
-      else if (mine && mine.length) { b = build([], o.crates, o.priceOf, keeps, mine); nobag = true; when = day(on.ts, now()); }
+      if (live) { b = build(live.items(), o.crates, o.priceOf, keeps, mine, rings); whole = live.done(); when = 'now'; }
+      else if (kept && T) { var k = T.create(kept.state); b = build(k.items(), o.crates, o.priceOf, keeps, mine, rings); whole = k.done(); when = day(kept.ts, now()); }
+      else if (mine && mine.length) { b = build([], o.crates, o.priceOf, keeps, mine, rings); nobag = true; when = day(on.ts, now()); }
       shown = b;
       var h = view(b, { sharing: sharing, whole: whole, when: when, show: show, on: !!on, nobag: nobag });
       if (h !== html) { el.innerHTML = h; html = h; }
@@ -201,7 +211,39 @@
         try { o.store.set(ON, JSON.stringify(on)); } catch (e) { /* this visit only */ }
         draw();
       }
+      // a ring that has been on can never be traded, whatever a hover said before
+      var flip = false;
+      items.forEach(function (q) { if (q.id != null && /^Ring/.test(q.slot || '') && !(rings[q.id] && rings[q.id].say === 'worn')) { rings[q.id] = { say: 'worn', ts: now() }; flip = true; } });
+      if (flip) { saveRings(); draw(); }
       return false;
+    }
+
+    // the rings in the bag's list, with their crate pictures, for the hover reader
+    function bagRings() {
+      if (!shown || !deps.screen.readRingTip) return [];
+      var mk = deps.img || function (u) { var i = new Image(); i.src = u; return i; }, out = [], had = {}, wait = false;
+      shown.rows.forEach(function (r) {
+        if (!r.ring || r.id == null || !r.icon || had[r.id]) return;
+        had[r.id] = true;
+        var im = ringImgs[r.id] || (ringImgs[r.id] = mk(r.icon));
+        if (im.complete !== false && im.naturalWidth !== 0) out.push({ id: r.id, img: im }); else wait = true;
+      });
+      // every ring's picture or none: with one missing, a lookalike (Frog Label for Frog Word Bubble) could take its place
+      return wait ? [] : out;
+    }
+    // a ring's tooltip over the bag: the same ring and answer on two looks running is kept, anything else starts over
+    function ringLook(src) {
+      var list = bagWin ? bagRings() : [];
+      if (!list.length) { heard = null; return; }
+      var r; try { r = deps.screen.readRingTip(src, { win: bagWin }, list); } catch (e) { r = null; }
+      if (!r || !r.ok || !r.say) { heard = null; return; }
+      if (heard && heard.id === r.id && heard.say === r.say) {
+        heard = null;
+        if (!rings[r.id] || rings[r.id].say !== r.say) { rings[r.id] = { say: r.say, ts: now() }; saveRings(); draw(); }
+        else rings[r.id].ts = now();
+        return;
+      }
+      heard = { id: r.id, say: r.say };
     }
 
     function frame(src) {
@@ -213,15 +255,19 @@
       if (wornNaming) return;
       var bag; try { bag = deps.screen.readBag(src); } catch (e) { return; }
       if (!bag || !bag.ok || bag.tab !== 'Deco') {
+        ringLook(src);
         // the Deco tab was shut: the next opening is a new read
         if (cur && t - seen > GONE_MS) { cur = null; draw(); }
         return;
       }
       seen = t;
+      if (bag.win) bagWin = bag.win;
       if (!cur) cur = deps.tab.create();
       var slots = deps.reader.name(src, bag, { budget: BUDGET });
       cur.naming = slots.some(function (q) { return q.pending; });
       if (cur.naming) return;   // a page goes in once every slot on it is named (or known not to be)
+      // a tooltip can leave the meso box clear (a ring in the right hand columns), so the bag still reads: look here too
+      ringLook(src);
       var pics = [0, 1, 2, 3, 4, 5].map(function () { return null; });
       slots.forEach(function (q) { if (q.pic) (pics[q.r] || (pics[q.r] = {}))[q.c] = q.pic; });
       if (!cur.take(deps.tab.pageOf(slots, bag.scroll, pics))) return;
@@ -234,5 +280,5 @@
     return { frame: frame, sharing: function (on) { sharing = !!on; if (!on) cur = null; draw(); } };
   }
 
-  window.MyDeco = { build: build, view: view, mount: mount, KEY: KEY, KEEP: KEEP, ON: ON };
+  window.MyDeco = { build: build, view: view, mount: mount, KEY: KEY, KEEP: KEEP, ON: ON, RINGS: RINGS };
 })();

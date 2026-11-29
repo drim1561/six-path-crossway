@@ -242,6 +242,7 @@ function load(pics) {
   for (const [k, u] of Object.entries(pics.EtcIcons || {})) jobs.push(img(u).then(i => { if (i) raw.etcIcon[k] = i; }));
   for (const [k, u] of Object.entries(pics.Cursor || {})) jobs.push(img(u).then(i => { if (i) raw.cursor[k] = i; }));
   raw.mesoDigits = pics.MesoDigits || {};
+  if (pics.Untradable) jobs.push(img(pics.Untradable).then(i => { raw.untradable = i; }));
   return Promise.all(jobs).then(() => { cache.clear(); icons = null; inv = null; etcIcons = null; slotSc = { s: 0, sc: 0 }; });
 }
 // a picture stretched by s with smoothing (as the game does): luminance on its solid pixels, their mean and variance
@@ -1222,7 +1223,7 @@ function pointerOn(src, rect, s) {
   }
   if (!best) return null;
   const { x: px, y: py, t } = best, M = 2;
-  return { diff: best.diff, has: (x, y) => {
+  return { diff: best.diff, x: px, y: py, w: t.w, h: t.h, has: (x, y) => {
     for (let dy = -M; dy <= M; dy++) for (let dx = -M; dx <= M; dx++) {
       const u = x - px + dx, v = y - py + dy;
       if (u >= 0 && v >= 0 && u < t.w && v < t.h && t.cover[v * t.w + u]) return true;
@@ -1536,6 +1537,183 @@ function readWorn(src) {
     return wornEmpty(src, win, rect) ? { slot, r, c, empty: true, rect: box4 } : { slot, r, c, empty: false, unsure: true, rect: box4 };
   });
   return { ok: true, tab, win: { x: win.x, y: win.y, s }, covered: slots.some(q => q.unsure), slots };
+}
+
+/* ---------- a ring's tooltip over the bag (My Deco's ring hover, docs/superpowers/specs/2026-11-29-ring-hover-design.md) ---------- */
+// Hovering an item draws its tooltip, its picture at twice its size on a light square at the top left. A ring you
+// hold that you could also wear brings a second tooltip, the ring worn, to the right of it. Under the name sits the
+// orange word Untradable when the ring can't be traded (worn once); with no such line the name sits right on the square.
+// Measured at 2560x1440 (stretch 1.875) in base px: a tooltip 237 wide, the square 68 and 8.3 in from the tooltip's
+// left, a line 15 high, the line under the name ending 7 above the square
+const TIP = { w: 237, sq: 68, inset: 8.3, line: 15, under: 7 };
+// the square's own lavender grey (200,201,218 on top, 176,175,189 at its foot) where the tooltip's see-through blue lies
+// over the slot's light grey
+const sqLight = (r, g, b) => r > 150 && g > 150 && b > 165 && b - r > 4 && b - r < 40 && Math.abs(r - g) < 14;
+const orange = (r, g, b) => r > 140 && r - b > 70 && g > 80 && r >= g;
+const whiteInk = (r, g, b) => r > 215 && g > 215 && b > 215;
+// RING_SURE: mean colour difference a ring's picture needs on the square; RING_LEAD: how much further the next ring must
+// be. WORD_SURE: the Untradable picture's fit (orange against not). Set from the fixtures (tests/ring-tip.test.js, DUMP=1):
+// the right ring 14 to 25, a lookalike 34 to 36 (Frog Label for Frog Word Bubble), so RING_SURE sits between: the
+// lookalike must not pass when it is the only ring handed in
+const RING_SURE = 30, RING_LEAD = 1.3, WORD_SURE = 0.6;
+let ringPics = { s: 0, by: new Map() }, wordPic = { s: 0, t: null };
+// a ring's crate picture stretched to the tooltip's twice size: its solid pixels, some of them, all but the corner where
+// the tooltip puts the red coin
+function ringPic(r, s) {
+  if (ringPics.s !== s) ringPics = { s, by: new Map() };
+  let t = ringPics.by.get(r.id);
+  if (t) return t;
+  const im = r.img, w = Math.round(im.width * 2 * s), h = Math.round(im.height * 2 * s), g = ctx2d(w, h);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, few = [], sq = TIP.sq * s;
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+    const i = y * w + x;
+    if (d[i * 4 + 3] <= 220 || x > 0.55 * sq && y > 0.55 * sq) continue;
+    // inside the art only: its edges blend with what's under it differently in the game and in the stretch
+    const e = Math.round(1.5 * s); let inner = true;
+    for (const [ex, ey] of [[-e, 0], [e, 0], [0, -e], [0, e]]) { const xx = x + ex, yy = y + ey; if (xx < 0 || yy < 0 || xx >= w || yy >= h || d[(yy * w + xx) * 4 + 3] <= 220) inner = false; }
+    if (inner) few.push(i);
+  }
+  t = { w, h, d, few };
+  ringPics.by.set(r.id, t);
+  return t;
+}
+// the word as an orange map (1 orange, 0 not), from the cut at 1.875 stretched to s
+function word(s) {
+  if (wordPic.s === s) return wordPic.t;
+  wordPic = { s, t: null };
+  if (!raw.untradable) return null;
+  const im = raw.untradable, k = s / 1.875, w = Math.round(im.width * k), h = Math.round(im.height * k), g = ctx2d(w, h);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, m = new Float32Array(w * h);
+  let sm = 0; for (let i = 0; i < w * h; i++) { m[i] = orange(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) ? 1 : 0; sm += m[i]; }
+  const mean = sm / m.length; let v = 0; for (let i = 0; i < m.length; i++) v += (m[i] - mean) * (m[i] - mean);
+  wordPic.t = { w, h, m, mean, v };
+  return wordPic.t;
+}
+// light squares in img: a run of the square's grey about its width with no such run just above it, and its left column
+// grey down most of its height. Top left corners in frame px
+function tipSquares(img, s) {
+  const { w: W, h: H, data: d } = img, sq = Math.round(TIP.sq * s), out = [];
+  const lt = (x, y) => { if (x < 0 || x >= W) return false; const k = (y * W + x) * 4; return sqLight(d[k], d[k + 1], d[k + 2]); };
+  const col = (x, y) => { let n = 0; for (let j = y; j < Math.min(H, y + sq); j++) if (lt(x, j)) n++; return n; };
+  for (let y = 1; y + sq < H; y++) for (let x = 0; x < W; x++) {
+    if (!lt(x, y) || lt(x - 1, y)) continue;
+    let top = 0, above = 0;
+    for (let i = x; i < x + sq; i++) { if (lt(i, y)) top++; if (lt(i, y - 1)) above++; }
+    if (top < 0.5 * sq || above > 0.3 * sq) continue;
+    const cut = x + sq > W - 1;
+    if (col(x + 1, y) < 0.5 * sq) continue;
+    if (!cut && (col(x + sq - 3, y) < 0.4 * sq || col(x + sq + 3, y) > 0.3 * sq)) continue;
+    if (out.some(q => Math.abs(q.x - x - img.x) < 8 && Math.abs(q.y - y - img.y) < 8)) continue;
+    out.push({ x: img.x + x, y: img.y + y, len: sq, cut: cut || x === 0 });
+  }
+  return out;
+}
+// the best place for a ring's picture on a square: mean colour difference over its listed pixels, the pointer's left out
+function ringOn(img, q, t, pt) {
+  const W = img.w, D = img.data, sq = Math.round(TIP.sq * img.s), qx = q.x - img.x, qy = q.y - img.y;
+  const at = (dx, dy, step) => {
+    let sum = 0, n = 0, m = 0;
+    for (let k = 0; k < t.few.length; k += step) {
+      const i = t.few[k], x = qx + dx + (i % t.w), y = qy + dy + ((i / t.w) | 0); m++;
+      if (x < 0 || y < 0 || x >= W || y >= img.h) continue;
+      if (pt && pt.has(img.x + x, img.y + y)) continue;
+      const o = (y * W + x) * 4, j = i * 4;
+      sum += Math.abs(D[o] - t.d[j]) + Math.abs(D[o + 1] - t.d[j + 1]) + Math.abs(D[o + 2] - t.d[j + 2]); n++;
+    }
+    return n > 0.6 * m ? sum / (n * 3) : Infinity;
+  };
+  // a rough look every 3 px with a few of the pixels, then every place near the best with all of them
+  let best = { e: Infinity, dx: 0, dy: 0 };
+  for (let dy = -3; dy <= sq - t.h + 3; dy += 3) for (let dx = -3; dx <= sq - t.w + 3; dx += 3) {
+    const e = at(dx, dy, 4); if (e < best.e) best = { e, dx, dy };
+  }
+  if (best.e === Infinity) return Infinity;
+  let e = Infinity;
+  for (let dy = best.dy - 2; dy <= best.dy + 2; dy++) for (let dx = best.dx - 2; dx <= best.dx + 2; dx++) e = Math.min(e, at(dx, dy, 1));
+  return e;
+}
+// the line under the name on a tooltip whose square is q: 'worn' (Untradable there), 'sell' (the name there, white, no
+// orange), or null with why
+function underName(img, q, s, pt) {
+  const W = img.w, D = img.data, cx = q.x - TIP.inset * s + TIP.w * s / 2;
+  const y1 = q.y - TIP.under * s, y0 = y1 - (TIP.line - 1) * s, half = 34 * s;
+  const zone = { x: Math.round(cx - half), y: Math.round(y0), w: Math.round(2 * half), h: Math.round(y1 - y0) };
+  if (y0 - img.y < 0 || zone.x < img.x || zone.x + zone.w > img.x + W || zone.y + zone.h > img.y + img.h) return { say: null, why: 'cut off', zone };
+  let cover = 0, org = 0, n = 0;
+  for (let y = zone.y; y < zone.y + zone.h; y++) for (let x = zone.x; x < zone.x + zone.w; x++) {
+    n++;
+    if (pt && pt.has(x, y)) { cover++; continue; }
+    const k = ((y - img.y) * W + (x - img.x)) * 4; if (orange(D[k], D[k + 1], D[k + 2])) org++;
+  }
+  if (cover > 0.1 * n) return { say: null, why: 'pointer over the line', zone };
+  // the word's picture slid over the spot, a few px each way
+  const t = word(s); let fit = -1;
+  if (t) for (let oy = -5; oy <= 5; oy++) for (let ox = -12; ox <= 12; ox++) {
+    const bx = Math.round(cx - t.w / 2 + ox) - img.x, by = Math.round((y0 + y1) / 2 - t.h / 2 + oy) - img.y;
+    if (bx < 0 || by < 0 || bx + t.w > W || by + t.h > img.h) continue;
+    let sm = 0; const m = new Float32Array(t.w * t.h);
+    for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) { const k = ((by + j) * W + bx + i) * 4, v = orange(D[k], D[k + 1], D[k + 2]) ? 1 : 0; m[j * t.w + i] = v; sm += v; }
+    const mean = sm / m.length; let c = 0, v = 0;
+    for (let i = 0; i < m.length; i++) { c += (m[i] - mean) * (t.m[i] - t.mean); v += (m[i] - mean) * (m[i] - mean); }
+    if (v > 0) fit = Math.max(fit, c / Math.sqrt(v * t.v));
+  }
+  if (fit >= WORD_SURE) return { say: 'worn', fit, zone };
+  // the name in that line instead: white ink across a good part of the tooltip, and next to no orange under it
+  let ink = 0, x0 = Infinity, x1 = -Infinity;
+  const nx0 = Math.round(q.x), nx1 = Math.round(q.x - TIP.inset * s + TIP.w * s - 4 * s);
+  for (let y = zone.y; y < zone.y + zone.h; y++) for (let x = nx0; x < Math.min(nx1, img.x + W); x++) {
+    if (pt && pt.has(x, y)) continue;
+    const k = ((y - img.y) * W + (x - img.x)) * 4;
+    if (whiteInk(D[k], D[k + 1], D[k + 2])) { ink++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+  }
+  if (org < 0.02 * n && ink > 40 * s && x1 - x0 > 40 * s) return { say: 'sell', fit, ink, zone };
+  return { say: null, why: 'unsure', fit, ink, org, zone };
+}
+// readRingTip(src, bag, rings): the hovered ring's tooltip over the bag's Deco tab. bag: { win } from the last readBag
+// that found the window (the tooltip can cover its meso box); rings: [{ id, img }] the crate pictures of the rings to
+// check. { ok, id, say: 'sell' | 'worn' | null, why, e, zone } or { ok: false, reason }. Only the left tooltip counts:
+// the compared one (a second square a tooltip to its left, or an orange line above its name) is thrown out
+function readRingTip(src, bag, rings) {
+  const win = bag && bag.win;
+  if (!win || !rings || !rings.length) return { ok: false, reason: 'nothing to check' };
+  if (readTab(src, win) !== 'Deco') return { ok: false, reason: 'not the Deco tab' };
+  const s = win.s, g0 = slotRect(win, 0, 0), g1 = slotRect(win, SLOT.rows - 1, SLOT.cols - 1);
+  const grid = { x: g0.x, y: g0.y, w: g1.x + g1.w - g0.x, h: g1.y + g1.h - g0.y };
+  // the pointer on the bag's slots (its top left there): a hover on the equipment window is the ring you have on
+  const pt = pointerOn(src, grid, s);
+  if (!pt || pt.x < grid.x || pt.y < grid.y || pt.x > grid.x + grid.w || pt.y > grid.y + grid.h) return { ok: false, reason: 'no pointer on the bag' };
+  const { w: FW, h: FH } = sizeOf(src), tw = TIP.w * s;
+  const rx = Math.max(0, Math.round(pt.x - 2 * tw - 20)), ry = Math.max(0, Math.round(pt.y - 150 * s));
+  const img = region(src, rx, ry, Math.min(FW, Math.round(pt.x + tw + 20)) - rx, Math.min(FH, Math.round(pt.y + 150 * s)) - ry);
+  img.s = s;
+  const squares = tipSquares(img, s), tips = [];
+  for (const q of squares) {
+    // the compared tooltip: another square a tooltip to the left, or an orange line two or three lines above the square
+    const leftOf = squares.some(o => o !== q && Math.abs(q.x - o.x - (tw + 5.3 * s)) < 10 * s && Math.abs(q.y - o.y) < 120 * s);
+    let wide = false;
+    for (const k of [2, 3]) {
+      const y1 = q.y - TIP.under * s - (k - 1) * TIP.line * s, y0 = y1 - (TIP.line - 1) * s;
+      const cols = new Set();
+      for (let y = Math.round(y0); y < y1; y++) for (let x = Math.round(q.x - TIP.inset * s); x < q.x - TIP.inset * s + tw; x++) {
+        if (y < img.y || x < img.x || x >= img.x + img.w) continue;
+        const kk = ((y - img.y) * img.w + (x - img.x)) * 4;
+        if (orange(img.data[kk], img.data[kk + 1], img.data[kk + 2])) cols.add(x);
+      }
+      if (cols.size > 120 * s) wide = true;
+    }
+    if (leftOf || wide) { tips.push({ x: q.x, y: q.y, compared: true }); continue; }
+    const scores = rings.map(r => ({ id: r.id, e: ringOn(img, q, ringPic(r, s), pt) })).sort((a, b) => a.e - b.e);
+    tips.push({ x: q.x, y: q.y, cut: q.cut || q.x + q.len > FW - 2, compared: leftOf || wide, top: scores[0], next: scores[1] ? scores[1].e : Infinity });
+  }
+  const mine = tips.filter(t => !t.compared && t.top && t.top.e <= RING_SURE && t.next >= t.top.e * RING_LEAD);
+  if (!mine.length) return { ok: false, reason: 'no ring tooltip', tips };
+  if (mine.length > 1) return { ok: false, reason: 'two tooltips', tips };
+  const m = mine[0];
+  if (m.cut) return { ok: true, id: m.top.id, e: m.top.e, say: null, why: 'cut off', tips };
+  const u = underName(img, m, s, pt);
+  return Object.assign({ ok: true, id: m.top.id, e: +m.top.e.toFixed(1), tips }, u);
 }
 
 /* ---------- the NPC shop window: your meso total while you buy and sell ---------- */
@@ -2002,5 +2180,5 @@ function readMap(src, frameH, opts) {
 function mapHome(spot) { if (arguments.length) mapSpot = spot || null; return mapSpot; }
 
 window.MapleScreen = { expSeeds: s => (s ? (EXP_SEEDS = s) : EXP_SEEDS), loadMaps, readMap, mapHome, load, sizeOf, findExpLine, greenProbe, readExp, expGlyphs, measure, readLevel, readCounts, slotBar, readIcon, readParty, levelArea, slotArea, partyArea,
-  findMesoBox, mesoHome, mesoGlyphs, readMesos, invGeometry, readInventory, loadLoot, readBag, readWorn, wornHome, readScroll, readShop, shopHome, loadBuffs, readBuffs };
+  findMesoBox, mesoHome, mesoGlyphs, readMesos, invGeometry, readInventory, loadLoot, readBag, readWorn, wornHome, readRingTip, readScroll, readShop, shopHome, loadBuffs, readBuffs };
 })();
