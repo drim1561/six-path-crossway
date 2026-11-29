@@ -179,6 +179,8 @@ body.appraiser-off #tab-appraiser .soon, body.guides-off #tab-guides .soon, body
 .credit { width: fit-content; max-width: min(1200px, calc(100% - 32px)); margin: 8px auto 20px; padding: 4px 16px; border-radius: var(--r-pill); background-color: var(--surface); text-align: center; color: var(--credit); font: 600 var(--fs-xs)/1.4 var(--font-body); }
 .credit a { color: inherit; text-decoration: underline; }
 .credit a:hover { color: var(--num); }
+/* how many are online: a lime light, as everything that's on has */
+#credit-on::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--lime); vertical-align: 1px; }
 
 /* ---------- the scene: Ellinia at night behind the page. Plain boxes, no canvas. The ground is a gradient from the scene tokens and paints
    at once; the pictures (night-art.css, .scene-on) arrive one frame after load, so the first paint never waits on them. Boxes come from
@@ -2930,7 +2932,7 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
 
   </div>
 </main>
-<p id="credit" class="credit">Fan project, not affiliated with or endorsed by Nexon. MapleStory belongs to Nexon. · Prices from <a href="https://cozy.markets" target="_blank" rel="noopener">Cozy Markets</a> · <a href="https://meowdb.com" target="_blank" rel="noopener">meowdb</a> · <span id="credit-ver"></span><span id="credit-appwrap" hidden> · <span id="credit-app"></span></span></p>
+<p id="credit" class="credit">Fan project, not affiliated with or endorsed by Nexon. MapleStory belongs to Nexon. · Prices from <a href="https://cozy.markets" target="_blank" rel="noopener">Cozy Markets</a> · <a href="https://meowdb.com" target="_blank" rel="noopener">meowdb</a> · <span id="credit-ver"></span><span id="credit-onwrap" hidden> · <span id="credit-on"></span></span><span id="credit-appwrap" hidden> · <span id="credit-app"></span></span></p>
 <button id="flag" class="flag k-btn key" type="button" aria-label="Report a problem"><span class="flag-ico" aria-hidden="true"></span><span class="flag-txt">Report a problem</span></button>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
 <script>
@@ -2943,7 +2945,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-11-29a',
+  version: '2026-11-29b',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -3206,6 +3208,19 @@ function makeSupabaseApi(cfg) {
         .subscribe(status => onStatus && onStatus(status));
       return () => sb.removeChannel(channel);
     },
+    // how many have the site or the app open right now (Rimmah, 2026-11-29): Realtime Presence, a head count and nothing kept.
+    // One key per browser (bt.onlineId, a random id that says nothing about anyone), so a second tab isn't a second person
+    online(inApp, cb) {
+      let id = null;
+      try { id = localStorage.getItem('bt.onlineId'); if (!id) { id = crypto.randomUUID(); localStorage.setItem('bt.onlineId', id); } } catch (e) { /* counted for this page only */ }
+      if (!id) id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      const channel = sb.channel('online', { config: { presence: { key: id } } });
+      channel.on('presence', { event: 'sync' }, () => {
+        const all = Object.values(channel.presenceState());
+        cb({ n: all.length, app: all.filter(m => m.some(x => x.app)).length });
+      }).subscribe(status => { if (status === 'SUBSCRIBED') channel.track({ app: !!inApp }); });
+      return () => sb.removeChannel(channel);
+    },
     // A null time means "now" by the server's clock, so a PC clock that's off can't spoil a live spawn.
     async post(p) {
       const row = { boss_id: p.boss_id, channel: p.channel, kind: p.kind };
@@ -3343,6 +3358,18 @@ function makeSupabaseApi(cfg) {
 /* ---------- UI ---------- */
 
 const api = window.BT_API || makeSupabaseApi(CONFIG);
+// "7 online" in the bottom line of every tab (Rimmah, 2026-11-29: for everyone). It shows once a count comes and never when the
+// count can't be had. A driven browser (the tests, a crawler) is nobody; window.BT_ONLINE = true counts one anyway
+if (api.online && (!navigator.webdriver || window.BT_ONLINE === true)) {
+  try {
+    api.online(!!APP, c => {
+      const e = document.getElementById('credit-on');
+      e.textContent = c.n + ' online';
+      e.title = 'People with the site or the app open right now' + (c.app ? ', ' + c.app + ' of them in the app' : '');
+      document.getElementById('credit-onwrap').hidden = !(c.n > 0);
+    });
+  } catch (e) { /* no count, no line */ }
+}
 // The Timer is off for now (Rimmah, 2026-11-02): no tab, no view, and none of it runs (no posts fetched, nothing kept
 // live). window.BT_TIMER = true turns it back on, as the tests do; bringing the tab back is making this true
 const TIMER_ON = window.BT_TIMER === true;
@@ -3350,10 +3377,10 @@ const TIMER_ON = window.BT_TIMER === true;
 const APPRAISER_ON = window.BT_APPRAISER === true;
 // Guides is closed for now (window.BT_GUIDES turns it on): its sign stays in the row, faded, and opens nothing; #guides lands on How it works
 const GUIDES_ON = window.BT_GUIDES === true;
-// Your Path is closed for now (Rimmah, 2026-11-16: Grind first; window.BT_PATH turns it on): its sign stays in the row, faded, and opens
-// nothing; #builds lands on How it works and builds.js never loads. Opening it again is making this true
-// A private key opens it on one browser (Rimmah, 2026-11-18): #unlock-<key> once, kept on the device (bt.pathKey), and #unlock-off
-// closes it again. Only the key's hash is here, so reading the page doesn't give the link
+// Your Path is open to everyone (Rimmah, 2026-11-29; window.BT_PATH = false closes it): closed, its sign stays in the row, faded, and
+// opens nothing, #builds lands on How it works and builds.js never loads. An app before 1.0.2 sets no BT_PATH and keeps it hidden
+// The private key from when it was closed (Rimmah, 2026-11-18: #unlock-<key>, kept as bt.pathKey, #unlock-off) still opens a closed one.
+// Only the key's hash is here, so reading the page doesn't give the link
 const PATH_KEY = (() => {
   const good = t => { let h = 2166136261; for (const c of String(t)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h === 188311431; };
   const m = /^#unlock-(.+)$/.exec(location.hash);
@@ -3366,7 +3393,7 @@ const PATH_KEY = (() => {
   } catch { return false; }
 })();
 window.addEventListener('hashchange', () => { if (/^#unlock-/.test(location.hash)) location.reload(); });
-const PATH_ON = window.BT_PATH === true || PATH_KEY;
+const PATH_ON = window.BT_PATH === true || PATH_KEY || (!APP && window.BT_PATH !== false);
 // the Frequent Eater card pays out during the beta (window.BT_CLAIMS = false turns it off): a full card can be claimed for a stack
 // of potions in game. Ending the beta is making this false; the card then only counts
 const CLAIMS_ON = window.BT_CLAIMS !== false;
