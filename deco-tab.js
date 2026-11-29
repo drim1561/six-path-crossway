@@ -53,9 +53,9 @@
   }
   // a row with a slot named for sure: something to line pages up by (a row of empty slots, or only unknowns, isn't)
   function solid(x) { return x.split('|').some(function (q) { return q && q.charAt(0) !== '?'; }); }
-  // two reads of one row as one: what either knows is kept, the newer read (y) winning
+  // two reads of one row as one: what either knows is kept, the newer read (y) winning, an emptied slot too
   function mergeSlot(x, y) {
-    if (!x || !y) return y || x;
+    if (!x || !y) return y;
     var a = x.split('.'), b = y.split('.');
     return (b[0] !== '?' ? b[0] : a[0]) + '.' + (b[1] !== '?' ? b[1] : a[1]) + (b[2] || a[2] ? '.r' : '');
   }
@@ -74,20 +74,47 @@
       var aEnd = a.rows.length, bEnd = k + b.rows.length;
       if ((a.top && k < 0) || (b.top && k > 0) || (a.bottom && bEnd > aEnd) || (b.bottom && bEnd < aEnd)) continue;
       if (a.top && b.top && k !== 0) continue;
-      var same = true, sure = false;
+      var same = true, sure = false, seen = false;
       for (var i = Math.max(0, k); i < Math.min(aEnd, bEnd); i++) {
         var x = a.rows[i], y = b.rows[i - k];
         if (x == null || y == null) continue;
         if (!alike(x, y)) { same = false; break; }
+        seen = true;
         if (solid(x) || solid(y)) sure = true;
       }
       if (same && (sure || (a.top && b.top) || (a.bottom && b.bottom))) { found = k; n++; }
-      else if (same) loose.push(k);
+      else if (same && seen) loose.push(k);
     }
     if (n === 1) return found;
-    // no one place, but every place left gives the same list (a page of empty rows under the last items): any will do
-    if (n === 0 && loose.length && loose.every(function (k) { return listKey(join(a, b, k)) === listKey(join(a, b, loose[0])); })) return loose[0];
+    // no one place, but every place left gives the same list (a page of empty rows under the last items): any will do.
+    // Only for a side with nothing in it: two stretches with items and no row in common would be counted twice
+    if (n === 0 && loose.length && (blank(a) || blank(b)) &&
+      loose.every(function (k) { return listKey(join(a, b, k)) === listKey(join(a, b, loose[0])); })) return loose[0];
     return null;
+  }
+  function blank(s) { return s.rows.every(function (r) { return r == null || r === EMPTY; }); }
+  // where b's rows are a's stretch as it is now, some slots sold, converted or filled since: selling leaves the slot
+  // empty and nothing moves along, so most slots still hold what they held. SAME: how many named slots have to; the
+  // slots that newly hold something may be a third as many at most. Only one place may pass
+  var SAME = 5;
+  function moved(a, b) {
+    var found = null, n = 0;
+    for (var k = 1 - b.rows.length; k <= a.rows.length - 1; k++) {
+      var aEnd = a.rows.length, bEnd = k + b.rows.length;
+      if ((a.top && k < 0) || (b.top && k > 0) || (a.bottom && bEnd > aEnd) || (b.bottom && bEnd < aEnd)) continue;
+      var same = 0, other = 0;
+      for (var i = Math.max(0, k); i < Math.min(aEnd, bEnd); i++) {
+        if (a.rows[i] == null || b.rows[i - k] == null) continue;
+        var x = a.rows[i].split('|'), y = b.rows[i - k].split('|');
+        for (var c = 0; c < x.length; c++) {
+          if (!y[c]) continue;
+          if (!x[c] || !slotAlike(x[c], y[c])) other++;
+          else if (x[c].charAt(0) !== '?' && y[c].charAt(0) !== '?') same++;
+        }
+      }
+      if (same >= SAME && other * 3 <= same) { found = k; n++; }
+    }
+    return n === 1 ? found : null;
   }
   function join(a, b, k) {
     var rows = [], pics = [];
@@ -122,8 +149,9 @@
   }
 
   // The looks are kept as stretches of the tab (strips): a look that shares rows with one goes into it, one that shares
-  // none (a fast scroll skipped rows) starts its own, and two stretches that come to share rows become one. The list is
-  // whole when one stretch runs from the top to the bottom
+  // none (a fast scroll skipped rows) starts its own, and two stretches that come to share rows become one. The strip
+  // seen last goes to the end, so where two disagree the later one is the newer. The list is whole when one stretch runs
+  // from the top to the bottom
   function copy(x) { return { rows: x.rows.slice(), pics: (x.pics || x.rows.map(function () { return null; })).slice(), top: !!x.top, bottom: !!x.bottom }; }
   function create(saved) {
     var strips = saved && Array.isArray(saved.strips) ? saved.strips.map(copy) : saved && saved.rows ? [copy(saved)] : [];
@@ -132,14 +160,17 @@
     function done() { return strips.length === 1 && strips[0].top && strips[0].bottom && strips[0].rows.every(function (r) { return r != null; }); }
     // stretches that now share rows (or meet at a known end) become one
     function knit() {
-      for (var i = 0; i < strips.length; i++) for (var j = 0; j < strips.length; j++) {
-        if (i === j) continue;
-        var k = fit(strips[i], strips[j]);
+      var how = [fit, moved];
+      for (var h = 0; h < how.length; h++) for (var i = 0; i < strips.length; i++) for (var j = 0; j < strips.length; j++) {
+        // a changed stretch only goes the one way: the older under the newer
+        if (i === j || (how[h] === moved && i > j)) continue;
+        var k = how[h](strips[i], strips[j]);
         if (k == null) continue;
-        strips[i] = join(strips[i], strips[j], k); strips.splice(j, 1);
+        strips[Math.max(i, j)] = join(strips[i], strips[j], k); strips.splice(Math.min(i, j), 1);
         return knit();
       }
     }
+    var seenNow = function (i, s) { strips.splice(i, 1); strips.push(s); };
     return {
       // a look at the open Deco tab; true when it changed the list
       take: function (pg) {
@@ -148,14 +179,15 @@
         // every row covered (a tooltip over the whole page): nothing to place, and a stretch of it could never be joined
         if (pg.rows.every(function (r) { return r == null; })) return false;
         var was = key(), i, k = null;
-        for (i = 0; i < strips.length; i++) if ((k = fit(strips[i], pg)) != null) break;
-        if (k != null) strips[i] = join(strips[i], pg, k);
+        for (i = strips.length - 1; i >= 0; i--) if ((k = fit(strips[i], pg)) != null) break;
+        if (k == null) for (i = strips.length - 1; i >= 0; i--) if ((k = moved(strips[i], pg)) != null) break;
+        if (k != null) seenNow(i, join(strips[i], pg, k));
         else {
           // a look pinned to an end that doesn't fit the stretch at that end: the tab changed (something put on or taken
           // off) and the newer look wins
           var end = -1;
           for (i = 0; i < strips.length && end < 0; i++) if ((pg.top && strips[i].top) || (pg.bottom && strips[i].bottom)) end = i;
-          if (end >= 0) strips[end] = overwrite(strips[end], pg); else strips.push(copy(pg));
+          if (end >= 0) seenNow(end, overwrite(strips[end], pg)); else strips.push(copy(pg));
         }
         knit();
         return key() !== was;

@@ -12,14 +12,15 @@
 (function () {
   'use strict';
   // The slot is 31 base px; a picture can stand a little past it (a tall hat, a flame), so the area is the slot and
-  // 3 base px round it. Left out: the badge (bottom right) and the count's 1 (bottom left), in slot base px.
+  // 3 base px round it. Left out: the badge (bottom right) and the count's 1 (bottom left), in slot base px, and on a
+  // recoloured item the prism cube, which is wider than the count. The coupon recolours the item on the character, not
+  // its picture in the slot, so a recoloured one is matched in colour like any other
   var PAD = 3;
-  var SKIP = { badgeX: 18.5, badgeY: 17.5, countX: 7, countY: 17 };
+  var SKIP = { badgeX: 18.5, badgeY: 17.5, countX: 7, countY: 17, prismX: 13.5, prismY: 17.5 };
   // sure: mean colour difference a name needs; lead: how much further the runner up must be. Set from Rimmah's two
-  // screenshots (tests/deco-reader.test.js prints every slot's nearest and runner up). Shape scores (light and dark
-  // from their own average) run lower, so they have their own bar
+  // screenshots (tests/deco-reader.test.js prints every slot's nearest and runner up)
   // On those 54 slots every right name scored 27 or under and its runner up was at least 1.77 times further
-  var SURE = 30, LEAD = 1.5, SHAPE_SURE = 14, SHAPE_LEAD = 1.25;
+  var SURE = 30, LEAD = 1.5;
 
   function grab(src, x, y, w, h) {
     x = Math.max(0, Math.round(x)); y = Math.max(0, Math.round(y)); w = Math.round(w); h = Math.round(h);
@@ -52,11 +53,11 @@
         if (until && performance.now() > until) return { pending: true };
         var skip = function (x, y) {
           var bx = x / s - PAD, by = y / s - PAD;
-          return (bx > SKIP.badgeX && by > SKIP.badgeY) || (bx < SKIP.countX && by > SKIP.countY);
+          return (bx > SKIP.badgeX && by > SKIP.badgeY) || (bx < SKIP.countX && by > SKIP.countY) ||
+            (q.prism && bx < SKIP.prismX && by > SKIP.prismY);
         };
-        var got = m.match(r, { x: 0, y: 0, w: r.w, h: r.h }, s, skip, { shape: q.prism });
-        var sure = q.prism ? SHAPE_SURE : SURE, lead = q.prism ? SHAPE_LEAD : LEAD;
-        var out = { id: got.id != null && got.e <= sure && got.next >= got.e * lead ? got.id : null, e: +got.e.toFixed(1), next: +got.next.toFixed(1), top: got.top };
+        var got = m.match(r, { x: 0, y: 0, w: r.w, h: r.h }, s, skip);
+        var out = { id: got.id != null && got.e <= SURE && got.next >= got.e * LEAD ? got.id : null, e: +got.e.toFixed(1), next: +got.next.toFixed(1), top: got.top };
         // no name: My Deco shows the picture cut from the bag instead ("not in a crate we know")
         if (out.id == null) out.pic = picOf(src, q.rect);
         var keys = Object.keys(cache); if (keys.length > 400) delete cache[keys[0]];

@@ -11,7 +11,7 @@
 //        start() (starts the share, in the click), now()
 (function () {
   'use strict';
-  var KEY = 'box-deco-v1', KEEP = 'box-deco-keep-v1', ON = 'box-deco-on-v1', RINGS = 'box-deco-rings-v1', WORN_MS = 3000, QUICK = 2, LOOK_MS = 1000, NAMING_MS = 250, BUDGET = 60, GONE_MS = 3000;
+  var KEY = 'box-deco-v2', KEEP = 'box-deco-keep-v1', ON = 'box-deco-on-v1', RINGS = 'box-deco-rings-v1', WORN_MS = 3000, QUICK = 2, LOOK_MS = 1000, NAMING_MS = 250, BUDGET = 60, GONE_MS = 3000;
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var mes = function (n) { return window.BoxOdds ? window.BoxOdds.mes(n) : String(Math.round(n)); };
   var priceText = function (price, est) { return price == null ? '' : (est ? 'est. ' : '') + mes(price); };
@@ -142,9 +142,11 @@
     var now = o.now || function () { return Date.now(); };
     var rd = function () { try { return JSON.parse(o.store.get(KEY)); } catch (e) { return null; } };
     var wr = function (v) { try { o.store.set(KEY, JSON.stringify(v)); } catch (e) { /* this visit only */ } };
-    // kept: the last read { state, ts, whole, n }, a whole one when there is one, else the fullest half one (the bottom
-    // may never be seen: the mouse on the scroll bar hides the thumb); cur: the read going on now, a DecoTab
-    var kept = rd(), deps = null, cur = null, sharing = false, last = 0, seen = -1e9, html = '';
+    // kept: the list { state, ts, whole, n }, whole once top and bottom have both been seen (the bottom may never be: the
+    // mouse on the scroll bar hides the thumb). cur: the read going on now, a DecoTab of its own; mend: the kept list
+    // with this read's looks put into it, so what was sold goes as soon as its rows are seen again. v2: a v1 list was
+    // joined by a rule that could hold half the bag twice, so it is left behind
+    var kept = rd(), deps = null, cur = null, mend = null, sharing = false, last = 0, seen = -1e9, html = '';
     // on: what was last read on the character { items, ts }; wornAt, wornOpen: the window is hunted for only every
     // WORN_MS while it's shut (a hunt is a whole frame), every look once it's found
     var on = null, wornAt = -1e9, wornOpen = false, wornNaming = false;
@@ -164,11 +166,8 @@
 
     function draw() {
       var T = deps && deps.tab, b = null, whole = false, when = null;
-      // while a read goes on it shows, unless a whole one is kept and this one has nothing yet
-      var live = cur && cur.state().strips.length && (cur.done() || !(kept && kept.whole)) ? cur : null;
       var mine = on ? on.items : null, nobag = false;
-      if (live) { b = build(live.items(), o.crates, o.priceOf, keeps, mine, rings); whole = live.done(); when = 'now'; }
-      else if (kept && T) { var k = T.create(kept.state); b = build(k.items(), o.crates, o.priceOf, keeps, mine, rings); whole = k.done(); when = day(kept.ts, now()); }
+      if (kept && T) { var k = T.create(kept.state); b = build(k.items(), o.crates, o.priceOf, keeps, mine, rings); whole = k.done(); when = cur && cur.state().strips.length ? 'now' : day(kept.ts, now()); }
       else if (mine && mine.length) { b = build([], o.crates, o.priceOf, keeps, mine, rings); nobag = true; when = day(on.ts, now()); }
       shown = b;
       var h = view(b, { sharing: sharing, whole: whole, when: when, show: show, on: !!on, nobag: nobag });
@@ -262,7 +261,7 @@
       }
       seen = t;
       if (bag.win) bagWin = bag.win;
-      if (!cur) cur = deps.tab.create();
+      if (!cur) { cur = deps.tab.create(); mend = deps.tab.create(kept && kept.state); }
       var slots = deps.reader.name(src, bag, { budget: BUDGET });
       cur.naming = slots.some(function (q) { return q.pending; });
       if (cur.naming) return;   // a page goes in once every slot on it is named (or known not to be)
@@ -270,10 +269,14 @@
       ringLook(src);
       var pics = [0, 1, 2, 3, 4, 5].map(function () { return null; });
       slots.forEach(function (q) { if (q.pic) (pics[q.r] || (pics[q.r] = {}))[q.c] = q.pic; });
-      if (!cur.take(deps.tab.pageOf(slots, bag.scroll, pics))) return;
-      // a whole read replaces the kept one; a half one is kept only until there's a whole one, and never over a fuller half
-      var whole = cur.done(), n = cur.items().reduce(function (a, i) { return a + i.n; }, 0);
-      if (whole || !kept || (!kept.whole && n >= (kept.n || 0))) { kept = { state: cur.state(), ts: now(), whole: whole, n: n }; wr(kept); }
+      var pg = deps.tab.pageOf(slots, bag.scroll, pics), a = cur.take(pg), c = mend.take(pg);
+      if (!a && !c) return;
+      // a whole read replaces the list. Until this one is whole its looks mend the list, though never so that a whole
+      // list comes apart (a page that fits nowhere in it)
+      var best = cur.done() ? cur : mend;
+      if (best.done() || !(kept && kept.whole)) {
+        kept = { state: best.state(), ts: now(), whole: best.done(), n: best.items().reduce(function (x, i) { return x + i.n; }, 0) }; wr(kept);
+      }
       draw();
     }
     draw();

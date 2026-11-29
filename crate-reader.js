@@ -57,9 +57,8 @@
 
   // ---------- the item matcher, shared with My Deco (deco-reader.js) ----------
   // Item pictures, each stretched by the game's stretch once and kept. match() slides every picture around an area of
-  // pixels, scored on the picture's solid pixels: in colour, or with shape on, in light and dark only, each measured
-  // from its own average (a recoloured item keeps its outline and shading, not its hue or brightness). The nearest
-  // few are tried again at quarter pixel shifts. { id, e, next, top: the four nearest [{ id, e }] }
+  // pixels, scored in colour on the picture's solid pixels. The nearest few are tried again at quarter pixel shifts.
+  // { id, e, next, top: the four nearest [{ id, e }] }
   function Matcher() {
     var items = [], scaled = { s: 0, items: null, list: [] };
     // an item's picture stretched s, starting a part of a pixel (fx, fy) in: the game's stretch doesn't land a
@@ -78,33 +77,32 @@
       scaled = { s: s, items: items, list: items.map(function (it) { return stretched(it, s, 0, 0); }) };
       return scaled.list;
     }
-    function match(r, area, s, skip, opts) {
-      var d = r.data, ix = area.x, iy = area.y, iw = area.w, ih = area.h, shape = !!(opts && opts.shape);
-      var lum = function (a, k) { return 0.3 * a[k] + 0.59 * a[k + 1] + 0.11 * a[k + 2]; };
+    function match(r, area, s, skip) {
+      var d = r.data, ix = area.x, iy = area.y, iw = area.w, ih = area.h;
       var scanner = function (t, best) {
         return function (ox0, ox1, oy0, oy1, step) {
           for (var oy = oy0; oy <= oy1; oy += step) for (var ox = ox0; ox <= ox1; ox += step) {
-            var e = 0, n = 0, st = 0, sd = 0, lt = shape ? [] : null, ld = shape ? [] : null;
+            var e = 0, n = 0;
             for (var y = 0; y < t.h; y += t.step) for (var x = 0; x < t.w; x += t.step) {
               var k = (y * t.w + x) * 4;
               if (t.data[k + 3] < 200) continue;
               var X = ox + x, Y = oy + y;
               if (X < 0 || Y < 0 || X >= iw || Y >= ih || (skip && skip(X, Y))) continue;
               var j = ((iy + Y) * r.w + ix + X) * 4;
-              if (shape) { var a = lum(t.data, k), b = lum(d, j); lt.push(a); ld.push(b); st += a; sd += b; }
-              else e += Math.abs(t.data[k] - d[j]) + Math.abs(t.data[k + 1] - d[j + 1]) + Math.abs(t.data[k + 2] - d[j + 2]);
+              e += Math.abs(t.data[k] - d[j]) + Math.abs(t.data[k + 1] - d[j + 1]) + Math.abs(t.data[k + 2] - d[j + 2]);
               n++;
             }
             if (n < 12 || n < t.solid * 0.5) continue;   // most of the picture has to sit inside the area
-            if (shape) { st /= n; sd /= n; for (var i = 0; i < n; i++) e += Math.abs(lt[i] - st - (ld[i] - sd)); e /= n; }
-            else e /= n * 3;
+            e /= n * 3;
             if (e < best.e) { best.e = e; best.ox = ox; best.oy = oy; }
           }
         };
       };
       var res = pictures(s).map(function (t) {
         var best = { e: 1e9, ox: 0, oy: 0 }, scan = scanner(t, best);
-        scan(-4, iw - t.w + 4, -4, ih - t.h + 4, 3);
+        // a picture wider or taller than the area hangs out on either side of it, so the room to try runs the other way
+        var dx = iw - t.w, dy = ih - t.h;
+        scan(Math.min(0, dx) - 4, Math.max(0, dx) + 4, Math.min(0, dy) - 4, Math.max(0, dy) + 4, 3);
         if (best.e < 1e9) scan(best.ox - 2, best.ox + 2, best.oy - 2, best.oy + 2, 1);
         return { id: t.id, e: best.e, ox: best.ox, oy: best.oy, t: t };
       }).sort(function (a, b) { return a.e - b.e; });
@@ -311,7 +309,7 @@
 
   window.CrateReader = {
     create: create,
-    // the matcher alone, for My Deco: matcher().setItems([{ id, icon }]) then match(pixels, area, s, skip, { shape })
+    // the matcher alone, for My Deco: matcher().setItems([{ id, icon }]) then match(pixels, area, s, skip)
     matcher: function () { var m = Matcher(), call = 0; return { setItems: function (list) { var n = ++call; return decodeAll(list).then(function (l) { if (n === call) m.set(l); }); }, match: m.match, size: function () { return m.size(); } }; }
   };
 })();
