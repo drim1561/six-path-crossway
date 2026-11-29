@@ -271,6 +271,7 @@ function lifetime(rows, o) {
   // level (potions drunk over the levels' worth of EXP, runs of BEST_MIN or more) and Maps visited
   const kill = { n: 0, skipped: 0, by: {} }, per = { used: 0, pct: 0, lemon: [0, 0], meat: [0, 0], other: [0, 0] };
   let perBest = null, perWorst = null;
+  const otherBy = {};   // other potions and food by item id: the receipt names them
   const maps = {}, byDay = {}, drank = {}, top = (k, v, row, low) => { const b = L.best[k]; if (!b || (low ? v < b.v : v > b.v)) L.best[k] = { v, row }; };
   for (const r of rows) {
     // EXP an hour on the grinding clock (expMinOf), hours on the session clock; a row from before any EXP clock: all of it
@@ -285,7 +286,11 @@ function lifetime(rows, o) {
       g.used += p.used; g.cost += c; cost += c;
       g.bought += p.bought || 0; g.spent += (p.bought || 0) * (p.price || 0);   // only what a run saw bought: the All time tab's receipt
       if (g === L.lemon) lemons += p.used; else if (g === L.meat) meat += p.used;
-      else if (+p.id >= 2000000 && +p.id < 2030000) L.other.drinks += p.used || 0;   // any other potion or food stamps the Frequent Eater card too
+      else if (+p.id >= 2000000 && +p.id < 2030000) {   // any other potion or food stamps the Frequent Eater card too, and gets its own row on the receipt
+        L.other.drinks += p.used || 0;
+        const k = otherBy[p.id] || (otherBy[p.id] = { id: +p.id, name: '', used: 0, bought: 0, spent: 0 });
+        k.used += p.used || 0; k.bought += p.bought || 0; k.spent += (p.bought || 0) * (p.price || 0); if (!k.name && p.name) k.name = p.name;
+      }
       const kd = kinds[g === L.lemon ? 'lemon' : g === L.meat ? 'meat' : 'other']; kd[0] += p.used || 0; kd[1] += c || 0;
     }
     // per 1% only over the sessions that drank them, so a session on other potions doesn't thin it out
@@ -323,6 +328,7 @@ function lifetime(rows, o) {
     if (L.first == null || began < L.first) L.first = began;
     byDay[k] = (byDay[k] || 0) + mins;
   }
+  L.other.kinds = Object.values(otherBy).filter(k => k.used > 0).sort((x, y) => y.used - x.used || x.id - y.id);
   for (const g of [L.lemon, L.meat]) { g.per1 = g.pct ? g.used / g.pct : null; delete g.pct; }
   for (const id of Object.keys(drank)) if (!L.thirst || drank[id] > L.thirst.n) L.thirst = { id: +id, n: drank[id] };
   L.maps = Object.values(maps).map(m => Object.assign(m, { expHr: m.expMins ? m.rateExp / (m.expMins / 60) : null })).sort((a, b) => b.mins - a.mins);
@@ -1022,7 +1028,7 @@ function mount(root, deps) {
       if (deps.claimUrl && api.token) Promise.resolve().then(() => api.token()).then(token => fetch(deps.claimUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, card_no: row.card_no }) })).catch(() => {});
       renderLife();
     }) };
-  const alltime = window.GrindAllTime.build({ el, store, pics: { lemon: picOf(LEMON_IDS), meat: picOf(MEAT_IDS) }, mapName: id => shortMap(id), mobName: id => (data.mobs[id] || ['a monster'])[0],
+  const alltime = window.GrindAllTime.build({ el, store, pics: { lemon: picOf(LEMON_IDS), meat: picOf(MEAT_IDS) }, itemPic: id => pictures.Icons[id], itemName: id => data.potions[id] && data.potions[id][0], mapName: id => shortMap(id), mobName: id => (data.mobs[id] || ['a monster'])[0],
     sprites: () => mobSprites, mesos: fmtK, claims });
   // Your runs, then Your record: two stops on the trail. Runs are rows (five, then show more); the record is the five totals in a band, the most
   // trained maps as rows with their hours, Personal bests, then the days
@@ -2596,7 +2602,7 @@ function mount(root, deps) {
   // the player signed in or out somewhere else on the page (the header's button): the runs listed are theirs, so list again
   // Home (index.html) borrows the All time window while it shows: allTime.home is the fold's pad it goes back to; who is the claim name
   allTimeWin = alltime.el; showDetail();
-  reporter.allTime = { el: alltime.el, home: alltime.el.parentNode };
+  reporter.allTime = { el: alltime.el, home: alltime.el.parentNode, setHome: alltime.setHome };   // setHome: holds still on Home, five potions named
   reporter.who = () => claims.ign();
   reporter.pop = pop;
   reporter.listed = firstList;   // the first listing of runs: until it lands, Home doesn't say there is no record

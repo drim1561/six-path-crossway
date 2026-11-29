@@ -4,8 +4,8 @@
 // eats about 440 Lemons an hour, so a regular outgrows any stage of little trees within weeks). The Tab: a shop receipt of what was
 // bought, eaten and spent, and the Frequent Eater card: a stamp for every 1,000 eaten, and a full card of ten can be claimed for a
 // stack of potions from REWARD_FROM in game while claims are on (the beta). Bought is only what a run saw, so Eaten can pass it: a run that
-// starts with a full bag buys nothing. Then Monsters felled (an estimate, with a podium of the top three), Potions per level (with one
-// level's shopping list) and Maps visited (with a trail of signs), numbers from lifetime(). First the words and sums, as pure functions; then build, which draws it.
+// starts with a full bag buys nothing. Then Monsters felled (an estimate, with a podium of the top three), from lifetime(). Potions per level and
+// Maps visited left 2026-11-29 (Home board); trailOf stays for now. Other potions get a row each by name on the receipt. First the words and sums, as pure functions; then build, which draws it.
 // window.GrindAllTime = { SWAP_MS, tiers, treeWords, pigWords, stampKinds, cardOf, trailOf, podiumOf, checkedEaten, looksOff, build }
 (function () {
 'use strict';
@@ -15,7 +15,7 @@ const TREE = 100, GHOST = 50, STAMP = 1000, CARD = 10, CARD_EATS = STAMP * CARD;
 // drinking on record is 41 Lemons in 5.55 minutes (7.4 a minute, the 2026-10-31 Tomb replay) and All time's usual is about 440 an hour
 // (7.3 a minute), so 20 leaves room for two potions on the go and then some. CLAIM_SLACK_MIN: how late a run's first save can be
 const CLAIM_CAP = 20, CLAIM_SLACK_MIN = 5;
-const SWAP_MS = 15000;
+const SWAP_MS = (typeof window !== 'undefined' && window.BT_SWAP_MS) || 15000;   // BT_SWAP_MS: tests only
 // who hands over a claimed card's potions, and how many
 const REWARD_FROM = 'Rimmah', REWARD_N = 100;
 // the podium: how tall each place's step is, and the most room a monster's picture gets
@@ -195,11 +195,11 @@ const TORN = (() => {
 // signedIn(), ign(), setIgn(name), claim({ card_no, reward, ign }) -> Promise } (left out, the card only counts).
 // update(L, { since, claims }): L is lifetime()'s, since the bar's small line, claims the player's claim rows [{ card_no, reward,
 // created_at }]. Called every few seconds through a run, so each part draws again only when it changes
-function build({ el, pics, mapName, mobName, sprites, mesos, claims }) {
+function build({ el, pics, mapName, mobName, sprites, mesos, claims, itemPic, itemName }) {
   const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
   const short = mesos || fmt, C = claims || { on: false };
 
-  const FACES = ['tab', 'kills', 'potions', 'maps', 'orchard'];
+  const FACES = ['tab', 'kills', 'orchard'];   // Potions per level and Maps visited went 2026-11-29 (Home board)
   const dots = el('span', { class: 'g-at-dots', 'aria-hidden': 'true' }, FACES.map(() => el('i', {})));
   const nextBtn = el('button', { type: 'button', class: 'g-at-go' }, 'Next');
   const note = el('small', {});
@@ -242,15 +242,14 @@ function build({ el, pics, mapName, mobName, sprites, mesos, claims }) {
   const claimBtn = el('button', { type: 'button', class: 'k-btn key sm g-at-claim', hidden: '' }, 'Claim it');
   const card = el('div', { class: 'g-at-card' }, cardName, stamps, line, pickRow, claimBtn, joke);
 
-  // Monsters felled, Potions per level and Maps visited are one view, Your grind: three rows in the pop-out's row pattern
-  // (a picture, a name with one quiet line under it, the number on the right), one faint line between them
+  // Monsters felled is the middle view: one row in the pop-out's row pattern (a picture, a name with quiet lines under it, the number on the right)
   const statRow = () => {
     const s = { ico: el('span', { class: 'g-at-sico' }), label: el('div', { class: 'g-tl' }), a: el('div', { class: 'g-ts' }), b: el('div', { class: 'g-ts' }), n: el('div', { class: 'g-tn' }) };
     s.el = el('div', { class: 'g-at-srow' }, s.ico, el('div', { class: 'g-at-words' }, s.label, s.a, s.b), s.n);
     return s;
   };
-  const killsFace = statRow(), potionsFace = statRow(), mapsFace = statRow();
-  const statsFace = el('div', { class: 'g-at-face', 'data-face': 'stats' }, el('div', { class: 'k-pad g-at-stat' }, killsFace.el, potionsFace.el, mapsFace.el));
+  const killsFace = statRow();
+  const statsFace = el('div', { class: 'g-at-face', 'data-face': 'stats' }, el('div', { class: 'k-pad g-at-stat' }, killsFace.el));
   const faces = [
     el('div', { class: 'g-at-face', 'data-face': 'tab' }, el('div', { class: 'k-pad g-at-tab' }, el('div', { class: 'g-at-recw' }, receipt), card)),
     statsFace,
@@ -261,7 +260,7 @@ function build({ el, pics, mapName, mobName, sprites, mesos, claims }) {
   // the swap: always opens on the Potion Shop, then steps on every SWAP_MS while it's there to be seen. It holds under the mouse or the keyboard,
   // stops for good once you press Next, and never swaps by itself for someone who asked for less motion. All three views share a grid cell,
   // so nothing below moves
-  let at = 0, held = false, picked = false;
+  let at = 0, held = false, picked = false, still = false;   // still: on Home, where it never swaps by itself
   const show = i => {
     at = i;
     faces.forEach((f, n) => { f.classList.toggle('on', n === i); f.inert = n !== i; });
@@ -274,12 +273,13 @@ function build({ el, pics, mapName, mobName, sprites, mesos, claims }) {
     root.addEventListener(off, () => { held = false; });
   }
   setInterval(() => {
-    if (picked || held || document.hidden || !root.getClientRects().length) return;
+    if (still || picked || held || document.hidden || !root.getClientRects().length) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     show((at + 1) % faces.length);
   }, SWAP_MS);
 
   let groveDrew = null, penDrew = null, tabDrew = null, cardDrew = null, icoDrew = null;
+  let otherRows = 1;   // other potions named on the receipt before "and N more": one keeps Grind's window within a row of its old size (Home names 5)
   function drawGrove(n) {
     const G = groveOf(n), key = JSON.stringify(G);
     if (key === groveDrew) return;
@@ -303,16 +303,20 @@ function build({ el, pics, mapName, mobName, sprites, mesos, claims }) {
   }
   function drawTab(L) {
     const lemon = L.lemon, meat = L.meat, other = L.other, thirst = L.thirst, best = L.best && L.best.lemons;
-    const key = JSON.stringify([lemon.used, lemon.bought, lemon.spent, meat.used, meat.bought, meat.spent, other.drinks, other.bought, other.spent, L.first, thirst, best && best.v]);
+    const kinds = other.kinds || [], named = kinds.length > otherRows + 1 ? otherRows : kinds.length;
+    const key = JSON.stringify([lemon.used, lemon.bought, lemon.spent, meat.used, meat.bought, meat.spent, other.drinks, kinds, otherRows, L.first, thirst, best && best.v]);
     if (key === tabDrew) return;
     tabDrew = key;
     since.textContent = (L.first != null ? 'since ' + day(L.first) + ' · ' : '') + 'only what your runs saw';
     const row = (pic, name, g) => el('tr', {}, el('td', {}, pic ? el('img', { src: pic, alt: '' }) : null, name), el('td', {}, fmt(g.bought)), el('td', {}, fmt(g.used)), el('td', {}, fmt(g.spent)));
-    // everything else that stamps the card gets one row, only once there is some
-    const rest = { used: other.drinks, bought: other.drinks ? other.bought : 0, spent: other.drinks ? other.spent : 0 };
-    const spent = lemon.spent + meat.spent + rest.spent;
-    bill.replaceChildren(row(pics.lemon, 'Lemons', lemon), row(pics.meat, 'Meat', meat), ...(rest.used ? [row(null, 'Other potions', rest)] : []),
-      el('tr', { class: 'tot' }, el('td', {}, 'Total'), el('td', {}, fmt(lemon.bought + meat.bought + rest.bought)), el('td', {}, fmt(lemon.used + meat.used + rest.used)), el('td', {}, spent ? fmt(spent) : 'On the house')));
+    // everything else that stamps the card: a row each by name, the most eaten first, then one "and N more" row for the rest
+    const sum = ks => ks.reduce((a, k) => ({ used: a.used + k.used, bought: a.bought + k.bought, spent: a.spent + k.spent }), { used: 0, bought: 0, spent: 0 });
+    const shown = kinds.slice(0, named), more = kinds.slice(named), all = sum(kinds);
+    const nameOf = k => (itemName && itemName(k.id)) || k.name || 'Potion';
+    const spent = lemon.spent + meat.spent + all.spent;
+    bill.replaceChildren(row(pics.lemon, 'Lemons', lemon), row(pics.meat, 'Meat', meat),
+      ...shown.map(k => row(itemPic && itemPic(k.id), nameOf(k), k)), ...(more.length ? [row(null, 'and ' + more.length + ' more', sum(more))] : []),
+      el('tr', { class: 'tot' }, el('td', {}, 'Total'), el('td', {}, fmt(lemon.bought + meat.bought + all.bought)), el('td', {}, fmt(lemon.used + meat.used + all.used)), el('td', {}, spent ? fmt(spent) : 'On the house')));
     spot.el.hidden = !thirst;
     if (thirst) spot.v.textContent = mapName(thirst.id) + ' · ' + fmt(thirst.n) + (thirst.n === 1 ? ' Lemon' : ' Lemons');
     sitting.el.hidden = !best;
@@ -388,25 +392,28 @@ function build({ el, pics, mapName, mobName, sprites, mesos, claims }) {
     icoDrew = key;
     const k = sp ? Math.min(1, MOB_H / sp[1], MOB_W / sp[0]) : 0;
     killsFace.ico.replaceChildren(...(sp ? [el('div', { class: 'g-at-mob', 'aria-hidden': 'true', style: 'width:' + Math.round(sp[0] * k) + 'px;height:' + Math.round(sp[1] * k) + 'px;background-image:url(sprites/mobs/' + top + '.png);background-size:' + Math.round(sp[0] * k) * sp[2] + 'px ' + Math.round(sp[1] * k) + 'px' })] : []));
-    potionsFace.ico.replaceChildren(...(pics.lemon ? [el('img', { src: pics.lemon, alt: '' })] : []));
   }
   function drawStats(L) {
-    const K = L.kills, P = L.potionsPer, V = L.visited, put2 = (f, label, n, a, b) => { put(f.label, label); put(f.n, n); put(f.a, a); put(f.b, b); };
+    const K = L.kills, put2 = (f, label, n, a, b) => { put(f.label, label); put(f.n, n); put(f.a, a); put(f.b, b); };
     if (K && K.n > 0) put2(killsFace, 'Monsters felled', first(K.n), K.top ? 'Mostly ' + mobName(K.top.id) + ', ' + first(K.top.n) : '', K.skipped ? K.skipped + (K.skipped === 1 ? ' run' : ' runs') + ' with no map left out' : 'An estimate from your EXP');
     else put2(killsFace, 'Monsters felled', '·', 'Shows up after a run on a map the game can name', K && K.skipped ? K.skipped + (K.skipped === 1 ? ' run' : ' runs') + ' with no map left out' : '');
-    if (P) put2(potionsFace, 'Potions per level', fmt(P.n), 'on average, every kind of potion' + (P.list && P.list.mesos ? ', about ' + short(P.list.mesos) + ' mesos a level' : ''), 'Best run ' + fmt(P.best.v) + ' at ' + mapName(P.best.row.map_id) + '. Worst run ' + fmt(P.worst.v) + ' at ' + mapName(P.worst.row.map_id) + '.');
-    else put2(potionsFace, 'Potions per level', '·', 'Shows up after runs of 10 minutes or more', '');
-    if (V && V.n) put2(mapsFace, 'Maps visited', fmt(V.n), 'Favorite: ' + mapName(V.fav.id) + ' (' + Math.round(V.fav.share * 100) + '% of your hours)', V.newest ? 'Newest: ' + mapName(V.newest.id) : '');
-    else put2(mapsFace, 'Maps visited', '·', 'Shows up after a run on a map the game can name', '');
   }
+  let lastLife = null;
   function update(L, o) {
+    lastLife = L;
     put(note, (o && o.since) || '');
     put(lemonSign.n, fmt(L.lemon.used)); put(lemonSign.words, treeWords(L.lemon.used));
     put(meatSign.n, fmt(L.meat.used)); put(meatSign.words, pigWords(L.meat.used));
     drawGrove(L.lemon.used); drawPen(L.meat.used); drawTab(L); drawCard(L, o && o.claims); drawStats(L);
     drawIcons(L);
   }
-  return { el: root, update };
+  // Home borrows the window (index.html): there it opens on the Potion Shop, holds still and names five potions; back on Grind, one
+  function setHome(on) {
+    still = !!on; otherRows = on ? 5 : 1;
+    if (on) show(0);
+    if (lastLife) drawTab(lastLife);
+  }
+  return { el: root, update, setHome };
 }
 
 window.GrindAllTime = { SWAP_MS, REWARD_FROM, STAMP, CARD, CARD_EATS, CLAIM_CAP, CLAIM_SLACK_MIN, tiers, treeWords, pigWords, stampKinds, cardOf, trailOf, podiumOf, checkedEaten, looksOff, build };

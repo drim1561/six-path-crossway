@@ -666,6 +666,25 @@ body:not(.in-app) #ga-win .ga-where .g-pickt:empty::after { content: 'Pick your 
 #home-boxes[role=button] { cursor: pointer; }
 #home-boxes > .muted { font: 400 var(--fs-sm) var(--font-body); color: var(--muted); }
 #home-doors { display: flex; flex-wrap: wrap; gap: var(--gap); }
+/* Home's board (2026-11-29): the row pattern, the place in a small ring, your own row lit; the Potion Shop a step bigger than on Grind */
+#home-board h2 { margin: 0; font: inherit; }
+#home-board-rows { display: grid; }
+.hb-row > .k-ring { width: 36px; height: 36px; background-size: 36px 36px; font: 700 var(--fs-sm) var(--font-num); color: var(--num); font-variant-numeric: tabular-nums; }
+.hb-row > .hb-name { font: 700 var(--fs-md) var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-row > .num { font: 700 var(--n-s) var(--font-num); color: var(--num); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.hb-row.hb-gap { margin-top: 10px; }
+.hb-row.me { border-radius: var(--r-card); background-color: color-mix(in srgb, var(--lime) 16%, transparent); }
+#home-board-foot { margin: 8px 0 0; font: 400 var(--fs-sm) var(--font-body); color: var(--muted); }
+#home-board-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); margin-top: 8px; }
+#home-board-act:not(:has(> :not([hidden]))) { display: none; }
+#home-board-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
+#home-board-ign { width: 12em; max-width: 100%; min-height: 30px; padding: 0 8px; border: 2px solid var(--card-o); border-radius: var(--r-card); background: var(--card); color: var(--ink); font: 600 var(--fs-md) var(--font-body); }
+#home-board-ign:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#home-board-err { font: 600 var(--fs-sm) var(--font-body); color: var(--ink); }
+#view-home .g-at-bill td { font-size: var(--n-m); }
+#view-home .g-at-bill td:first-child { font-size: var(--fs-lg); }
+#view-home .g-at-bill img { height: 28px; }
+#view-home .g-at-card h3 { font-size: var(--tt-l); }
 #view-grind [hidden] { display: none !important; }
 .g-lbl { font: 700 var(--fs-xs) var(--font-body); color: var(--muted); }
 .g-check { list-style: none; margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); display: grid; gap: 6px; font-size: var(--fs-md); }
@@ -2657,6 +2676,20 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
     <h2 id="home-name" hidden></h2>
     <div id="home-record"></div>
     <p id="home-welcome" hidden>Your record starts with your first run.</p>
+    <section id="home-board" class="k-win" aria-labelledby="home-board-h" hidden>
+      <div class="k-bar"><h2 id="home-board-h">Top eaters</h2></div>
+      <div class="k-pad">
+        <div id="home-board-rows"></div>
+        <p id="home-board-foot"></p>
+        <div id="home-board-act">
+          <button id="home-board-in" type="button" class="k-btn sm" hidden>Sign in to see where you stand</button>
+          <button id="home-board-show" type="button" class="k-btn sm" hidden>Show my name</button>
+          <button id="home-board-hide" type="button" class="k-btn sm" hidden>Hide my name</button>
+          <span id="home-board-ask" hidden><input id="home-board-ign" type="text" maxlength="12" autocomplete="off" aria-label="Your character name" placeholder="Your character name"><button id="home-board-save" type="button" class="k-btn sm key">Show it</button><button id="home-board-cancel" type="button" class="k-btn sm">Not now</button></span>
+          <small id="home-board-err" hidden></small>
+        </div>
+      </div>
+    </section>
     <div id="home-boxes" class="k-row" hidden></div>
     <div id="home-doors">
       <button id="home-go-grind" type="button" class="k-btn key">Grind</button>
@@ -2945,7 +2978,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-11-29b',
+  version: '2026-11-29c',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -3170,7 +3203,7 @@ function makeSupabaseApi(cfg) {
     return { getSession: async () => null, token: async () => null, onAuth() {}, signIn: down, signOut: down, list: down, subscribe: () => () => {},
       post: down, remove: down, hide: down, unhide: down, block: down, isAdmin: async () => false,
       listBuilds: down, saveBuild: down, deleteBuild: down, uploadShot: down, removeShot: down, shotUrl: () => '', hideBuild: down,
-      listGrind: down, getGrind: down, saveGrind: down, deleteGrind: down, listClaims: down, claimCard: down,
+      listGrind: down, getGrind: down, saveGrind: down, deleteGrind: down, listClaims: down, claimCard: down, board: down, boardName: down, setBoardName: down, clearBoardName: down,
       listQuestDone: down, addQuestDone: down, removeQuestDone: down,
       listPriceReports: down, addPriceReport: down, deletePriceReport: down, listPriceHistory: down, savePriceHistory: down };
   }
@@ -3352,12 +3385,30 @@ function makeSupabaseApi(cfg) {
       if (error) throw Object.assign(new Error(error.message), { db: error.code === 'P0001' });
       return data;
     },
+    // Home's board (supabase/eater-board.sql): the top 10 by the checked total plus your own row. Places, names, counts, never a user id
+    async board() {
+      const { data, error } = await sb.rpc('eater_board');
+      if (error) throw new Error(error.message); return data || [];
+    },
+    // the name on the board is the player's own row in board_names (row level security: only theirs); none is Anonymous
+    async boardName() {
+      const { data, error } = await sb.from('board_names').select('ign').maybeSingle();
+      if (error) throw new Error(error.message); return data ? data.ign : null;
+    },
+    async setBoardName(name) {
+      const { data, error } = await sb.from('board_names').upsert({ ign: name }, { onConflict: 'user_id' }).select('ign').single();
+      if (error) throw new Error(error.message); return data.ign;
+    },
+    async clearBoardName() { check(await sb.from('board_names').delete().not('ign', 'is', null)); },   // the filter only satisfies the no unfiltered delete rule
   };
 }
 
 /* ---------- UI ---------- */
 
 const api = window.BT_API || makeSupabaseApi(CONFIG);
+// a run that saves, or one that is deleted, can move the player on Home's board: the next look asks again
+let boardStale = false;
+for (const k of ['saveGrind', 'deleteGrind']) { const f = api[k]; if (f) api[k] = function (...a) { return Promise.resolve(f.apply(this, a)).then(r => { boardStale = true; return r; }); }; }
 // "7 online" in the bottom line of every tab (Rimmah, 2026-11-29: for everyone). It shows once a count comes and never when the
 // count can't be had. A driven browser (the tests, a crawler) is nobody; window.BT_ONLINE = true counts one anyway
 if (api.online && (!navigator.webdriver || window.BT_ONLINE === true)) {
@@ -3647,7 +3698,7 @@ async function setSession(s) {
   if (reporters.grind && reporters.grind.refresh) reporters.grind.refresh();
   if (boxesView) boxesView.refresh(s);
   sessionKnown = true;
-  if (viewNow() === 'home') { paintHome(); paintBoxes(); }
+  if (viewNow() === 'home') { paintHome(); paintBoxes(); paintBoard(); }
 }
 
 async function send(channel, kind, at) {
@@ -3797,6 +3848,7 @@ let homeWatch = null;
 function giveBackRecord() {
   const g = reporters.grind, w = g && g.allTime;
   if (w && w.el.parentNode !== w.home) w.home.append(w.el);
+  if (w && w.setHome) w.setHome(false);
 }
 function paintHome() {
   const g = reporters.grind, w = g && g.allTime;
@@ -3821,11 +3873,72 @@ async function paintBoxes() {
   row.replaceChildren(el('span', {}, 'Boxes opened'), el('span', { class: 'num' }, String(n)));
   row.hidden = !(n > 0);
 }
+// The board (2026-11-29): the top 10 by potions and food eaten and your own row, kept 5 minutes (a saved run or a name change asks
+// again). It waits for the session so one look asks once. If it fails, it hides and the rest of Home stays
+const BOARD_KEEP = 5 * 60000;
+let boardLoad = null, boardAsked = 0, boardAsking = false, boardLast = null;
+function askBoard() {
+  const me = state.session ? state.session.user_id : '';
+  const L = boardLoad;
+  if (L && !boardStale && L.for === me && (L.pending || Date.now() - L.at < BOARD_KEEP)) return L.p;
+  boardStale = false;
+  const N = { for: me, at: Date.now(), pending: true };
+  N.p = (async () => {
+    const rows = await api.board();
+    const shown = me ? await api.boardName().catch(() => null) : null;
+    return { rows: Array.isArray(rows) ? rows : [], shown };
+  })();
+  N.p.then(() => { N.pending = false; N.at = Date.now(); }, () => { if (boardLoad === N) boardLoad = null; });
+  boardLoad = N;
+  return N.p;
+}
+async function paintBoard() {
+  if (!sessionKnown) return;
+  const mine = ++boardAsked;
+  let b;
+  try { b = await askBoard(); } catch { if (mine === boardAsked) $('home-board').hidden = true; return; }
+  if (mine !== boardAsked || viewNow() !== 'home') return;
+  drawBoard(b);
+}
+function drawBoard(b) {
+  boardLast = b;
+  const rows = b.rows, signed = !!state.session, mine = rows.find(r => r.me);
+  $('home-board-rows').replaceChildren(...rows.map((r, i) => {
+    const gap = i >= 10 && Number(r.place) > Number(rows[9].place) + 1;   // your row under the ten, not next to them
+    return el('div', { class: 'k-row hb-row' + (r.me ? ' me' : '') + (gap ? ' hb-gap' : '') },
+      el('span', { class: 'k-ring' + (Number(r.place) === 1 ? ' gold' : '') }, String(r.place)),
+      el('span', { class: 'hb-name' }, r.me ? 'You' : (r.name || 'Anonymous')),
+      el('span', { class: 'num' }, Number(r.eaten).toLocaleString('en-US')));
+  }));
+  const n = rows.length ? Number(rows[0].players) || rows.length : 0;
+  $('home-board-foot').textContent = n ? n + (n === 1 ? ' player' : ' players') + ' on the path' : 'Nobody is on it yet. A first run signed in puts you there.';
+  $('home-board-in').hidden = signed;
+  $('home-board-show').hidden = !signed || !mine || !!b.shown || boardAsking;
+  $('home-board-hide').hidden = !signed || !mine || !b.shown;
+  $('home-board-ask').hidden = !signed || !mine || !boardAsking;
+  $('home-board').hidden = false;
+}
+function boardSays(words) { $('home-board-err').textContent = words || ''; $('home-board-err').hidden = !words; }
+function boardIgn() {
+  const g = reporters.grind; let n = (g && g.who && g.who()) || '';
+  if (!n) try { n = localStorage.getItem('bt.ign') || ''; } catch { /* storage blocked: an empty box */ }
+  return n.trim().slice(0, 12);
+}
+async function saveBoardName() {
+  const name = $('home-board-ign').value.trim();
+  if (!name || name.length > 12) { boardSays('A character name is 1 to 12 characters.'); return; }
+  $('home-board-save').disabled = true;
+  try { await api.setBoardName(name); boardAsking = false; boardSays(''); boardStale = true; await paintBoard(); }
+  catch (e) { boardSays("That didn't save (" + e.message + ')'); }
+  finally { $('home-board-save').disabled = false; }
+}
 async function showHome() {
+  paintBoard();
   try { await loadGrind(); } catch { paintBoxes(); return; }   // Grind didn't load: Home still has its doors and boxes row
   const g = reporters.grind, w = g && g.allTime;
   if (!w || viewNow() !== 'home') return;
   $('home-record').append(w.el);
+  if (w.setHome) w.setHome(true);   // on Home it opens on the Potion Shop, holds still and names five potions
   if (!homeWatch) { homeWatch = new MutationObserver(paintHome); homeWatch.observe(w.el, { attributes: true, attributeFilter: ['hidden'] }); }
   paintHome(); paintBoxes();
   if (g.listed) g.listed.catch(() => {}).then(() => { homeListed = true; paintHome(); });
@@ -4009,6 +4122,19 @@ $('tab-home').addEventListener('click', () => { if (location.hash !== '#home') l
 $('home-boxes').addEventListener('click', () => { if (!state.session) signIn(); });
 $('home-boxes').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !state.session) { e.preventDefault(); signIn(); } });
 $('home-go-grind').addEventListener('click', () => { location.hash = '#grind'; });
+$('home-board-in').addEventListener('click', () => signIn());
+$('home-board-show').addEventListener('click', () => {
+  boardAsking = true; boardSays(''); $('home-board-ign').value = boardIgn();
+  if (boardLast) drawBoard(boardLast);
+  $('home-board-ign').focus();
+});
+$('home-board-cancel').addEventListener('click', () => { boardAsking = false; boardSays(''); if (boardLast) drawBoard(boardLast); });
+$('home-board-save').addEventListener('click', saveBoardName);
+$('home-board-ign').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveBoardName(); } else if (e.key === 'Escape') $('home-board-cancel').click(); });
+$('home-board-hide').addEventListener('click', async () => {
+  try { await api.clearBoardName(); boardSays(''); boardStale = true; await paintBoard(); }
+  catch (e) { boardSays("That didn't go through (" + e.message + ')'); }
+});
 $('home-go-recipes').addEventListener('click', () => { location.hash = '#recipes'; });
 $('home-go-boxes').addEventListener('click', () => { location.hash = '#boxes'; });
 $('tab-grind').addEventListener('click', () => { if (location.hash !== '#grind') location.hash = '#grind'; });
