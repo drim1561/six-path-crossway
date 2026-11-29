@@ -5,13 +5,13 @@
 // screen.js readBag finds the tab, deco-reader.js names the slots, deco-tab.js lines the pages up; this file keeps the
 // list and the keep picks on the device and draws them. box.js mounts it and hands it the frames.
 //
-//   MyDeco.build(entries, crates, priceOf, keeps) -> { rows, total, sell, keep, worn, check, kept, count }   (pure, for tests)
+//   MyDeco.build(entries, crates, priceOf, keeps, on) -> { rows, total, sell, keep, worn, check, kept, count }   (pure, for tests)
 //   MyDeco.mount(el, o)                    -> { frame(src), sharing(on) }
 //     o: crates, priceOf, store ({ get, set }), deps (a promise of { screen: MapleScreen, reader: a DecoReader, tab: DecoTab }),
 //        start() (starts the share, in the click), now()
 (function () {
   'use strict';
-  var KEY = 'box-deco-v1', KEEP = 'box-deco-keep-v1', QUICK = 2, LOOK_MS = 1000, NAMING_MS = 250, BUDGET = 60, GONE_MS = 3000;
+  var KEY = 'box-deco-v1', KEEP = 'box-deco-keep-v1', ON = 'box-deco-on-v1', WORN_MS = 3000, QUICK = 2, LOOK_MS = 1000, NAMING_MS = 250, BUDGET = 60, GONE_MS = 3000;
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var mes = function (n) { return window.BoxOdds ? window.BoxOdds.mes(n) : String(Math.round(n)); };
   var priceText = function (price, est) { return price == null ? '' : (est ? 'est. ' : '') + mes(price); };
@@ -38,16 +38,20 @@
   // only some are kept; more saved than the bag holds keeps what is there. kept: how many really are, by id.
   // quick: a common item (the chance shown is 2% or more) that should sell fast, never said of a worn one
   var WORDS = { sell: 'can sell', keep: 'keeping', worn: 'worn', check: '' }, ORDER = { sell: 0, keep: 1, worn: 2, check: 3 };
-  function build(entries, crates, priceOf, keeps) {
+  // on: what the equipment window's Deco tab holds, [{ id, pic, recoloured, slot }]. All of it is Worn whatever its mark
+  // (everything on the character is untradable, rings too), and says "on you"
+  function build(entries, crates, priceOf, keeps, on) {
     var idx = indexOf(crates), rows = [], total = 0, est = false, count = 0, kept = {};
     var g = { sell: { n: 0, sum: 0 }, keep: { n: 0, sum: 0 }, worn: { n: 0, sum: 0 }, check: { n: 0, sum: 0 } };
     keeps = keeps || {};
-    (entries || []).forEach(function (en) {
+    (entries || []).concat((on || []).map(function (q) { return { id: q.id, pic: q.pic, recoloured: q.recoloured, n: 1, on: true }; })).forEach(function (en) {
       var hit = en.id != null ? idx[en.id] : null, it = hit && hit.item;
       var p = it ? priceOf(it) : { price: null, est: null }, ring = !!(it && it.slot === 'Ring');
-      var side = ring || !en.badge ? 'check' : en.badge === 'coin' ? 'sell' : 'worn';
+      if (en.on) ring = false;
+      var side = en.on ? 'worn' : ring || !en.badge ? 'check' : en.badge === 'coin' ? 'sell' : 'worn';
       var extra = [];
       if (ring) extra.push('ring, hover to check');
+      if (en.on) extra.push('on you');
       if (en.recoloured) extra.push('recoloured');
       var k = side === 'sell' && it ? Math.max(0, Math.min(en.n, (+keeps[it.id] || 0) - (kept[it.id] || 0))) : 0;
       if (k) kept[it.id] = (kept[it.id] || 0) + k;
@@ -97,7 +101,7 @@
 
   var NAMES = { all: 'All my NX', sell: 'Could sell', keep: 'Keeping', worn: 'Worn', check: 'To check' };
   var ABOUT = { all: 'Everything, highest price first.', sell: 'Quick seller means a common item that should sell fast.', keep: 'Yours to hold. Still counted in the total.',
-    worn: 'Worn once, so these can never be sold or traded.', check: 'Rings and marks that could not be read. Hover them in the game to check.' };
+    worn: 'On you, or worn once, so these can never be sold or traded.', check: 'Rings and marks that could not be read. Hover them in the game to check.' };
   var EMPTY = { all: 'Nothing read yet.', sell: 'Nothing to sell right now.', keep: 'Click Keep on anything you want to hold on to.', worn: 'Nothing worn in your bag.', check: '' };
 
   // what the part shows: b from build (or null before anything was read), whole: top and bottom both seen,
@@ -118,8 +122,9 @@
     }).join('');
     var rows = b.rows.filter(function (r) { return show === 'all' || r.group === show; });
     var notes = [];
-    if (!o.whole) notes.push('Scroll to the bottom to finish.');
-    notes.push("Open your equipment window's Deco tab to count what you have on.");
+    if (o.nobag) notes.push("Open your bag's Deco tab and scroll it from the top to the bottom to add what's in it.");
+    else if (!o.whole) notes.push('Scroll to the bottom to finish.');
+    if (!o.on) notes.push("Open your equipment window's Deco tab to count what you have on.");
     return head +
       '<div class="bx-dchips">' + chips + '</div>' +
       notes.map(function (t) { return '<p class="bx-dnote">' + esc(t) + '</p>'; }).join('') +
@@ -135,6 +140,10 @@
     // kept: the last read { state, ts, whole, n }, a whole one when there is one, else the fullest half one (the bottom
     // may never be seen: the mouse on the scroll bar hides the thumb); cur: the read going on now, a DecoTab
     var kept = rd(), deps = null, cur = null, sharing = false, last = 0, seen = -1e9, html = '';
+    // on: what was last read on the character { items, ts }; wornAt, wornOpen: the window is hunted for only every
+    // WORN_MS while it's shut (a hunt is a whole frame), every look once it's found
+    var on = null, wornAt = -1e9, wornOpen = false, wornNaming = false;
+    try { var ov = JSON.parse(o.store.get(ON)); if (ov && Array.isArray(ov.items)) on = ov; } catch (e) { /* none saved */ }
     // keeps: the keep picks, { item id: copies kept }, kept through a new scan; show: the open counter, All on every visit;
     // shown: the last build, for how many of an item really are kept
     var keeps = {}, show = 'all', shown = null;
@@ -147,10 +156,12 @@
       var T = deps && deps.tab, b = null, whole = false, when = null;
       // while a read goes on it shows, unless a whole one is kept and this one has nothing yet
       var live = cur && cur.state().strips.length && (cur.done() || !(kept && kept.whole)) ? cur : null;
-      if (live) { b = build(live.items(), o.crates, o.priceOf, keeps); whole = live.done(); when = 'now'; }
-      else if (kept && T) { var k = T.create(kept.state); b = build(k.items(), o.crates, o.priceOf, keeps); whole = k.done(); when = day(kept.ts, now()); }
+      var mine = on ? on.items : null, nobag = false;
+      if (live) { b = build(live.items(), o.crates, o.priceOf, keeps, mine); whole = live.done(); when = 'now'; }
+      else if (kept && T) { var k = T.create(kept.state); b = build(k.items(), o.crates, o.priceOf, keeps, mine); whole = k.done(); when = day(kept.ts, now()); }
+      else if (mine && mine.length) { b = build([], o.crates, o.priceOf, keeps, mine); nobag = true; when = day(on.ts, now()); }
       shown = b;
-      var h = view(b, { sharing: sharing, whole: whole, when: when, show: show });
+      var h = view(b, { sharing: sharing, whole: whole, when: when, show: show, on: !!on, nobag: nobag });
       if (h !== html) { el.innerHTML = h; html = h; }
     }
     // one copy in or out of Keeping, counted from what really is kept now (a saved count can be more than the bag holds)
@@ -169,11 +180,37 @@
       else if ((c = t.closest('[data-g]'))) { show = c.getAttribute('data-g'); draw(); }
     });
 
+    // the equipment window on its Deco tab: every slot named (or known not to be), then the list replaces the last one.
+    // Covered, shut or on another tab changes nothing. True while slots are still being named.
+    function wornLook(src, t) {
+      if (!deps.screen.readWorn || (!wornOpen && t - wornAt < WORN_MS)) return false;
+      wornAt = t;
+      var w; try { w = deps.screen.readWorn(src); } catch (e) { w = null; }
+      wornOpen = !!(w && w.ok);
+      if (!wornOpen || w.covered || !w.slots) return false;
+      var slots = deps.reader.name(src, w, { budget: BUDGET });
+      if (slots.some(function (q) { return q.pending; })) return true;
+      var items = slots.filter(function (q) { return !q.empty; }).map(function (q) {
+        var it = { id: q.id != null ? q.id : null, slot: q.slot };
+        if (q.id == null && q.pic) it.pic = q.pic;
+        if (q.prism) it.recoloured = true;
+        return it;
+      });
+      if (!on || JSON.stringify(on.items) !== JSON.stringify(items)) {
+        on = { items: items, ts: now() };
+        try { o.store.set(ON, JSON.stringify(on)); } catch (e) { /* this visit only */ }
+        draw();
+      }
+      return false;
+    }
+
     function frame(src) {
       if (!deps || !deps.screen || !deps.reader) return;
       var t = performance.now();
-      if (t - last < (cur && cur.naming ? NAMING_MS : LOOK_MS)) return;
+      if (t - last < ((cur && cur.naming) || wornNaming ? NAMING_MS : LOOK_MS)) return;
       last = t;
+      wornNaming = wornLook(src, t);
+      if (wornNaming) return;
       var bag; try { bag = deps.screen.readBag(src); } catch (e) { return; }
       if (!bag || !bag.ok || bag.tab !== 'Deco') {
         // the Deco tab was shut: the next opening is a new read
@@ -197,5 +234,5 @@
     return { frame: frame, sharing: function (on) { sharing = !!on; if (!on) cur = null; draw(); } };
   }
 
-  window.MyDeco = { build: build, view: view, mount: mount, KEY: KEY, KEEP: KEEP };
+  window.MyDeco = { build: build, view: view, mount: mount, KEY: KEY, KEEP: KEEP, ON: ON };
 })();

@@ -236,6 +236,8 @@ function load(pics) {
     for (const [k, u] of Object.entries(pics[set] || {})) jobs.push(img(u).then(i => { if (i) raw[key][k] = i; }));
   }
   if (pics.InvBg) jobs.push(img(pics.InvBg).then(i => { raw.inv = i; }));
+  if (pics.EquipBg) jobs.push(img(pics.EquipBg).then(i => { raw.equip = i; }));
+  if (pics.EquipDeco) jobs.push(img(pics.EquipDeco).then(i => { raw.equipDeco = i; }));
   raw.etcIcon = {}; raw.cursor = {};
   for (const [k, u] of Object.entries(pics.EtcIcons || {})) jobs.push(img(u).then(i => { if (i) raw.etcIcon[k] = i; }));
   for (const [k, u] of Object.entries(pics.Cursor || {})) jobs.push(img(u).then(i => { if (i) raw.cursor[k] = i; }));
@@ -1335,21 +1337,19 @@ function decoBadge(src, rect, s) {
   red /= n; blue /= n;
   return red >= B.sure && blue <= B.other ? 'coin' : blue >= B.sure && red <= B.other ? 'blue' : null;
 }
-// A recoloured item (the All Color Series coupon) has a prism, a little cube of red, green, blue and yellow, in the slot's
-// bottom left corner. Three of those colours, each clearly there, in that corner
-const DECO_PRISM = { x0: 0, y0: 18, x1: 13, y1: 31, each: 0.04 };
+// A recoloured item (the All Color Series coupon) has a prism, a little cube in the slot's bottom left corner with its own
+// colour on each side: blue on top, red left, green right, yellow below. All four are read where the cube has them, so an
+// item's own colours in that corner don't pass for one. By amount of colour, a video's blur loses the small faces
+const DECO_PRISM = { x: 6.2, y: 25, off: 2.5, size: 2 };
 function decoPrism(src, rect, s) {
-  const P = DECO_PRISM, img = region(src, rect.x + P.x0 * s, rect.y + P.y0 * s, (P.x1 - P.x0) * s, (P.y1 - P.y0) * s), d = img.data;
-  const hue = { r: 0, g: 0, b: 0, y: 0 }, n = img.w * img.h;
-  for (let i = 0; i < n; i++) {
-    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], hi = Math.max(r, g, b), lo = Math.min(r, g, b);
-    if (hi - lo < 90) continue;
-    if (r > 180 && g > 160 && b < 90) hue.y++;
-    else if (r === hi && g < 100) hue.r++;
-    else if (g === hi && r < 140) hue.g++;
-    else if (b === hi && r < 140) hue.b++;
-  }
-  return Object.values(hue).filter(v => v / n >= P.each).length >= 3;
+  const P = DECO_PRISM, face = (dx, dy) => {
+    const d = region(src, rect.x + (P.x + dx - P.size / 2) * s, rect.y + (P.y + dy - P.size / 2) * s, P.size * s, P.size * s).data, m = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) m[k] += d[i + k] * 4 / d.length;
+    return m;
+  };
+  const [tr, tg, tb] = face(0, -P.off), [lr, lg, lb] = face(-P.off, 0), [rr, rg, rb] = face(P.off, 0), [br, bg, bb] = face(0, P.off);
+  return tb - tr > 50 && tb - tg > 15 && lr - lg > 60 && lr - lb > 40 && rg - rr > 50 && rg - rb > 50 &&
+    br > 170 && br - bb > 80 && br - bg > 20 && bg > 60;
 }
 function decoSlots(src, win) {
   const s = win.s, slots = [];
@@ -1418,6 +1418,124 @@ function readBag(src) {
     slots.push(Object.assign({}, out, { kept: ic === kept }));
   }
   return { ok: true, tab, box, scroll, slots };
+}
+
+/* ---------- the equipment window's Deco tab: what's on the character (My Deco) ---------- */
+
+// The EQUIPMENT INVENTORY window (Equipment.img backgrnd, 174 x 308) has a pure red line under its tabs, 168 base px
+// wide and 3 tall: a red run that long and that thin is looked at, and the title above it (the client's own picture,
+// stretched) confirms it and places the window. The bag has the same red line under another title. The Deco page
+// (Equipment.img cash/backgrnd) sits under the line; its cells are 32 base px, 33 apart, and an item is drawn 1 px in,
+// so each slot is the bag's 31 px slot and the badge, the prism and My Deco's matcher fit as they do in the bag
+// (badges measured at 25.6, 25.2 of the cell on Rimmah's 2026-11-28 screenshots, the bag's 24.75, 24 plus 1).
+const WORN = { line: { x: 3, y: 42, w: 168, h: 3 }, title: { x: 8, y: 7, w: 102, h: 10 }, page: { x: 3, y: 45 }, cell: { x0: 2, y0: 23, p: 33 }, sure: 0.6, empty: 22 };
+const WORN_TABS = ['Equip', 'Deco', 'Beauty'];
+// the page's slots as [row, column, name]; Pet MP and Pet HP hold potions, so they're left out
+const WORN_SLOTS = [[0, 1, 'Face'], [0, 2, 'Hat'], [0, 3, 'Ring 1'], [0, 4, 'Ring 2'], [1, 1, 'Forehead'], [1, 2, 'Eye Acc'], [1, 3, 'Ear Acc'], [2, 0, 'Cape'], [2, 1, 'Top'],
+  [2, 3, 'Weapon'], [2, 4, 'Shield'], [3, 0, 'Gloves'], [3, 1, 'Bottom'], [3, 3, 'Ring 3'], [3, 4, 'Ring 4'], [4, 1, 'Shoes'], [5, 3, 'Pet Acc']];
+function wornTitle(s) {
+  const key = 'wornTitle' + s.toFixed(4);
+  if (cache.has(key)) return cache.get(key);
+  const T = WORN.title, w = Math.max(1, Math.round(T.w * s)), h = Math.max(1, Math.round(T.h * s)), g = ctx2d(w, h);
+  g.imageSmoothingEnabled = true; g.drawImage(raw.equip, T.x, T.y, T.w, T.h, 0, 0, w, h);
+  const dd = g.getImageData(0, 0, w, h).data, L = new Float32Array(w * h), idx = [];
+  let sm = 0, ss = 0;
+  for (let i = 0; i < w * h; i++) { L[i] = lumAt(dd, i * 4); idx.push(i); sm += L[i]; ss += L[i] * L[i]; }
+  const mean = sm / idx.length, t = { w, h, L, idx, mean, v: ss / idx.length - mean * mean };
+  cache.set(key, t); return t;
+}
+function wornPage(s) {
+  const key = 'wornPage' + s.toFixed(4);
+  if (cache.has(key)) return cache.get(key);
+  const im = raw.equipDeco, w = Math.round(im.width * s), h = Math.round(im.height * s), g = ctx2d(w, h);
+  g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, w, h);
+  const t = { w, h, data: g.getImageData(0, 0, w, h).data };
+  cache.set(key, t); return t;
+}
+// the title, looked for within slack px of where a window at wx, wy stretched by s has it: { x, y, s, score } or null
+function wornConfirm(src, wx, wy, s, slack) {
+  const t = wornTitle(s), T = WORN.title; slack = Math.round(slack);
+  const img = region(src, wx + T.x * s - slack, wy + T.y * s - slack, t.w + 2 * slack, t.h + 2 * slack);
+  const b = best(img, { t }, ['t'], 0, img.w - t.w, 0, img.h - t.h);
+  return b.score >= WORN.sure ? { x: img.x + b.x - T.x * s, y: img.y + b.y - T.y * s, s, score: b.score } : null;
+}
+// where the window was last seen (it opens at the same spot): a look there costs a few ms, a hunt reads the whole frame
+let lastWorn = null;
+function wornHome(win) { if (arguments.length) lastWorn = win || null; return lastWorn; }
+function findWorn(src) {
+  if (lastWorn) { const c = wornConfirm(src, lastWorn.x, lastWorn.y, lastWorn.s, 3); if (c) return (lastWorn = c); }
+  const { w: W, h: H } = sizeOf(src), g = ctx2d(W, H); g.drawImage(src, 0, 0);
+  const d = g.getImageData(0, 0, W, H).data, red = i => d[i * 4] > 170 && d[i * 4 + 1] < 60 && d[i * 4 + 2] < 60, tried = [], L = WORN.line;
+  for (let y = 1; y < H; y += 2) {
+    let st = -1;
+    for (let x = 0; x <= W; x++) {
+      if (x < W && red(y * W + x)) { if (st < 0) st = x; continue; }
+      if (st < 0) continue;
+      const x0 = st, len = x - st, s = len / L.w; st = -1;
+      if (s < 0.7 || s > 3.4) continue;
+      // thin: the HP bar and the red of a damage number are as long and many rows taller
+      const mid = x0 + (len >> 1); let a = y, z = y;
+      while (a > 0 && red((a - 1) * W + mid)) a--;
+      while (z < H - 1 && red((z + 1) * W + mid)) z++;
+      if (z - a + 1 > L.h * s * 1.6 + 2 || tried.some(q => Math.abs(q[0] - x0) < 4 && Math.abs(q[1] - len) < 4 && Math.abs(q[2] - a) < 4)) continue;
+      tried.push([x0, len, a]);
+      // the run's ends are blended into the frame, so the line is its length or a few pixels more (4 short on a windowed
+      // 1080p recording): the title fits best at the right one. Two lengths can draw the same title, and then the longer
+      // one is nearer
+      let top = null;
+      for (let n = len; n <= len + 5; n++) {
+        const sn = n / L.w, c = wornConfirm(src, x0 - L.x * sn, (a + z) / 2 - (L.y + L.h / 2) * sn, sn, 2 * sn + 3);
+        if (c && (!top || c.score >= top.score - 1e-6)) top = c;
+      }
+      if (top) return (lastWorn = top);
+    }
+  }
+  return null;
+}
+// the open tab is the pink one, as in the bag (readTab)
+function wornTab(src, win) {
+  const s = win.s, img = region(src, win.x + 4 * s, win.y + 25 * s, 166 * s, 14 * s), d = img.data;
+  let sum = 0, n = 0;
+  for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) {
+    const k = (y * img.w + x) * 4;
+    if (d[k] > 170 && d[k] - d[k + 1] > 25 && d[k] - d[k + 2] > 10) { sum += x; n++; }
+  }
+  if (n < 20 * s) return null;
+  const cx = (img.x + sum / n - win.x) / s;
+  return WORN_TABS[cx < 37.5 ? 0 : cx < 71 ? 1 : 2];
+}
+// an empty slot shows the page's own picture where the badge would sit
+function wornEmpty(src, win, rect) {
+  const s = win.s, B = DECO_BADGE, pg = wornPage(s), P = WORN.page;
+  const img = region(src, rect.x + (B.x - B.r) * s, rect.y + (B.y - B.r) * s, 2 * B.r * s, 2 * B.r * s), d = img.data;
+  const ox = img.x - Math.round(win.x + P.x * s), oy = img.y - Math.round(win.y + P.y * s);
+  let sum = 0, n = 0;
+  for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) {
+    const px = ox + x, py = oy + y; if (px < 0 || py < 0 || px >= pg.w || py >= pg.h) continue;
+    const k = (y * img.w + x) * 4, q = (py * pg.w + px) * 4;
+    sum += (Math.abs(d[k] - pg.data[q]) + Math.abs(d[k + 1] - pg.data[q + 1]) + Math.abs(d[k + 2] - pg.data[q + 2])) / 3; n++;
+  }
+  return n > 0 && sum / n < WORN.empty;
+}
+// { ok, tab: 'Deco', win: { x, y, s }, covered, slots: [{ slot, r, c, empty, badge, prism, rect }] } or { ok: false, reason, tab }.
+// Every Deco item carries a badge, so a slot with one is filled, and a slot showing the page's own picture is empty.
+// Neither (the pointer or a tooltip over it): { unsure: true }, and the read says covered, so My Deco waits for a
+// clear look and nothing drops off the list
+function readWorn(src) {
+  if (!raw.equip || !raw.equipDeco) return { ok: false, reason: 'no pictures' };
+  const win = findWorn(src);
+  if (!win) return { ok: false, reason: 'no equipment window' };
+  const tab = wornTab(src, win);
+  if (tab !== 'Deco') return { ok: false, reason: tab ? 'not the Deco tab' : 'no tab', tab, win };
+  const s = win.s, P = WORN.page, C = WORN.cell;
+  const slots = WORN_SLOTS.map(([r, c, slot]) => {
+    const rect = { x: win.x + (P.x + C.x0 + C.p * c + 1) * s, y: win.y + (P.y + C.y0 + C.p * r + 1) * s, w: SLOT.w * s, h: SLOT.h * s };
+    const box4 = { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.w), h: Math.round(rect.h) };
+    const badge = decoBadge(src, rect, s);
+    if (badge) return { slot, r, c, empty: false, badge, prism: decoPrism(src, rect, s), rect: box4 };
+    return wornEmpty(src, win, rect) ? { slot, r, c, empty: true, rect: box4 } : { slot, r, c, empty: false, unsure: true, rect: box4 };
+  });
+  return { ok: true, tab, win: { x: win.x, y: win.y, s }, covered: slots.some(q => q.unsure), slots };
 }
 
 /* ---------- the NPC shop window: your meso total while you buy and sell ---------- */
@@ -1884,5 +2002,5 @@ function readMap(src, frameH, opts) {
 function mapHome(spot) { if (arguments.length) mapSpot = spot || null; return mapSpot; }
 
 window.MapleScreen = { expSeeds: s => (s ? (EXP_SEEDS = s) : EXP_SEEDS), loadMaps, readMap, mapHome, load, sizeOf, findExpLine, greenProbe, readExp, expGlyphs, measure, readLevel, readCounts, slotBar, readIcon, readParty, levelArea, slotArea, partyArea,
-  findMesoBox, mesoHome, mesoGlyphs, readMesos, invGeometry, readInventory, loadLoot, readBag, readScroll, readShop, shopHome, loadBuffs, readBuffs };
+  findMesoBox, mesoHome, mesoGlyphs, readMesos, invGeometry, readInventory, loadLoot, readBag, readWorn, wornHome, readScroll, readShop, shopHome, loadBuffs, readBuffs };
 })();
