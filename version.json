@@ -1,7 +1,11 @@
 {
-  "version": "2026-11-29j",
-  "note": "My Deco keeps up better when you scroll your bag",
+  "version": "2026-11-29k",
+  "note": "Grind now counts drop potions like Mana Elixir at their Cozy price, so your profit reads right",
   "past": [
+    {
+      "version": "2026-11-29j",
+      "note": "My Deco keeps up better when you scroll your bag"
+    },
     {
       "version": "2026-11-29i",
       "note": "Groundwork for a new app feature. Nothing changes for you yet"
