@@ -1,7 +1,7 @@
 // NX Crates on the site (#boxes, #boxes/<crate>): tap what each Mystery Fashion Crate gave, Done, and see the round's worth at
 // Cozy Markets prices. Rounds live in Supabase (box_opens, box_rounds; box-opens.sql and box-rounds.sql) under the Discord
 // sign in. Rates come from Nexon only; the data is data/box.json from npm run box:items.
-// window.BoxOdds = { priceOf, madeWord, parseMesos, rounds, roundTotal, result, allItems, suggestCost, ageOf, statusOf,
+// window.BoxOdds = { priceOf, madeWord, parseMesos, rounds, roundTotal, result, allItems, suggestCost, ageOf, statusOf, bestCrate,
 // orderCrates, popView, mount, mes }.
 (function () {
   'use strict';
@@ -67,6 +67,13 @@
       by('on').sort(function (a, b) { return t(b, 'start') - t(a, 'start'); }),
       by('soon').sort(function (a, b) { return t(a, 'start') - t(b, 'start'); }),
       by('ended').sort(function (a, b) { return t(b, 'end') - t(a, 'end') || t(b, 'start') - t(a, 'start'); }));
+  }
+
+  // the crate on sale now that gives the most mesos per 1,000 NX, only when there are two or more with a number to pick from
+  function bestCrate(crates, now) {
+    var on = crates.filter(function (c) { return +c.nx1k > 0 && statusOf(c, now).state === 'on'; });
+    if (on.length < 2) return null;
+    return on.reduce(function (a, b) { return +b.nx1k > +a.nx1k ? b : a; }).key;
   }
 
   // the server's own refusals (box-opens.sql's trigger) are shown as they come; any other failure gets our words
@@ -173,11 +180,14 @@
 
     // ---------- drawing ----------
     function drawCrates() {
+      var now = Date.now(), best = bestCrate(ordered, now);
       $('bx-crates').innerHTML = ordered.map(function (c) {
-        var st = statusOf(c, Date.now());
+        var st = statusOf(c, now);
         return '<button type="button" class="k-btn bx-crate" data-crate="' + esc(c.key) + '" aria-pressed="' + (c.key === state.crate) + '">' +
-          '<img src="' + c.icon + '" alt="" width="32" height="32"><span class="c-name">' + esc(c.short) + '</span>' +
-          '<span class="bx-chip ' + st.state + '">' + esc(st.label) + '</span></button>';
+          '<img src="' + c.icon + '" alt="" width="32" height="32"><span class="c-name">' + esc(c.short) +
+          (c.key === best ? ' <span class="bx-best">Best value</span>' : '') + '</span>' +
+          '<span class="bx-chip ' + st.state + '">' + esc(st.label) + '</span>' +
+          (+c.nx1k > 0 ? '<span class="bx-val">' + mes(+c.nx1k) + ' per 1,000 NX</span>' : '') + '</button>';
       }).join('');
     }
     function drawInfo() {
@@ -1007,5 +1017,5 @@
     return { days: Math.max(0, Math.floor(ms / 86400000)), old: ms > 86400000 };
   }
 
-  window.BoxOdds = { priceOf: priceOf, madeWord: madeWord, parseMesos: parseMesos, rounds: rounds, roundTotal: roundTotal, result: result, allItems: allItems, suggestCost: suggestCost, costChoices: costChoices, ageOf: ageOf, statusOf: statusOf, orderCrates: orderCrates, popView: popView, mount: mount, mes: mes };
+  window.BoxOdds = { priceOf: priceOf, madeWord: madeWord, parseMesos: parseMesos, rounds: rounds, roundTotal: roundTotal, result: result, allItems: allItems, suggestCost: suggestCost, costChoices: costChoices, ageOf: ageOf, statusOf: statusOf, orderCrates: orderCrates, bestCrate: bestCrate, popView: popView, mount: mount, mes: mes };
 })();
