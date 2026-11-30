@@ -1,7 +1,11 @@
 {
-  "version": "2026-11-29i",
-  "note": "Groundwork for a new app feature. Nothing changes for you yet",
+  "version": "2026-11-29j",
+  "note": "My Deco keeps up better when you scroll your bag",
   "past": [
+    {
+      "version": "2026-11-29i",
+      "note": "Groundwork for a new app feature. Nothing changes for you yet"
+    },
     {
       "version": "2026-11-29h",
       "note": "My Deco now checks rings you can still trade when you hover them, and its read button moved to the top"

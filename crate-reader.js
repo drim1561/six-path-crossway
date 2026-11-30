@@ -59,49 +59,123 @@
   // Item pictures, each stretched by the game's stretch once and kept. match() slides every picture around an area of
   // pixels, scored in colour on the picture's solid pixels. The nearest few are tried again at quarter pixel shifts.
   // { id, e, next, top: the four nearest [{ id, e }] }
+  // keep (My Deco): a rough first pass. Every picture at half the client's size against the area blurred down to
+  // the same size (cells of CELL client pixels, tried from 2 x 2 starts so a picture is never more than half a cell
+  // off), and only the keep nearest of that get the full slide. A blur forgives the part of a pixel the game's stretch
+  // moves a picture by, which a pass on a few sharp pixels doesn't (a thin pair of shades fell to place 150 there;
+  // blurred, the right picture was never past place 8 on the fixtures, and cells of 3 or 4 lose the thin ones again).
+  // A slot against 326 pictures costs about a sixth of the full slide's work.
+  var CELL = 2, STARTS = 2;
   function Matcher() {
-    var items = [], scaled = { s: 0, items: null, list: [] };
+    var items = [], scaled = { s: 0, items: null, list: [] }, work = 0;
     // an item's picture stretched s, starting a part of a pixel (fx, fy) in: the game's stretch doesn't land a
     // picture on whole pixels, and a thin one (a pair of shades) only lines up when ours is shifted the same way
     function stretched(it, s, fx, fy) {
       var w = Math.ceil(it.im.width * s + fx), h = Math.ceil(it.im.height * s + fy), c = canvas(w, h), g = ctx(c);
       g.drawImage(it.im, fx, fy, it.im.width * s, it.im.height * s);
       var data = g.getImageData(0, 0, w, h).data;
-      // a small game gets every pixel looked at, a big one every second; solid is how many of them there are
-      var step = s >= 1.6 ? 2 : 1, solid = 0;
-      for (var y = 0; y < h; y += step) for (var x = 0; x < w; x += step) if (data[(y * w + x) * 4 + 3] >= 200) solid++;
-      return { id: it.id, it: it, w: w, h: h, data: data, step: step, solid: solid, parts: null };
+      // a small game gets every pixel looked at, a big one every second. pts: the solid ones [x, y, r, g, b] flat
+      var step = s >= 1.6 ? 2 : 1, pts = [], k, x, y;
+      for (y = 0; y < h; y += step) for (x = 0; x < w; x += step) {
+        k = (y * w + x) * 4;
+        if (data[k + 3] >= 200) pts.push(x, y, data[k], data[k + 1], data[k + 2]);
+      }
+      return { id: it.id, it: it, w: w, h: h, pts: Int16Array.from(pts), parts: null };
     }
     function pictures(s) {
       if (scaled.s === s && scaled.items === items) return scaled.list;
       scaled = { s: s, items: items, list: items.map(function (it) { return stretched(it, s, 0, 0); }) };
       return scaled.list;
     }
-    function match(r, area, s, skip) {
-      var d = r.data, ix = area.x, iy = area.y, iw = area.w, ih = area.h;
-      var scanner = function (t, best) {
+    // the picture at 1 / CELL of the client's size, for the rough pass (the same at every stretch, so made once)
+    function small(it) {
+      if (it.low) return it.low;
+      var w = Math.ceil(it.im.width / CELL), h = Math.ceil(it.im.height / CELL), c = canvas(w, h), g = ctx(c);
+      g.imageSmoothingQuality = 'high'; g.drawImage(it.im, 0, 0, it.im.width / CELL, it.im.height / CELL);
+      var data = g.getImageData(0, 0, w, h).data, pts = [];
+      for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { var k = (y * w + x) * 4; if (data[k + 3] >= 128) pts.push(x, y, data[k], data[k + 1], data[k + 2]); }
+      return (it.low = { w: w, h: h, pts: Int16Array.from(pts) });
+    }
+    // the keep pictures nearest to the area in the rough pass
+    function rough(list, d, rw, ix, iy, iw, ih, out, s, keep) {
+      var cs = CELL * s, lows = [], py, px, i, j, x, y;
+      for (py = 0; py < STARTS; py++) for (px = 0; px < STARTS; px++) {
+        var offx = px * cs / STARTS, offy = py * cs / STARTS, nw = Math.floor((iw - offx) / cs), nh = Math.floor((ih - offy) / cs), L = new Int16Array(nw * nh * 4);
+        for (j = 0; j < nh; j++) for (i = 0; i < nw; i++) {
+          var xa = Math.round(offx + i * cs), xb = Math.round(offx + (i + 1) * cs), ya = Math.round(offy + j * cs), yb = Math.round(offy + (j + 1) * cs), R = 0, G = 0, B = 0, m = 0;
+          for (y = ya; y < yb; y++) for (x = xa; x < xb; x++) { var k = ((iy + y) * rw + ix + x) * 4; R += d[k]; G += d[k + 1]; B += d[k + 2]; m++; }
+          var o = (j * nw + i) * 4; L[o] = R / m; L[o + 1] = G / m; L[o + 2] = B / m;
+          // a cell whose middle is left out (a badge, a count) isn't scored
+          L[o + 3] = out && out[Math.min(ih - 1, Math.round(offy + (j + 0.5) * cs)) * iw + Math.min(iw - 1, Math.round(offx + (i + 0.5) * cs))] ? 0 : 1;
+        }
+        lows.push({ nw: nw, nh: nh, L: L });
+        work += iw * ih;
+      }
+      // the keep nearest so far, nearest first: a try that is already past the last of them is dropped part way
+      var top = [], cut = 1e9;
+      list.forEach(function (t) {
+        var p = small(t.it).pts, len = p.length, solid = len / 5, tw = t.it.low.w, th = t.it.low.h, best = cut, lim = cut * solid * 3;
+        // the first start at every spot the picture fits, the other starts (half a cell off) only around its best
+        var bx = 0, by = 0, found = false;
+        for (var li = 0; li < lows.length; li++) {
+          var lo = lows[li], L = lo.L, nw = lo.nw, nh = lo.nh, dx = nw - tw, dy = nh - th;
+          var ox0 = Math.min(0, dx) - 1, ox1 = Math.max(0, dx) + 1, oy0 = Math.min(0, dy) - 1, oy1 = Math.max(0, dy) + 1;
+          if (li) { if (!found) break; ox0 = Math.max(ox0, bx - 1); ox1 = Math.min(ox1, bx + 1); oy0 = Math.max(oy0, by - 1); oy1 = Math.min(oy1, by + 1); }
+          for (var oy = oy0; oy <= oy1; oy++) for (var ox = ox0; ox <= ox1; ox++) {
+            var e = 0, n = 0, i = 0;
+            // a score is e / (n * 3) and n is never over solid, so e past lim can't come in under best
+            while (i < len && e <= lim) {
+              for (var end = Math.min(len, i + 40); i < end; i += 5) {
+                var X = ox + p[i], Y = oy + p[i + 1];
+                if (X < 0 || Y < 0 || X >= nw || Y >= nh) continue;
+                var o = (Y * nw + X) * 4;
+                if (!L[o + 3]) continue;
+                e += Math.abs(p[i + 2] - L[o]) + Math.abs(p[i + 3] - L[o + 1]) + Math.abs(p[i + 4] - L[o + 2]);
+                n++;
+              }
+            }
+            work += i / 5;
+            if (i < len || n < 6 || n < solid * 0.5) continue;
+            e /= n * 3;
+            if (e < best) { best = e; lim = e * solid * 3; if (!li) { bx = ox; by = oy; found = true; } }
+          }
+        }
+        if (best >= cut) return;
+        var at = top.length; while (at > 0 && top[at - 1].e > best) at--;
+        top.splice(at, 0, { t: t, e: best }); if (top.length > keep) top.pop();
+        if (top.length === keep) cut = top[keep - 1].e;
+      });
+      return top.map(function (x) { return x.t; });
+    }
+    function match(r, area, s, skip, keep) {
+      var d = r.data, ix = area.x, iy = area.y, iw = area.w, ih = area.h, rw = r.w;
+      // what's left out (a badge, a count), asked once a pixel here and not once a try
+      var out = null;
+      if (skip) { out = new Uint8Array(iw * ih); for (var my = 0; my < ih; my++) for (var mx = 0; mx < iw; mx++) if (skip(mx, my)) out[my * iw + mx] = 1; }
+      var scanner = function (p, best) {
+        var len = p.length, solid = len / 5;
         return function (ox0, ox1, oy0, oy1, step) {
           for (var oy = oy0; oy <= oy1; oy += step) for (var ox = ox0; ox <= ox1; ox += step) {
             var e = 0, n = 0;
-            for (var y = 0; y < t.h; y += t.step) for (var x = 0; x < t.w; x += t.step) {
-              var k = (y * t.w + x) * 4;
-              if (t.data[k + 3] < 200) continue;
-              var X = ox + x, Y = oy + y;
-              if (X < 0 || Y < 0 || X >= iw || Y >= ih || (skip && skip(X, Y))) continue;
-              var j = ((iy + Y) * r.w + ix + X) * 4;
-              e += Math.abs(t.data[k] - d[j]) + Math.abs(t.data[k + 1] - d[j + 1]) + Math.abs(t.data[k + 2] - d[j + 2]);
+            for (var i = 0; i < len; i += 5) {
+              var X = ox + p[i], Y = oy + p[i + 1];
+              if (X < 0 || Y < 0 || X >= iw || Y >= ih || (out && out[Y * iw + X])) continue;
+              var j = ((iy + Y) * rw + ix + X) * 4;
+              e += Math.abs(p[i + 2] - d[j]) + Math.abs(p[i + 3] - d[j + 1]) + Math.abs(p[i + 4] - d[j + 2]);
               n++;
             }
-            if (n < 12 || n < t.solid * 0.5) continue;   // most of the picture has to sit inside the area
+            work += solid;
+            if (n < 12 || n < solid * 0.5) continue;   // most of the picture has to sit inside the area
             e /= n * 3;
             if (e < best.e) { best.e = e; best.ox = ox; best.oy = oy; }
           }
         };
       };
-      var res = pictures(s).map(function (t) {
-        var best = { e: 1e9, ox: 0, oy: 0 }, scan = scanner(t, best);
+      var list = pictures(s);
+      if (keep && keep < list.length) list = rough(list, d, rw, ix, iy, iw, ih, out, s, keep);
+      var res = list.map(function (t) {
         // a picture wider or taller than the area hangs out on either side of it, so the room to try runs the other way
-        var dx = iw - t.w, dy = ih - t.h;
+        var best = { e: 1e9, ox: 0, oy: 0 }, scan = scanner(t.pts, best), dx = iw - t.w, dy = ih - t.h;
         scan(Math.min(0, dx) - 4, Math.max(0, dx) + 4, Math.min(0, dy) - 4, Math.max(0, dy) + 4, 3);
         if (best.e < 1e9) scan(best.ox - 2, best.ox + 2, best.oy - 2, best.oy + 2, 1);
         return { id: t.id, e: best.e, ox: best.ox, oy: best.oy, t: t };
@@ -110,13 +184,14 @@
       res.slice(0, 3).forEach(function (m) {
         if (m.e >= 1e9) return;
         if (!m.t.parts) { m.t.parts = []; for (var fy = 0; fy < 4; fy++) for (var fx = 0; fx < 4; fx++) if (fx || fy) m.t.parts.push(stretched(m.t.it, s, fx / 4, fy / 4)); }
-        m.t.parts.forEach(function (p) { var best = { e: m.e }; scanner(p, best)(m.ox - 1, m.ox + 1, m.oy - 1, m.oy + 1, 1); if (best.e < m.e) m.e = best.e; });
+        m.t.parts.forEach(function (p) { var best = { e: m.e }; scanner(p.pts, best)(m.ox - 1, m.ox + 1, m.oy - 1, m.oy + 1, 1); if (best.e < m.e) m.e = best.e; });
       });
       res.sort(function (a, b) { return a.e - b.e; });
       var a = res[0], b = res[1];
       return { id: a && a.e < 1e9 ? a.id : null, e: a ? a.e : 1e9, next: b ? b.e : 1e9, top: res.slice(0, 4).map(function (m) { return { id: m.id, e: +m.e.toFixed(1) }; }) };
     }
-    return { set: function (l) { items = l; }, size: function () { return items.length; }, match: match };
+    // work: picture pixels compared so far, a count of the cost that no clock is needed for
+    return { set: function (l) { items = l; }, size: function () { return items.length; }, match: match, work: function () { return work; } };
   }
 
   function create(art) {
@@ -310,6 +385,6 @@
   window.CrateReader = {
     create: create,
     // the matcher alone, for My Deco: matcher().setItems([{ id, icon }]) then match(pixels, area, s, skip)
-    matcher: function () { var m = Matcher(), call = 0; return { setItems: function (list) { var n = ++call; return decodeAll(list).then(function (l) { if (n === call) m.set(l); }); }, match: m.match, size: function () { return m.size(); } }; }
+    matcher: function () { var m = Matcher(), call = 0; return { setItems: function (list) { var n = ++call; return decodeAll(list).then(function (l) { if (n === call) m.set(l); }); }, match: m.match, work: m.work, size: function () { return m.size(); } }; }
   };
 })();

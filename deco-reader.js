@@ -21,6 +21,11 @@
   // screenshots (tests/deco-reader.test.js prints every slot's nearest and runner up)
   // On those 54 slots every right name scored 27 or under and its runner up was at least 1.77 times further
   var SURE = 30, LEAD = 1.5;
+  // the matcher's rough first pass keeps this many pictures for the full slide (crate-reader.js Matcher, keep). On the
+  // fixtures at five game sizes (295 slots) 24 gave every name the full slide gives and 16 lost three (40 costs a
+  // third more at 1080p, where every pixel is looked at). A slot left with no name gets the full slide after all, so
+  // the rough pass can cost time but never a name
+  var KEEP = 24;
 
   function grab(src, x, y, w, h) {
     x = Math.max(0, Math.round(x)); y = Math.max(0, Math.round(y)); w = Math.round(w); h = Math.round(h);
@@ -45,7 +50,7 @@
   function create(items) {
     var m = window.CrateReader.matcher(), cache = {};
     return m.setItems(items).then(function () {
-      var until = 0;
+      var until = 0, keep = KEEP, did = 0, slow = {};
       function nameOne(src, q, s) {
         var p = PAD * s, r = grab(src, q.rect.x - p, q.rect.y - p, q.rect.w + 2 * p, q.rect.h + 2 * p), fp = print(r);
         var key = fp + (q.prism ? 'P' : '');
@@ -56,8 +61,15 @@
           return (bx > SKIP.badgeX && by > SKIP.badgeY) || (bx < SKIP.countX && by > SKIP.countY) ||
             (q.prism && bx < SKIP.prismX && by > SKIP.prismY);
         };
-        var got = m.match(r, { x: 0, y: 0, w: r.w, h: r.h }, s, skip);
-        var out = { id: got.id != null && got.e <= SURE && got.next >= got.e * LEAD ? got.id : null, e: +got.e.toFixed(1), next: +got.next.toFixed(1), top: got.top };
+        var area = { x: 0, y: 0, w: r.w, h: r.h }, sure = function (g) { return g.id != null && g.e <= SURE && g.next >= g.e * LEAD; };
+        var got = keep && !slow[key] ? m.match(r, area, s, skip, keep) : null;
+        if (!got || !sure(got)) {
+          // the full slide is long, so on a budget it waits for a look of its own
+          if (got && until && did) { slow[key] = true; return { pending: true }; }
+          got = m.match(r, area, s, skip);
+        }
+        did++; delete slow[key];
+        var out = { id: sure(got) ? got.id : null, e: +got.e.toFixed(1), next: +got.next.toFixed(1), top: got.top };
         // no name: My Deco shows the picture cut from the bag instead ("not in a crate we know")
         if (out.id == null) out.pic = picOf(src, q.rect);
         var keys = Object.keys(cache); if (keys.length > 400) delete cache[keys[0]];
@@ -66,9 +78,10 @@
       }
       return {
         name: function (src, bag, opts) {
-          var s = bag.win.s; until = opts && opts.budget ? performance.now() + opts.budget : 0;
+          var s = bag.win.s; did = 0; keep = opts && opts.keep != null ? opts.keep : KEEP; until = opts && opts.budget ? performance.now() + opts.budget : 0;
           return bag.slots.map(function (q) { return q.empty ? q : Object.assign({}, q, nameOne(src, q, s)); });
-        }
+        },
+        work: m.work
       };
     });
   }

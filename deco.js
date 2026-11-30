@@ -11,7 +11,7 @@
 //        start() (starts the share, in the click), now()
 (function () {
   'use strict';
-  var KEY = 'box-deco-v2', KEEP = 'box-deco-keep-v1', ON = 'box-deco-on-v1', RINGS = 'box-deco-rings-v1', WORN_MS = 3000, QUICK = 2, LOOK_MS = 1000, NAMING_MS = 250, BUDGET = 60, GONE_MS = 3000;
+  var KEY = 'box-deco-v2', KEEP = 'box-deco-keep-v1', ON = 'box-deco-on-v1', RINGS = 'box-deco-rings-v1', WORN_MS = 3000, QUICK = 2, LOOK_MS = 400, NAMING_MS = 150, BUDGET = 60, GONE_MS = 3000;
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var mes = function (n) { return window.BoxOdds ? window.BoxOdds.mes(n) : String(Math.round(n)); };
   var priceText = function (price, est) { return price == null ? '' : (est ? 'est. ' : '') + mes(price); };
@@ -248,7 +248,7 @@
     function frame(src) {
       if (!deps || !deps.screen || !deps.reader) return;
       var t = performance.now();
-      if (t - last < ((cur && cur.naming) || wornNaming ? NAMING_MS : LOOK_MS)) return;
+      if (t - last < ((cur && (cur.naming || cur.fresh)) || wornNaming ? NAMING_MS : LOOK_MS)) return;
       last = t;
       wornNaming = wornLook(src, t);
       if (wornNaming) return;
@@ -265,6 +265,9 @@
       var slots = deps.reader.name(src, bag, { budget: BUDGET });
       cur.naming = slots.some(function (q) { return q.pending; });
       if (cur.naming) return;   // a page goes in once every slot on it is named (or known not to be)
+      // a page only counts once it was seen twice running (deco-tab.js take), so a new one gets its second look soon
+      var sig = slots.map(function (q) { return q.empty ? '' : q.id == null ? '?' : q.id; }).join(',');
+      cur.fresh = sig !== cur.sig; cur.sig = sig;
       // a tooltip can leave the meso box clear (a ring in the right hand columns), so the bag still reads: look here too
       ringLook(src);
       var pics = [0, 1, 2, 3, 4, 5].map(function () { return null; });
