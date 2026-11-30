@@ -8,11 +8,14 @@
 
 // idleMs: the longest stretch between two kills that still counts as grinding (EXP an hour leaves a longer one out whole)
 const CFG = { jumpFrac: 0.04, sizeTol: 0.06, maxGapMs: 30000, idleMs: 45000, rateWindow: 600000, minUse: 120000, low: 300, ROUGH: false };
-// EXP to the next level, by level: a copy of builds.js's, kept here so the Grind tab doesn't load Builds (a test checks they match)
+// EXP to the next level, by level: up to 70 a copy of builds.js's, kept here so the Grind tab doesn't load Builds (a test
+// checks they match). Past 70 by osmsdataexplorer.com's Tables & Progression (verified, read 2026-11-29): 5.48% more each
+// level to 89, then 2.1 times, cap 100
 const EXP_TABLE = [0, 15, 34, 57, 92, 135, 372, 560, 840, 1242, 1716, 2360, 3216, 4200, 5460, 7050, 8840, 11040, 13716, 16680, 20216,
   24402, 28980, 34320, 40512, 47216, 54900, 63666, 73080, 83720, 95700, 108480, 122760, 138666, 155540, 174216, 194832, 216600, 240550,
   266682, 294216, 324240, 356916, 391160, 428280, 468450, 510420, 555680, 604416, 655200, 709716, 748608, 789631, 832902, 878545, 926689,
   977471, 1031036, 1087536, 1147132, 1209994, 1276301, 1346242, 1420016, 1497832, 1579913, 1666492, 1757815, 1854143, 1955750, 2062925];
+for (let L = EXP_TABLE.length; L < 100; L++) EXP_TABLE[L] = Math.trunc(EXP_TABLE[L - 1] * (L < 90 ? 1.0548 : 2.1));
 
 function uuid() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -82,7 +85,7 @@ function consistent(s, exp, pct) {
 }
 // a number no level fits: part of it is covered. A friend's report (2026-11-21): Chrome's "sharing a window" bar sat over
 // the left of the EXP line, so 259,570 read as 570 at 72.73%, a size no level has, and the garbage counted. Checked from
-// 1% (under it the percent's rounding is too coarse to tell) and only inside the table (past level 70 nothing can be checked)
+// 1% (under it the percent's rounding is too coarse to tell) and only inside the table
 function cutNumber(exp, pct) {
   if (!(exp > 0) || !(pct >= 1)) return false;
   if (exp / (pct / 100) >= EXP_TABLE[EXP_TABLE.length - 1] * 1.03) return false;

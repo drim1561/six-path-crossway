@@ -1,7 +1,11 @@
 {
-  "version": "2026-11-29l",
-  "note": "Grind in your browser now has Start, Overlay and Settings buttons, and Drops here shows your monsters",
+  "version": "2026-11-29m",
+  "note": "Grind reads your EXP again past level 70",
   "past": [
+    {
+      "version": "2026-11-29l",
+      "note": "Grind in your browser now has Start, Overlay and Settings buttons, and Drops here shows your monsters"
+    },
     {
       "version": "2026-11-29k",
       "note": "Grind now counts drop potions like Mana Elixir at their Cozy price, so your profit reads right"
