@@ -1,7 +1,11 @@
 {
-  "version": "2026-11-30c",
-  "note": "A new icon: the site now has its own picture in your browser tab",
+  "version": "2026-11-30d",
+  "note": "Six Path Overlay 1.0.4: the Windows app wears the new icon",
   "past": [
+    {
+      "version": "2026-11-30c",
+      "note": "A new icon: the site now has its own picture in your browser tab"
+    },
     {
       "version": "2026-11-30b",
       "note": "See the run summary on the Grind overlay now brings the page to the front"
@@ -37,10 +41,6 @@
     {
       "version": "2026-11-29g",
       "note": "Groundwork for a new app feature. Nothing changes for you yet"
-    },
-    {
-      "version": "2026-11-29f",
-      "note": "Open pages now tell you when a new version is ready"
     }
   ]
 }
