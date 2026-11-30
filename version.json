@@ -1,7 +1,11 @@
 {
-  "version": "2026-11-30b",
-  "note": "See the run summary on the Grind overlay now brings the page to the front",
+  "version": "2026-11-30c",
+  "note": "A new icon: the site now has its own picture in your browser tab",
   "past": [
+    {
+      "version": "2026-11-30b",
+      "note": "See the run summary on the Grind overlay now brings the page to the front"
+    },
     {
       "version": "2026-11-30a",
       "note": "Grind in a browser shows clearer monster pictures, and its stop message fits whether you had a run"
