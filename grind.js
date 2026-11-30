@@ -2044,9 +2044,11 @@ function mount(root, deps) {
     const fm = ids && ids.length === 1 && drops && drops.items[ids[0]] ? drops.items[ids[0]].p : null;
     return fm > 0 ? fm : it.price;
   }
-  // See the run summary: on the site Run summary opens on the page; the app has no page in the pop-out, so the main window comes up
+  // See the run summary: on the site Run summary opens on the page; the app has no page in the pop-out, so the main window comes up.
+  // The page sits behind the game while the pop-out is up, so it's brought to the front too (the press in the pop-out lets it)
   function seeSummary() {
     if (app) return backToMain();
+    try { window.focus(); } catch (e) { /* the browser keeps the focus where it is */ }
     setFold('g-detail', true); showDetail();
     if (detail.hidden) return;
     if (appView) appView.open('summary');
