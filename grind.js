@@ -1633,8 +1633,9 @@ function mount(root, deps) {
       if (window.track) window.track(st.sharing ? 'share_started' : 'share_ended', { why: st.sharing ? '' : String(why || ''), app: app ? 1 : 0 });
       if (st.sharing) startChecks();
       else {
-        if (app) setStatus(why === 'denied' || why === 'failed' ? LOST : 'Stopped. This session is kept, press Start to carry on.');
-        else setStatus(why === 'denied' ? 'Sharing was turned down. Press Start to try again.' : 'Stopped. This session is kept, press Start to carry on.');
+        const stopped = session ? 'Stopped. This session is kept, press Start to carry on.' : "Stopped. Press Start when you're ready.";
+        if (app) setStatus(why === 'denied' || why === 'failed' ? LOST : stopped);
+        else setStatus(why === 'denied' ? 'Sharing was turned down. Press Start to try again.' : stopped);
         save(true);   // before anything is drawn, so a drawing bug can't take the save with it
       }
       render();
@@ -1855,6 +1856,8 @@ function mount(root, deps) {
     const bagAsk = !!h.nudge.flip || h.nudge.short === 'Open your bag';
     V.nudge.hidden = !!viewing || problem || h.nudge.state === 'ok' || (h.nudge.state === 'idle' && !s) || (!!appView && bagAsk && !!overlay.win() && prefs.onTop);
     V.problem.hidden = !!viewing || !problem;
+    // the problem line says what to do now, so the share's Watching line goes (and the page keeps its height)
+    if (!V.problem.hidden && status.textContent === WATCHING) setStatus('');
     if (V.problemText.textContent !== h.nudge.text) V.problemText.textContent = h.nudge.text;
     reshareBtn.hidden = !h.nudge.reshare; refindBtn.hidden = !!h.nudge.reshare;
     if (problem && window.track && window.__prob !== h.nudge.text) { window.__prob = h.nudge.text; window.track('reading_problem', { text: String(h.nudge.text).slice(0, 60), app: app ? 1 : 0 }); }

@@ -75,7 +75,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
   const noLoot = el('div', { class: 'ga-noloot', hidden: '' }, noSay, lootBtn);
   picked.body.append(parts.loot, noLoot);
   const panes = el('div', { class: 'ga-panes', id: 'ga-panes' }, drops.sec, went.sec, picked.sec);
-  const back = el('button', { type: 'button', class: 'linkish', id: 'ga-back', onclick: () => open(null) }, 'Back to this run');
+  const back = el('button', { type: 'button', class: 'linkish', id: 'ga-back', onclick: () => open(null) }, 'Back');
   const holder = el('div', { class: 'ga-holder' });
   const moreView = el('div', { class: 'ga-moreview', id: 'ga-moreview', hidden: '' }, back, holder);
   const btns = {};
@@ -109,12 +109,12 @@ function build({ el, parts, more, K, pic, mobPic }) {
         : el('span', { class: 'g-np npc' }, r.price ? 'NPC ' + K(r.price) : '')));
   // a monster's picture: the first frame of its walking sheet, shrunk to fit its box
   const spriteOf = id => (mobPic && mobPic(id)) || null;
-  const face = (m, size) => {
+  const face = m => {
     const box = el('span', { class: 'ga-mpic', 'aria-hidden': 'true' }), s = spriteOf(m.id);
-    if (s) box.append(el('i', { style: 'width:' + s[0] + 'px;height:' + s[1] + 'px;background-image:url(sprites/mobs/' + m.id + '.png);transform:translate(-50%,-50%) scale(' + Math.min(1, size / Math.max(s[0], s[1])).toFixed(3) + ')' }));
+    if (s) box.append(el('i', { style: 'width:' + s[0] + 'px;height:' + s[1] + 'px;background-image:url(sprites/mobs/' + m.id + '.png);transform:translate(-50%,-50%) scale(' + Math.min(1, 56 / s[0], 44 / s[1]).toFixed(3) + ')' }));
     return box;
   };
-  const headOf = m => el('h4', { class: 'ga-mob', 'data-mob': m.id }, face(m, 40), el('b', {}, m.name),
+  const headOf = m => el('h4', { class: 'ga-mob', 'data-mob': m.id }, face(m), el('b', {}, m.name),
     el('span', { class: 'g-mobs' }, 'Lv ' + m.level + ' · ' + fmt(m.exp) + ' EXP · ' + m.count + ' here'),
     m.undead ? el('span', { class: 'k-tag' }, 'undead · Heal hits it') : null);
 
@@ -126,7 +126,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
     if (!changed('drops', mobs, L, x.D && x.D.date, mobs.map(m => !!spriteOf(m.id)))) return L;
     const top = drops.body.scrollTop;
     // with more than one monster here, all of them are named at the top, so the second one isn't hidden under the first's drops
-    drops.body.replaceChildren(...(mobs.length > 1 ? [el('div', { class: 'ga-mobrow' }, ...mobs.map(m => el('span', { class: 'ga-mchip' }, face(m, 40), el('span', {}, m.name))))] : []),
+    drops.body.replaceChildren(...(mobs.length > 1 ? [el('div', { class: 'ga-mobrow' }, ...mobs.map(m => el('span', { class: 'ga-mchip' }, face(m), el('span', {}, m.name))))] : []),
       ...(L && !L.any && mobs.length ? [el('p', { class: 'g-nline ga-none' }, 'No drops logged for these monsters yet.')] : []),
       ...mobs.map((m, i) => { const g = L && L.groups[i], rows = g ? g.rows : [];
         return el('div', { class: 'ga-group' }, headOf(m), rows.length ? el('div', { class: 'k-rows' }, ...rows.map(rowOf)) : L && L.any ? el('p', { class: 'g-nline' }, 'No drops logged for this one yet.') : null); }));
@@ -154,6 +154,9 @@ function build({ el, parts, more, K, pic, mobPic }) {
     // a run that just ended (or one opened from Your runs) takes the window back from whatever More had open
     if (done && E.id !== endId) { endId = E.id; if (openKey) return open(null); } else if (!done) endId = null;
     win.classList.toggle('ended', !!E); win.classList.toggle('done', done);
+    // a block from More closes with Back, naming the run only while there is one
+    const backSays = done || (!E && (x.session || x.sharing)) ? 'Back to this run' : 'Back';
+    if (back.textContent !== backSays) back.textContent = backSays;
     strip.classList.toggle('still', !!E);
     startBtn.hidden = !(E && E.onNew);   // a saved run being looked at has Back to live instead
     endNums.hidden = !done;

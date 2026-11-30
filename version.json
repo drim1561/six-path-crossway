@@ -1,7 +1,11 @@
 {
-  "version": "2026-11-29m",
-  "note": "Grind reads your EXP again past level 70",
+  "version": "2026-11-30a",
+  "note": "Grind in a browser shows clearer monster pictures, and its stop message fits whether you had a run",
   "past": [
+    {
+      "version": "2026-11-29m",
+      "note": "Grind reads your EXP again past level 70"
+    },
     {
       "version": "2026-11-29l",
       "note": "Grind in your browser now has Start, Overlay and Settings buttons, and Drops here shows your monsters"
