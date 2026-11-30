@@ -20,7 +20,7 @@ const COZY = 'https://cozy.markets/items/';
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const FLOOR = 280;   // each list keeps at least this much (Rimmah, 2026-11-25)
 
-function build({ el, parts, more, K, pic }) {
+function build({ el, parts, more, K, pic, mobPic }) {
   const N = window.GrindNow;
   const strip = el('div', { class: 'ga-strip' }, parts.strip);
   const lbl = parts.where && parts.where.querySelector('h2');
@@ -43,11 +43,14 @@ function build({ el, parts, more, K, pic }) {
   const icons = [chat && chat.btn, ico(parts.set), ico(parts.quit)].filter(Boolean);
   // New run and End run are bark buttons here, the same as Stop (on the site they're plain words)
   if (parts.runs) for (const b of parts.runs.querySelectorAll('button')) b.classList.add('k-btn');
-  // Show the overlay reads Overlay so the bar keeps one row at 953: "Show the" stays for screen readers and hover
+  // Show the overlay (the app) and Pop out over the game (a browser) both read Overlay, so the bar keeps one row at 953:
+  // the long words stay for screen readers and hover
   const popWords = parts.pop && parts.pop.querySelector('span');
-  if (popWords && /^Show the overlay$/.test(popWords.textContent)) {
-    popWords.replaceChildren(el('span', { class: 'ga-sr' }, 'Show the '), 'Overlay');
-    parts.pop.title = 'Show the overlay';
+  const popSays = popWords ? popWords.textContent : '';
+  if (popSays === 'Show the overlay' || popSays === 'Pop out over the game') {
+    if (popSays === 'Show the overlay') popWords.replaceChildren(el('span', { class: 'ga-sr' }, 'Show the '), 'Overlay');
+    else { popWords.textContent = 'Overlay'; parts.pop.setAttribute('aria-label', popSays); }
+    parts.pop.title = popSays;
   }
   const runBtns = el('div', { class: 'ga-runbtns' }, parts.share || null, parts.runs || null, parts.pop || null, parts.view || null, startBtn);
   const line = el('div', { class: 'ga-line' }, where, parts.nums, endNums, profit,
@@ -67,14 +70,18 @@ function build({ el, parts, more, K, pic }) {
   went.sec.hidden = true;
   const lem = el('div', { class: 'ga-lem', role: 'img' }), wentRows = el('div', { class: 'k-rows' });
   went.body.append(lem, wentRows);
-  const noLoot = el('p', { class: 'g-note ga-noloot', hidden: '' });
+  // an empty list says why, with the switch right there while Count my loot is off
+  const noSay = el('p', { class: 'g-note' }), lootBtn = el('button', { type: 'button', class: 'k-btn', id: 'ga-lootbtn', hidden: '', onclick: () => parts.onLoot() }, 'Count my loot');
+  const noLoot = el('div', { class: 'ga-noloot', hidden: '' }, noSay, lootBtn);
   picked.body.append(parts.loot, noLoot);
   const panes = el('div', { class: 'ga-panes', id: 'ga-panes' }, drops.sec, went.sec, picked.sec);
   const back = el('button', { type: 'button', class: 'linkish', id: 'ga-back', onclick: () => open(null) }, 'Back to this run');
   const holder = el('div', { class: 'ga-holder' });
   const moreView = el('div', { class: 'ga-moreview', id: 'ga-moreview', hidden: '' }, back, holder);
   const btns = {};
-  const moreRow = el('nav', { class: 'ga-more', id: 'ga-more', 'aria-label': 'More' }, ...more.map(m => btns[m.key] = el('button', { type: 'button', class: 'linkish', 'data-key': m.key, 'aria-expanded': 'false', onclick: () => open(openKey === m.key ? null : m.key) }, m.label)));
+  // a block with a button of its own (Settings' gear) has no word in More
+  for (const m of more) if (m.btn) { btns[m.key] = m.btn; m.btn.setAttribute('aria-pressed', 'false'); }
+  const moreRow = el('nav', { class: 'ga-more', id: 'ga-more', 'aria-label': 'More' }, ...more.filter(m => !m.btn).map(m => btns[m.key] =el('button', { type: 'button', class: 'linkish', 'data-key': m.key, 'aria-expanded': 'false', onclick: () => open(openKey === m.key ? null : m.key) }, m.label)));
   const credit = el('div', { class: 'ga-credit', hidden: '' });
   const print = el('div', { class: 'ga-print' }, credit, parts.foot || null);
   const win = el('section', { class: 'ga-win', id: 'ga-win' }, strip, line, chat ? chat.strip : null, needs, panes, moreView, moreRow, print);
@@ -85,7 +92,7 @@ function build({ el, parts, more, K, pic }) {
   function open(key) {
     if (openKey && openKey !== key) { const m = more.find(x => x.key === openKey), h = home.get(openKey); if (h && h.parent) h.parent.insertBefore(m.el, h.next && h.next.parentNode === h.parent ? h.next : null); }
     openKey = key || null;
-    for (const m of more) btns[m.key].setAttribute('aria-expanded', String(m.key === openKey));
+    for (const m of more) btns[m.key].setAttribute(m.btn ? 'aria-pressed' : 'aria-expanded', String(m.key === openKey));
     const m = more.find(x => x.key === openKey);
     if (m) { holder.replaceChildren(m.el); if (m.show) m.show(); }
     moreView.hidden = !m; win.classList.toggle('more', !!m);   // a block from More has the room: the lines that need you come back with the panes
@@ -100,7 +107,14 @@ function build({ el, parts, more, K, pic }) {
     el('span', { class: 'ga-r' }, r.n > 0 ? el('span', { class: 'ga-got' }, '×' + fmt(r.n)) : null,
       r.cozy ? el('span', { class: 'g-np' }, el('a', { href: COZY + r.cozy, target: '_blank', rel: 'noopener', 'aria-label': r.short + ' on Cozy Markets, ' + K(r.price) }, K(r.price)))
         : el('span', { class: 'g-np npc' }, r.price ? 'NPC ' + K(r.price) : '')));
-  const headOf = m => el('h4', { class: 'ga-mob', 'data-mob': m.id }, el('b', {}, m.name),
+  // a monster's picture: the first frame of its walking sheet, shrunk to fit its box
+  const spriteOf = id => (mobPic && mobPic(id)) || null;
+  const face = (m, size) => {
+    const box = el('span', { class: 'ga-mpic', 'aria-hidden': 'true' }), s = spriteOf(m.id);
+    if (s) box.append(el('i', { style: 'width:' + s[0] + 'px;height:' + s[1] + 'px;background-image:url(sprites/mobs/' + m.id + '.png);transform:translate(-50%,-50%) scale(' + Math.min(1, size / Math.max(s[0], s[1])).toFixed(3) + ')' }));
+    return box;
+  };
+  const headOf = m => el('h4', { class: 'ga-mob', 'data-mob': m.id }, face(m, 40), el('b', {}, m.name),
     el('span', { class: 'g-mobs' }, 'Lv ' + m.level + ' · ' + fmt(m.exp) + ' EXP · ' + m.count + ' here'),
     m.undead ? el('span', { class: 'k-tag' }, 'undead · Heal hits it') : null);
 
@@ -109,9 +123,11 @@ function build({ el, parts, more, K, pic }) {
   function drawDrops(x) {
     const mobs = x.mobs || [], caught = x.log && x.log.rows ? new Map(x.log.rows.map(r => [r.id, r.count])) : null;
     const L = x.D ? N.dropList(mobs.map(m => m.id), x.D, x.cls, x.level, caught) : null;
-    if (!changed('drops', mobs, L, x.D && x.D.date)) return L;
+    if (!changed('drops', mobs, L, x.D && x.D.date, mobs.map(m => !!spriteOf(m.id)))) return L;
     const top = drops.body.scrollTop;
-    drops.body.replaceChildren(...(L && !L.any && mobs.length ? [el('p', { class: 'g-nline ga-none' }, 'No drops logged for these monsters yet.')] : []),
+    // with more than one monster here, all of them are named at the top, so the second one isn't hidden under the first's drops
+    drops.body.replaceChildren(...(mobs.length > 1 ? [el('div', { class: 'ga-mobrow' }, ...mobs.map(m => el('span', { class: 'ga-mchip' }, face(m, 40), el('span', {}, m.name))))] : []),
+      ...(L && !L.any && mobs.length ? [el('p', { class: 'g-nline ga-none' }, 'No drops logged for these monsters yet.')] : []),
       ...mobs.map((m, i) => { const g = L && L.groups[i], rows = g ? g.rows : [];
         return el('div', { class: 'ga-group' }, headOf(m), rows.length ? el('div', { class: 'k-rows' }, ...rows.map(rowOf)) : L && L.any ? el('p', { class: 'g-nline' }, 'No drops logged for this one yet.') : null); }));
     drops.body.scrollTop = top;
@@ -156,8 +172,10 @@ function build({ el, parts, more, K, pic }) {
     credit.hidden = panes.hidden || !(L && L.any);
     print.hidden = credit.hidden && !parts.foot;
     noLoot.hidden = !parts.loot.hidden;
-    const say = x.lootOn === false ? 'Turn on Count my loot under What it earned to list what you pick up.' : 'Nothing picked up yet.';
-    if (noLoot.textContent !== say) noLoot.textContent = say;
+    const off = x.lootOn === false;
+    const say = off ? 'Count my loot lists what you pick up. Flip through Equip, Use and Etc at the start and the end.' : 'Nothing picked up yet.';
+    if (noSay.textContent !== say) noSay.textContent = say;
+    lootBtn.hidden = !off;
     const t = x.total != null ? K(x.total) : '';
     if (total.textContent !== t) total.textContent = t;
     for (const m of more) btns[m.key].hidden = !!m.el.hidden && m.key !== openKey;
@@ -200,7 +218,7 @@ function build({ el, parts, more, K, pic }) {
   // and again whenever something around it changes size (a line that comes up, the foot wrapping): the window's own new height
   // measures the same, so this settles at once
   if (window.ResizeObserver) new ResizeObserver(() => fit()).observe(document.body);
-  return { el: win, update, live, open, fit };
+  return { el: win, update, live, open, opened: () => openKey, fit };
 }
 
 window.GrindAppView = { build };

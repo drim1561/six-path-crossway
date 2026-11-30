@@ -571,7 +571,7 @@ body.in-app:has(#ga-win) #view-grind .g-col { max-width: none; }
 body:has(#view-grind:not([hidden]) #ga-win) { padding-bottom: var(--gap); }
 body:not(.in-app):has(#view-grind:not([hidden]) #ga-win) { padding-bottom: 40px; }   /* the window ends above the Report a problem button */
 body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0 auto; }
-body:not(.in-app) #ga-win .ga-where .g-pickt:empty::after { content: 'Pick your map'; }   /* no map known: the pick says what it is */
+#ga-win .ga-where .g-pickt:empty::after { content: 'Pick your map'; }   /* no map known: the pick says what it is */
 #ga-win .ga-ph .g-classpick { margin: 0; }
 #ga-win .ga-ph .g-classpick::after { background: none; }
 #ga-win[hidden], #ga-win [hidden] { display: none !important; }
@@ -636,6 +636,15 @@ body:not(.in-app) #ga-win .ga-where .g-pickt:empty::after { content: 'Pick your 
 #ga-win .ga-got { padding: 1px 8px; border-radius: var(--r-pill); background: var(--lime); color: var(--lime-ink); font: 700 var(--fs-sm) var(--font-num); font-variant-numeric: tabular-nums; }
 #ga-win .k-row.gold .g-np { color: var(--num-big); }
 #ga-win .g-nline, #ga-win .ga-noloot { margin: 10px 0 0; color: var(--muted); }
+#ga-win .ga-noloot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gap); }
+#ga-win .ga-noloot > * { margin: 0; }
+/* the monsters here, picture and name, over their drops */
+#ga-win .ga-mobrow { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 0 2px; }
+#ga-win .ga-mchip { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font: 700 var(--fs-sm) var(--font-body); }
+#ga-win .ga-mpic { position: relative; flex: none; width: 40px; height: 40px; align-self: center; }
+#ga-win .ga-mpic i { position: absolute; left: 50%; top: 50%; background-repeat: no-repeat; background-position: 0 0; }
+/* the browser's Settings, opened by the gear */
+#ga-win .ga-set #g-set { border: 2px solid var(--card-o); border-radius: var(--r-card); overflow: hidden; }
 #ga-picked #g-lootmore, #ga-picked .g-res-h, #ga-moreview .g-foldhead { display: none; }
 #ga-win .ga-moreview { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--gap); }
 #ga-win .ga-moreview > .linkish { align-self: flex-start; }
@@ -2764,8 +2773,8 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
   <div class="how-steps">
     <div class="how-step">
       <span class="how-n">Step 1</span>
-      <div class="how-mock" role="img" aria-label="Example of the Share game window button"><span class="how-btn">Share game window</span></div>
-      <div><h4>Share your game window</h4><p>On Grind, press Share game window and pick MapleStory.</p></div>
+      <div class="how-mock" role="img" aria-label="Example of the Start button"><span class="how-btn">Start</span></div>
+      <div><h4>Share your game window</h4><p>On Grind, press Start and pick MapleStory.</p></div>
     </div>
     <div class="how-step">
       <span class="how-n">Step 2</span>
@@ -2794,7 +2803,7 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
     <button class="how-chip" type="button" aria-pressed="false" data-for="loot">Loot</button>
   </div>
   <ul class="how-todo">
-    <li data-step="exp"><b>EXP</b><ol><li>On Grind, press Share game window and pick MapleStory.</li><li>Keep the EXP bar and your quickslots on screen, with nothing over the bottom of the game.</li></ol></li>
+    <li data-step="exp"><b>EXP</b><ol><li>On Grind, press Start and pick MapleStory.</li><li>Keep the EXP bar and your quickslots on screen, with nothing over the bottom of the game.</li></ol></li>
     <li data-step="potions"><b>Potions</b><ol><li>Put every potion you drink on a quickslot, and drink from there.</li><li>Keep the quickslot bar open. The little arrow at the bottom right of the game opens it.</li></ol></li>
     <li data-step="mesos" hidden><b>Mesos</b><ol><li>Open your bag once at the start, with the mouse off the meso total.</li><li>Open it again now and then. Mesos count between two looks.</li></ol></li>
     <li data-step="loot" hidden><b>Loot</b><ol><li>Turn on Count my loot in Grind.</li><li>Flip through Equip, Use and Etc at the start.</li><li>Open your bag again before you sell, and once more at the end.</li></ol></li>
@@ -2858,7 +2867,7 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
     </details>
     <details class="how-q" id="how-q-stops"><summary>It counts for a while, then stops</summary>
       <p>Browsers and Windows slow down a page you aren't looking at, and a slowed page can lose the game.</p>
-      <ol><li>Grind in Chrome or Edge. They keep reading while the tab is in the background.</li><li>Turn off Energy Saver in Chrome, or Efficiency mode in Edge, while you grind. Both are in the browser's settings.</li><li>If the light says Share stopped, press Share game window and your run carries on.</li></ol>
+      <ol><li>Grind in Chrome or Edge. They keep reading while the tab is in the background.</li><li>Turn off Energy Saver in Chrome, or Efficiency mode in Edge, while you grind. Both are in the browser's settings.</li><li>If the light says Stopped, press Start and your run carries on.</li></ol>
     </details>
     <details class="how-q" id="how-q-mesos"><summary>EXP counts, but mesos or loot don't</summary>
       <p>Mesos only show inside your bag, and loot is what changed in your bag between two looks.</p>
@@ -3026,7 +3035,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-11-29k',
+  version: '2026-11-29l',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

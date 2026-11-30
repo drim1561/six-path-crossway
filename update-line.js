@@ -29,7 +29,7 @@ function words(line, { busy = false, inApp = false } = {}) {
   if (!line) return null;
   if (line.kind === 'app') return { text: 'App ' + (line.version || 'update') + ' is ready. Close and reopen the app to get it.', small: '', button: false };
   const note = line.note ? ' ' + line.note + (/[.!?]$/.test(line.note) ? '' : '.') : '';
-  return { text: 'New version ready.' + note, small: busy ? "Your run carries on. You'll press " + (inApp ? 'Start' : 'Share') + ' again.' : '', button: true };
+  return { text: 'New version ready.' + note, small: busy ? "Your run carries on. You'll press Start again." : '', button: true };
 }
 // the overlay and pop-out's words (no button there: it's small and clicks can pass through it)
 function overlayWords(line) {

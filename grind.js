@@ -106,7 +106,7 @@ function health(f) {
   // f.ended: End run was pressed, so nothing counts until New run, whatever the share is doing
   if (f.ended) return say('idle', 'Run ended', "Run ended. Press New run when you're ready for the next one");
   if (!f.sharing) return app ? (!f.hasSession ? say('idle', 'Press Start', 'Press Start to begin') : f.stopped ? say('idle', 'Stopped', 'Stopped. Press Start to carry on') : say('idle', 'Lost the game', 'Lost the game window. Press Start to carry on'))
-    : f.hasSession ? say('idle', 'Share stopped', 'Share stopped. Share the game window again to carry on') : say('idle', 'Not sharing yet', 'Share the game window to start');
+    : f.hasSession ? say('idle', 'Stopped', 'Stopped. Press Start and pick your game window to carry on') : say('idle', 'Press Start', 'Press Start and pick your game window');
   // f.noGame: a share in a browser has gone many frames without ever finding the game's bar, so it is most likely the wrong window
   // (this page, the browser) or a full screen game the window list can't offer; reshare opens the picker again
   if (f.noGame && !app) return say('bad', "Can't find MapleStory", "Grind can't find MapleStory in what you shared. Pick the game window itself, or Entire Screen if the game is full screen. Firefox often can't do this: try Edge or Chrome, or the Six Path Overlay app", { reshare: true });
@@ -116,7 +116,7 @@ function health(f) {
   if (f.cut) return say('bad', app ? 'EXP bar covered' : 'Hide the sharing bar', app ? "Part of the EXP number is covered, so nothing counts. Move whatever sits over the EXP bar"
     : "Part of the EXP number is covered, so nothing counts. Press Hide on the browser's sharing bar, or move whatever sits over the EXP bar");
   if (stuckOn(f.size)) return say('bad', "Can't measure game", app ? "Can't measure the game. Is it minimized, or very small?" : "Can't measure the game. Share the game window itself, at full size");
-  if (C.potions.state === 'bad') return say('bad', "Can't read quickslots", app ? "Can't read your quickslot numbers. Make the game window bigger, or press Find my game again" : "Can't read your quickslot numbers. Make the game window bigger, or share it again");
+  if (C.potions.state === 'bad') return say('bad', "Can't read quickslots", app ? "Can't read your quickslot numbers. Make the game window bigger, or press Find my game again" : "Can't read your quickslot numbers. Make the game window bigger, or start again");
   if (C.level.state === 'bad') return say('bad', "Can't read level", "Can't read your level. Try Find my game again");
   if (f.exp.ok == null || f.size.ok == null) return say('wait', 'Looking for game', 'Looking for your game…');
   if (f.slotsHidden) return say('wait', 'Open your quickslots', "Your quickslot bar is closed, so potions can't count. Press the little arrow at the bottom right of the game to open it");
@@ -430,8 +430,10 @@ function mount(root, deps) {
   // the app's power button (an app built before its bridge had quit shows none); the shell saves first, as the tray's Quit does
   const quitBtn = app && typeof app.quit === 'function' ? btn('g-quit', 'power', 'Quit the app', () => Promise.resolve().then(() => app.quit()).catch(() => {})) : null;
   // the app's Settings window from the main window too (Rimmah, 2026-11-04: with clicks passing through, the way back to
-  // the overlay's ⚙ was Alt+Tab), the overlay open or not; the site keeps Settings in its pop-out
-  const setBtn = app ? btn('g-settings', 'gear', 'Settings', () => openSettings()) : null;
+  // the overlay's ⚙ was Alt+Tab), the overlay open or not; in a browser (2026-11-29) the same Settings opens on the page,
+  // inside the one window, and the pop-out keeps its own ⚙
+  const oneWindow = !!window.GrindAppView && (!!app || window.BT_ONEWINDOW !== false);
+  const setBtn = app || oneWindow ? btn('g-settings', 'gear', 'Settings', () => app ? openSettings() : appView.open(appView.opened() === 'set' ? null : 'set')) : null;
   // Maple Chat (chat-strip.js): the app only, and only when index.html loaded it (its switch is closed: window.BT_CHAT or bt.chat = on)
   const chat = app && window.ChatStrip ? window.ChatStrip.build(Object.assign({ el, lineIcon }, typeof window.BT_CHAT_HOOKS === 'function' ? window.BT_CHAT_HOOKS() : null)) : null;
   // the app's version and what its own update check found (it checks each time it starts; the answer is kept a minute),
@@ -446,11 +448,11 @@ function mount(root, deps) {
   // a row of The numbers: the label with its small line, and the number on the right (a row's number keeps its V name)
   const row = (k, label, sub, attrs) => el('div', Object.assign({ class: 'k-row' }, attrs || {}), el('span', { class: 'g-nl' }, label, sub ? V[sub] = el('small', {}) : null), V[k] = el('span', { class: 'g-nv' }, '·'));
   // the lantern in Now grinding's title bar, with its words (a polite live region): lit while it reads, red when something's wrong, grey when not sharing
-  V.pill = el('div', { class: 'k-lamp g-pill off idle', id: 'g-pill', role: 'status' }, V.pillText = el('span', {}, 'Not sharing yet'));
+  V.pill = el('div', { class: 'k-lamp g-pill off idle', id: 'g-pill', role: 'status' }, V.pillText = el('span', {}, 'Press Start'));
   const steps = el('ol', { class: 'g-steps' }, (app ? ['Open MapleStory', 'Press Start, it finds the game by itself', 'Open your inventory now and then for mesos']
-    : ['Open MapleStory', 'Press Share and pick the MapleStory window', 'Grind. Open your inventory now and then for mesos']).map(t => el('li', {}, t)));
+    : ['Open MapleStory', 'Press Start and pick the MapleStory window', 'Grind. Open your inventory now and then for mesos']).map(t => el('li', {}, t)));
   // the one thing to do, only when something needs you
-  const toStart = app ? 'Press Start to begin' : 'Share the game window to start';
+  const toStart = app ? 'Press Start to begin' : 'Press Start and pick your game window';
   V.nudge = el('div', { class: 'g-nudge idle', id: 'g-nudge', hidden: '' }, toStart);
   // a check that matters is failing: its words and Find my game again at the end, in place of the old chips (the lantern goes red with it)
   V.problemText = el('span', {});
@@ -855,22 +857,30 @@ function mount(root, deps) {
   // ⚙ Settings (grind-settings.js): one panel under the strip inside the pop-out (in the app, a window of its own beside
   // the overlay, with the app's rows), built the first time it opens. Its Count my loot is the Now grinding card's own
   // (setLoot), and render() hands it the state while it's open, so the two places always agree
-  let settings = null;
+  let settings = null, pageSet = null;
   const userNow = () => { const s = deps.session && deps.session(); return s ? { name: s.user_name, avatar: s.avatar || null } : null; };
   const settingsState = () => ({ layout, loot: lootOn, mapId, user: userNow(), see, scale, onTop: prefs.onTop, pass: prefs.pass });
   // (g-pass on the panel: the app passes clicks through to the game, so ⇆'s row of layouts waits for the mouse on ⇆, and
   // the panel rests see-through even with the mouse on it)
-  const syncSettings = () => { strip.classList.toggle('g-pass', !!app && prefs.pass); overlay.solid(); if (settings && overlay.settingsOpen()) settings.update(settingsState()); };
+  const syncSettings = () => { strip.classList.toggle('g-pass', !!app && prefs.pass); overlay.solid(); if (settings && overlay.settingsOpen()) settings.update(settingsState()); if (pageSet) pageSet.update(settingsState()); };
   const siteLink = hash => location.origin + location.pathname + hash;
-  // the site's Settings sits under the panel in the pop-out, so it needs one; the app's is a window of its own (opened
-  // again, it comes to the front)
+  const buildSettings = extra => window.GrindSettings.build(Object.assign({ el, app, layouts: ORDER,
+    onLayout: l => setLayout(l), onLoot: on => setLoot(on), onSignIn: () => signIn(), onSignOut: () => signOut(),
+    onProfile: () => openProfile(), onReport: deps.report ? () => toggleReport() : null, links: { builds: siteLink('#builds') }, onClose: () => closeSettings(),
+    onSee: v => setSee(v), onSize: v => setScale(v), onTop: on => setPref('onTop', 'setOnTop', on), onPass: on => setPref('pass', 'setClickThrough', on),
+    chat: chat ? { onRemove: () => chat.removeFiles(), credits: e => chat.credits(e) } : null }, extra));
+  // the browser's Settings on the page (the gear in the bar), where More's blocks open. The floating Report a problem button
+  // is on the page already, so this one has no foot
+  const pageSetBox = el('div', { class: 'ga-set' });
+  function showPageSettings() {
+    if (!pageSet) { pageSet = buildSettings({ onReport: null, onClose: () => appView.open(null) }); pageSetBox.append(pageSet.el); }
+    pageSet.update(settingsState());
+  }
+  // the pop-out's Settings sits under the panel, so it needs one; the app's is a window of its own (opened again, it comes
+  // to the front)
   function openSettings() {
     if (!overlay.win() && !app) return;
-    if (!settings) settings = window.GrindSettings.build({ el, app, layouts: ORDER,
-      onLayout: l => setLayout(l), onLoot: on => setLoot(on), onSignIn: () => signIn(), onSignOut: () => signOut(),
-      onProfile: () => openProfile(), onReport: deps.report ? () => toggleReport() : null, links: { builds: siteLink('#builds') }, onClose: () => closeSettings(),
-      onSee: v => setSee(v), onSize: v => setScale(v), onTop: on => setPref('onTop', 'setOnTop', on), onPass: on => setPref('pass', 'setClickThrough', on),
-      chat: chat ? { onRemove: () => chat.removeFiles(), credits: e => chat.credits(e) } : null });
+    if (!settings) settings = buildSettings();
     readPrefs();   // the app's tray may have changed Clicks pass through since
     settings.update(settingsState());   // before it's measured: who is signed in changes its height
     if (overlay.showSettings(settings.el)) SP.gear.setAttribute('aria-pressed', 'true');
@@ -1064,13 +1074,15 @@ function mount(root, deps) {
     el('div', { class: 'g-print' }, el('p', { class: 'g-note' }, 'Item and UI pictures are from MapleStory, which belongs to Nexon.'), verLine)), strip);
   // the one window (grind-app-view.js, 2026-11-24; in the browser too since 2026-11-26, where window.BT_ONEWINDOW = false brings the trail back): the same nodes laid out in the trail's
   // place, What it earned and the other stops under its More row. The class picker rides in the Drops here head on the site only
-  const appView = window.GrindAppView && (app || window.BT_ONEWINDOW !== false) ? window.GrindAppView.build({ el, K: fmtK, pic: id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null,
-    parts: { strip: nowCard.el.querySelector('.g-ground'), where: nowCard.el.querySelector('.g-ghead'), nums: nowCard.el.querySelector('#g-now'), share: shareArea, pop: popBtn, set: setBtn, quit: quitBtn, runs: runsRow, steps,
+  const appView = oneWindow ? window.GrindAppView.build({ el, K: fmtK, pic: id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null,
+    mobPic: id => (mobSprites && mobSprites[id]) || null,
+    parts: { onLoot: () => setLoot(true), strip: nowCard.el.querySelector('.g-ground'), where: nowCard.el.querySelector('.g-ghead'), nums: nowCard.el.querySelector('#g-now'), share: shareArea, pop: popBtn, set: setBtn, quit: quitBtn, runs: runsRow, steps,
       view: viewBar, lines: [V.problem, V.nudge, V.trade, check], loot: V.resLoot, foot: root.querySelector('.g-print'), cls: app ? null : classPick,
         chat: chat && { btn: chat.btn, strip: chat.el } },
     more: [{ key: 'summary', label: 'Run summary', el: detail, show: () => setFold('g-detail', true) }, { key: 'earned', label: 'What it earned', el: nowCard.el.querySelector('.g-gres') },
       { key: 'runs', label: 'Your runs', el: runsWin, show: () => setFold('g-runs', true) }, { key: 'record', label: 'Your record', el: record, show: () => setFold('g-record', true) },
-      { key: 'life', label: 'All time', el: life, show: () => setFold('g-life', true) }] }) : null;
+      { key: 'life', label: 'All time', el: life, show: () => setFold('g-life', true) },
+      ...(app ? [] : [{ key: 'set', el: pageSetBox, btn: setBtn, show: showPageSettings }])] }) : null;
   if (appView) { const trail = root.querySelector('#g-trail'); trail.before(appView.el); trail.hidden = true; }
 
   const setStatus = msg => { status.textContent = msg; };
@@ -1612,7 +1624,7 @@ function mount(root, deps) {
   const WATCHING = 'Watching. Pick the Window tab and MapleStory if you haven\'t.';
   const capture = window.Reader.capture(shareArea, { el, prefix: 'g-', join: true, raw: true, limit: 0, keepWhenHidden: true, full: true, drop: false, every: 500,
     // failed: the reader's own note when a share won't start would talk about pasting a screenshot, which the app hasn't
-    copy: app ? { share: 'Start', stop: 'Stop', failed: LOST } : { share: 'Share game window', stop: 'Stop sharing' },
+    copy: app ? { share: 'Start', stop: 'Stop', failed: LOST } : { share: 'Start', stop: 'Stop' },
     beforeStart: app ? findGame : null,
     onImage: frame, say: setStatus,
     onState: (state, why) => {
@@ -1622,7 +1634,7 @@ function mount(root, deps) {
       if (st.sharing) startChecks();
       else {
         if (app) setStatus(why === 'denied' || why === 'failed' ? LOST : 'Stopped. This session is kept, press Start to carry on.');
-        else setStatus(why === 'denied' ? 'Sharing was turned down. Press Share game window to try again.' : 'Stopped. This session is kept, share again to carry on.');
+        else setStatus(why === 'denied' ? 'Sharing was turned down. Press Start to try again.' : 'Stopped. This session is kept, press Start to carry on.');
         save(true);   // before anything is drawn, so a drawing bug can't take the save with it
       }
       render();
@@ -1641,7 +1653,7 @@ function mount(root, deps) {
     if (!(md && md.getDisplayMedia)) setStatus('This browser can\'t share a window. Use Chrome or Edge on a computer.');
     else if (typeof MediaStreamTrackProcessor !== 'function') status.replaceChildren((name ? 'You\'re on ' + name + ': ' : '') + 'Grind ' + lacks.join(', and it ') + '. ', el('a', { href: '#how/browser' }, 'What to do'));
   }
-  // before sharing, Share game window is the main button; once sharing it's Pop out, and Stop sits after where Share was
+  // before sharing, Start is the main button; once sharing it's Pop out, and Stop sits after where Start was
   for (const b of shareArea.querySelectorAll('button')) b.classList.add('k-btn');
   const shareBtn = shareArea.querySelector('#g-share'), shareWords = t => { shareBtn.lastChild.textContent = t; };
   if (shareBtn) { shareBtn.classList.add('key'); shareBtn.replaceChildren(el('i', { 'aria-hidden': 'true' }, lineIcon('pop')), el('span', {}, shareBtn.textContent)); }
@@ -2583,7 +2595,7 @@ function mount(root, deps) {
   dataFile('mob-sprites.json').then(S => { mobSprites = S; render(); renderLife(); }, () => {});
   if (PICKUPS) dataFile('loot-worth.json').then(w => { GS().setWorth(w); render(); }, () => {});
   loadSheet().catch(() => {});
-  if (session) setStatus('Carrying on your session from ' + timeOfDay(session.t0) + (app ? '. Press Start to carry on.' : '. Share the game window to keep going.'));
+  if (session) setStatus('Carrying on your session from ' + timeOfDay(session.t0) + '. Press Start to carry on.');
   window.Grind.debug = { noteFrame, session: () => session, state: () => ({ reads: st.reads, ticks: st.ticks, line: st.line, m: st.m, level: st.level }),
     // the overlay, opened as Start opens it (the app's own test); resolves to whether it's open
     overlay: () => (overlay.win() ? Promise.resolve() : popOut()).then(() => !!overlay.win()), pop,
