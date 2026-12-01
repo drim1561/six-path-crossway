@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-01g",
-  "note": "Runs that didn't reach your account are sent again after a reload and kept through sign out",
+  "version": "2026-12-01h",
+  "note": "Ideas sent through Report a problem now go to their own channel",
   "past": [
+    {
+      "version": "2026-12-01g",
+      "note": "Runs that didn't reach your account are sent again after a reload and kept through sign out"
+    },
     {
       "version": "2026-12-01f",
       "note": "Grind app: loot an hour beside the total, your priciest catch pinned in gold, and drops you've seen"
@@ -37,10 +41,6 @@
     {
       "version": "2026-11-30e",
       "note": "NX Crates show mesos per 1,000 NX on each crate and tag the best value one on sale"
-    },
-    {
-      "version": "2026-11-30d",
-      "note": "Six Path Overlay 1.0.4: the Windows app wears the new icon"
     }
   ]
 }

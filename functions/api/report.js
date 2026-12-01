@@ -1,6 +1,6 @@
-// Something off? reports from the site, passed on to Rimmah's private #bug-reports channel on Discord.
+// Something off? reports from the site, passed on to Rimmah's private #bug-reports channel on Discord (ideas to #ideas).
 // A Cloudflare Pages Function at /api/report: it ships with the site (boss-timer/functions goes into the six-path-crossway
-// repo) and reads the webhook from the DISCORD_WEBHOOK_URL secret, so the link never reaches a visitor. Design:
+// repo) and reads the webhooks from the DISCORD_WEBHOOK_URL and DISCORD_IDEAS_WEBHOOK_URL secrets, never sent to a visitor. Design:
 // docs/superpowers/specs/2026-11-02-flag-button-design.md.
 //
 // The page posts a multipart form: kind (wrong or idea), text, details (JSON), token (signed in only), and the pictures
@@ -15,7 +15,8 @@ export const CAPS = { text: 1000, details: 200000, page: 2000000, popout: 100000
 // ip -> send times in the last hour. Per Cloudflare isolate, so it's best effort: enough to stop one person hammering Send.
 export const LIMITS = new Map();
 const HOUR = 3600000;
-const TABS = { timer: 'Timer tab', builds: 'Builds tab', appraiser: 'Appraiser tab', grind: 'Grind tab', how: 'How it works page', chat: 'Maple Chat' };
+const TABS = { home: 'Home tab', grind: 'Grind tab', builds: 'Your Path tab', boxes: 'NX Crates tab', recipes: 'Recipes tab', how: 'How it works page',
+  app: 'Get the app page', timer: 'Timer tab', appraiser: 'Appraiser tab', guides: 'Guides tab', chat: 'Maple Chat' };
 const COLOR = { wrong: 0xE0525A, idea: 0x6CBF3F };
 const NAME = 'Six Path Crossway';
 const NO_PINGS = { parse: [] };   // nothing a reporter types can ping @everyone or anyone else
@@ -171,7 +172,8 @@ export async function handleReport(request, env, deps = {}) {
 
   const who = await whoIs(typeof token === 'string' ? token : '', fetchFn);
   const messages = buildMessages({ kind, text: words, details, who, files, commit: env.CF_PAGES_COMMIT_SHA });
-  const hook = String(env.DISCORD_WEBHOOK_URL).trim();   // a secret pasted with a stray space still works
+  // ideas get their own channel once its secret is set; a secret pasted with a stray space still works
+  const hook = String((kind === 'idea' && env.DISCORD_IDEAS_WEBHOOK_URL) || env.DISCORD_WEBHOOK_URL).trim();
   if (!(await postTo(hook, messages[0], fetchFn))) {
     // nothing was sent, so this try doesn't count against the hour
     const mine = limits.get(ip) || [], i = mine.lastIndexOf(t);
