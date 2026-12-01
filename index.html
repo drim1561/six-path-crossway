@@ -131,11 +131,11 @@ window.BT_ERRORS = [];
   --halo: #04110f;
   --gap: 12px;
   --at-line: color-mix(in srgb, var(--card-o) 75%, transparent);   /* the one faint line between neighbours */
-  --r-frame: 26px 30px 24px 28px; --r-glass: 17px 20px 15px 18px; --r-card: 12px; --r-btn: 14px 16px 18px 15px; --r-pill: 999px; --r-bub: 12px 12px 12px 3px;
+  --r-frame: 26px 30px 24px 28px; --r-glass: 17px 20px 15px 18px; --r-card: 12px; --r-btn: 14px 16px 18px 15px; --r-pill: 999px; --r-bub: 12px 12px 12px 3px; --r-sign: 5px;
   /* the pop-out's potion bottle (2026-11-26, mockup D): in em, so it scales with the panel */
   --r-vial: .85em .45em .45em .85em; --r-cork: 0 .2em .2em 0; --r-shine: .22em; --shine: rgba(255,255,255,.3); --cork-hi: #f0d2a6;
-  --fs-xs: 13px; --fs-tag: 14px; --fs-sm: 15px; --fs-md: 17px; --fs-lg: 19px;
-  --tt-s: 19px; --tt-m: 24px; --tt-l: 30px; --tt-logo: 36px;
+  --fs-xs: 13px; --fs-tag: 14px; --fs-sm: 15px; --fs-nav: 16px; --fs-md: 17px; --fs-lg: 19px;
+  --tt-s: 19px; --tt-m: 24px; --tt-sign: 25px; --tt-l: 30px; --tt-logo: 36px;
   --n-s: 17px; --n-m: 25px; --n-l: 36px; --n-xl: 50px;
   --font-title: 'Bree Serif', Georgia, serif;
   --font-body: Cabin, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -160,32 +160,65 @@ body.testing-off #testing, body.testing-off .testing-only { display: none; }
 .upd .k-btn { margin-top: 0; }
 .upd .upd-small { flex-basis: 100%; text-align: center; }
 .upd[hidden], .upd [hidden] { display: none; }
-.topbar { color: var(--ink); }
-/* wide screens: the logo lines up with the left edge of the panels (the Grind and Builds columns are 1120 wide less their padding) and the tabs and sign in with the right edge */
+/* the header as a grass ledge (look D, 2026-11-30, spec docs/superpowers/specs/2026-11-30-top-nav-refresh-design.md): one line of the site's
+   signpost, plain word tabs, How it works, Get the app and the account, standing on the game's grass with a snail walking it. A season is
+   a picture swap: the ledge, the walker and the walker's sheet are the three variables here */
+.topbar { --ledge-art: url(sprites/grass.png); --ledge-walker: url(sprites/mobs/2.png); --walker-w: 38px; --walker-h: 26px; --walker-sheet: 190px;
+  position: relative; z-index: 5; isolation: isolate; color: var(--ink); }
+/* wide screens: the sign lines up with the left edge of the panels (the Grind and Builds columns are 1120 wide less their padding), the account with the right */
 .topbar { --hpad: max(22px, calc((100vw - 1088px) / 2)); }
-.topbar .in { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 18px; min-height: 122px; padding: 14px var(--hpad) 4px; }
-/* the logo: a bark sign. Its face colors come from the kit's shared face rule; its face is ::after (drawn by the kit's button rules), the moss is ::before (the kit's moss tufts) */
+/* a soft dark fade behind the words, so they keep 4.5 to 1 over the scene; the ledge is the last 24px, edge to edge */
+.topbar::before { content: ""; position: absolute; inset: 0 0 24px; z-index: -1; background: linear-gradient(transparent, color-mix(in srgb, var(--page) 72%, transparent) 55%); pointer-events: none; }
+.topbar::after { content: ""; display: block; height: 24px; background: var(--ledge-art) 0 0 repeat-x; image-rendering: pixelated; }
+.topbar .in { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 6px; padding: 22px var(--hpad) 0; }
+/* the site's signpost: a bark sign (its face is ::after, drawn by the kit's button rules) on a short post (::before) going into the grass */
 .logo {
-  position: relative; isolation: isolate; margin: 0 0 14px; padding: 8px 18px 14px; font: 400 var(--tt-logo)/1 var(--font-title); color: var(--logo); text-shadow: 0 2px 4px var(--logo-e); white-space: nowrap; }
+  position: relative; isolation: isolate; flex: none; margin: 0 10px 8px 0; padding: 6px 13px 9px; font: 400 var(--tt-sign)/1 var(--font-title); color: var(--logo); text-shadow: 0 2px 4px var(--logo-e); white-space: nowrap; }
 /* a darker top than the buttons, so the cream words keep 4.5:1 near the light edge (.topbar to win over the shared face rule) */
 .topbar .logo { --f1: color-mix(in srgb, color-mix(in srgb, var(--face-lo) 22%, var(--face)) 92%, transparent); }
-.topbar .logo::before { left: 20px; right: 20px; top: -8px; }
+.topbar .logo::after { border-radius: var(--r-sign); }
+.topbar .logo::before { left: 50%; right: auto; top: 100%; width: 10px; height: 14px; margin-left: -5px; z-index: -2; -webkit-mask-image: none; mask-image: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--btn) 70%, var(--btn-lo)), var(--btn), color-mix(in srgb, var(--btn) 55%, var(--btn-lo))); }
 .logo b { font-weight: inherit; }
-/* the tabs take a line of their own under the logo (seven no longer fit beside it and Sign in), the logo and Sign in share the first */
-.topbar .in::after { content: ""; order: 2; flex-basis: 100%; height: 0; }
-.tabs { order: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 14px; padding: 4px; border-radius: var(--r-pill); background-color: var(--surface); box-shadow: 0 0 0 2px var(--wood-o), inset 0 0 0 1px var(--mint-line); }
-.tabs button { display: flex; align-items: center; height: 34px; margin: 0; padding: 0 12px; background: none; background-color: var(--card); box-shadow: inset 0 0 0 1px var(--card-o); border: 0; border-radius: var(--r-pill); color: var(--ink); font: 700 var(--fs-md)/1 var(--font-body); white-space: nowrap; cursor: pointer; }
-.tabs button:hover { color: var(--num); box-shadow: inset 0 0 0 1px var(--mint-line); }
-.tabs button[aria-selected="true"], .tabs button[aria-selected="true"]:hover { background-color: var(--lime); color: var(--lime-ink); box-shadow: none; }
-.tabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-/* the closed Appraiser: dimmed words with no ground and no edge, and a Soon tag beside its name */
-.tabs .soon { display: none; }
-body.appraiser-off #tab-appraiser, body.appraiser-off #tab-appraiser:hover, body.guides-off #tab-guides, body.guides-off #tab-guides:hover, body.path-off #tab-builds, body.path-off #tab-builds:hover { padding: 0 2px; background-color: transparent; color: var(--credit); box-shadow: none; }
-body.guides-off #tab-guides, body.path-off #tab-builds { cursor: default; }
-body.appraiser-off #tab-appraiser .soon, body.guides-off #tab-guides .soon, body.path-off #tab-builds .soon { display: inline-block; margin-left: 5px; padding: 0 5px; border-radius: var(--r-pill); background-color: var(--pill); color: var(--pill-ink); font: 700 var(--fs-xs) var(--font-body); line-height: 18px; }
-.auth { order: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 20px auto; }
-.auth [hidden] { display: none; }
-.auth #who { padding: 2px 10px; border-radius: var(--r-pill); background-color: var(--surface); box-shadow: 0 0 0 2px var(--wood-o); color: var(--ink); font-size: var(--fs-sm); }
+/* the tabs: plain cream words on the ledge, no pill and no rail; How it works a quieter word and Get the app the one amber button, pushed right */
+.tabs { display: flex; flex: 1 1 auto; align-items: flex-end; gap: 2px; }   /* no min-width 0: a full row drops the account to a line of its own instead of drawing the words over each other */
+.tabs button, .auth > button { position: relative; display: flex; align-items: center; height: 44px; margin: 0; padding: 0 10px 10px; border: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--ink); font: 700 var(--fs-nav)/1 var(--font-body); text-shadow: 0 1px 3px var(--page); white-space: nowrap; cursor: pointer; }
+.tabs button:hover, .auth > button:hover { color: var(--num); }
+/* the page you're on: a small bark sign on its own little post */
+.tabs button[aria-selected="true"] { --face: var(--btn); --face-hi: var(--btn-hi); --face-lo: var(--btn-lo);
+  --f1: color-mix(in srgb, color-mix(in srgb, var(--face-lo) 22%, var(--face)) 92%, transparent); --f2: color-mix(in srgb, color-mix(in srgb, var(--face-lo) 40%, var(--face)) 90%, transparent);
+  height: 34px; margin: 0 5px 10px; padding: 0 12px 1px; border-radius: var(--r-sign); color: var(--logo); text-shadow: none;
+  background-color: var(--face); background-image: linear-gradient(var(--f1), var(--f2)), var(--night-bark); background-size: auto, 160px auto;
+  --ledge: 3px; box-shadow: 0 var(--ledge) 0 var(--face-lo), inset 0 1px 0 color-mix(in srgb, var(--face-hi) 70%, transparent); }
+.tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 50%; top: calc(100% + 3px); width: 6px; height: 9px; margin-left: -3px; background: color-mix(in srgb, var(--btn) 70%, var(--btn-lo)); }
+.tabs #tab-how { margin-left: auto; }
+.tabs #tab-how:not([aria-selected="true"]) { color: var(--muted); font-weight: 600; }
+.tabs #tab-how:not([aria-selected="true"]):hover { color: var(--num); }
+.tabs #tab-app { height: 32px; margin: 0 8px 13px; padding: 0 13px 1px; border-radius: var(--r-sign); color: var(--key-ink); text-shadow: none; --ledge: 3px;
+  background: linear-gradient(var(--key-hi), var(--accent)); box-shadow: 0 var(--ledge) 0 var(--key-lo), inset 0 1px 0 color-mix(in srgb, var(--key-hi) 50%, var(--num)); }
+.tabs #tab-app:hover { box-shadow: 0 var(--ledge) 0 var(--key-lo), inset 0 1px 0 color-mix(in srgb, var(--key-hi) 50%, var(--num)), inset 0 0 0 99px color-mix(in srgb, var(--num) 14%, transparent); }
+.tabs #tab-app::after { content: none; }
+/* a closed tab is not in the bar (Appraiser, Your Path; the Timer has its own rule further down) */
+body.appraiser-off #tab-appraiser, body.path-off #tab-builds { display: none; }
+/* the account: Sign in with Discord as a word, or a lime ring with your first letter, your name and a caret; the name opens a small glass menu */
+.auth { position: relative; display: flex; align-items: flex-end; flex: none; }
+#acct .ring { display: grid; place-items: center; width: 24px; height: 24px; margin-right: 8px; border-radius: 50%; background-color: var(--surface); box-shadow: 0 0 0 2px var(--lime);
+  color: var(--lime); font: 700 var(--fs-xs)/1 var(--font-body); font-style: normal; text-shadow: none; }
+#acct .caret { margin-left: 7px; width: 0; height: 0; border: 5px solid transparent; border-top: 6px solid currentColor; border-bottom: 0; }
+#acct-name { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* a long Discord name ends in dots, whole in the menu's Posting as line */
+.acct-menu { position: absolute; z-index: 10; top: calc(100% - 4px); right: 0; display: grid; min-width: 180px; padding: 6px; border-radius: var(--r-sign); background-color: var(--surface);
+  box-shadow: 0 0 0 2px var(--wood-o), inset 0 0 0 1px var(--mint-line), 0 10px 24px color-mix(in srgb, var(--page) 70%, transparent); }
+.acct-menu #who { display: flex; align-items: center; height: 26px; padding: 0 10px; color: var(--credit); font: 600 var(--fs-xs)/1 var(--font-body); white-space: nowrap; }
+.acct-menu #signout { display: flex; align-items: center; width: 100%; height: 32px; margin: 0; padding: 0 10px; border: 0; border-radius: var(--r-sign); background: none; box-shadow: none; color: var(--ink); font: 700 var(--fs-nav)/1 var(--font-body); text-align: left; cursor: pointer; }
+.acct-menu #signout:hover { background-color: var(--card); }
+.auth [hidden], .auth[hidden] { display: none; }
+/* the snail walks the ledge, slowly, there and back (CSS only); with less motion asked for it stands still */
+.ledge-walker { position: absolute; bottom: 15px; left: 18%; width: var(--walker-w); height: var(--walker-h); background: var(--ledge-walker) 0 0 / var(--walker-sheet) var(--walker-h) no-repeat; image-rendering: pixelated; pointer-events: none;
+  animation: ledge-step 1.2s steps(5) infinite, ledge-walk 90s linear infinite alternate; }
+@keyframes ledge-step { to { background-position: calc(-1 * var(--walker-sheet)) 0; } }
+@keyframes ledge-walk { from { left: 18%; transform: scaleX(1); } 49.99% { transform: scaleX(1); } 50% { left: 72%; transform: scaleX(-1); } to { left: 18%; transform: scaleX(-1); } }
+@media (prefers-reduced-motion: reduce) { .ledge-walker { animation: none; } }
 /* the credit: quiet, small, centered, under every tab, on a faint glass strip because the night scene behind it is too bright for 4.5 to 1 on its own; the pop-out and the app's windows show none */
 .credit { width: fit-content; max-width: min(1200px, calc(100% - 32px)); margin: 8px auto 20px; padding: 4px 16px; border-radius: var(--r-pill); background-color: var(--surface); text-align: center; color: var(--credit); font: 600 var(--fs-xs)/1.4 var(--font-body); }
 .credit a { color: inherit; text-decoration: underline; }
@@ -232,12 +265,13 @@ body.appraiser-off #tab-appraiser .soon, body.guides-off #tab-guides .soon, body
 @media (max-width: 1439px) { .ns-treehouse { display: none; } }
 @media (prefers-reduced-motion: reduce) { #night-scene *, #night-scene *::before { animation: none; } .ns-ray-a, .ns-ray-b { opacity: .12; } }
 body.g-pip .credit, body.g-ov .credit, body.g-setwin .credit { display: none; }
-@media (max-width: 759px) {
-  .topbar .in { align-items: center; gap: 12px; min-height: 0; padding: 16px 16px 8px; }
-  .logo { margin: 0 auto 0 0; padding: 6px 12px 12px; font-size: var(--tt-m); }
-  .auth { margin: 0; }
-  .tabs { order: 3; width: 100%; margin: 12px 0 0; }
+@media (max-width: 1099px) {
+  /* narrower than the one line (a browser snapped beside the game): the words wrap onto a second line above the grass */
+  .topbar .in { row-gap: 4px; }
+  .tabs { flex-wrap: wrap; }
+  .topbar .logo::before { content: none; }   /* the sign stands over the words, its post would run through them */
 }
+@media (max-width: 759px) { .topbar .in { padding: 14px 16px 0; } }
 
 /* Builds (Trail Signs): one column of Windows, the kit's. The character window holds the name and level in its bar, the button row, the
    class pills behind Change class, the reader and the drawer in place, and the numbers as Cards. The guide window has its tabs on the plank.
@@ -548,7 +582,7 @@ body.g-pip .credit, body.g-ov .credit, body.g-setwin .credit { display: none; }
 
 /* Grind tab (grind.js) */
 /* the tester link (?only=grind): just the Grind tab */
-body.only-grind #tab-app, body.only-grind #tab-home, body.only-grind #tab-timer, body.only-grind #tab-builds, body.only-grind #tab-guides, body.only-grind #tab-appraiser, body.only-grind #tab-boxes, body.only-grind #tab-recipes { display: none; }
+body.only-grind #tab-app, body.only-grind #tab-home, body.only-grind #tab-timer, body.only-grind #tab-builds, body.only-grind #tab-appraiser, body.only-grind #tab-boxes, body.only-grind #tab-recipes { display: none; }
 /* the Timer is off for now (window.BT_TIMER turns it on): its tab and its parts of How it works go */
 body.timer-off #tab-timer, body.timer-off .timer-only { display: none; }
 /* the Appraiser is closed while it gets its new look (window.BT_APPRAISER turns it on): its sign fades, its view is one
@@ -2666,26 +2700,28 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MDNKTKB5" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <div id="testing" class="testing"><p data-path-off="Trail under construction. Grind is in testing, nothing is fully launched. See something odd?">Trail under construction. Grind and Your Path are in testing, nothing is fully launched. See something odd?</p><button id="testing-report" class="k-btn sm" type="button">Report a problem</button></div>
 <div id="update-line" class="upd" role="status" hidden><p><i class="upd-dot" aria-hidden="true"></i><span id="upd-t"></span></p><button id="upd-reload" class="k-btn sm key" type="button">Reload</button><p id="upd-small" class="upd-small" hidden></p></div>
-<header class="topbar"><div class="in">
+<header class="topbar" id="topbar"><div class="in">
   <h1 class="logo">Six Path <b>Crossway</b></h1>
   <nav class="tabs" role="tablist" aria-label="Pages">
-    <button id="tab-how" type="button" role="tab" aria-controls="view-how" aria-selected="true">How it works</button>
     <button id="tab-home" type="button" role="tab" aria-controls="view-home" aria-selected="false">Home</button>
     <button id="tab-grind" type="button" role="tab" aria-controls="view-grind" aria-selected="false">Grind</button>
+    <button id="tab-builds" type="button" role="tab" aria-controls="view-builds" aria-selected="false">Your Path</button>
     <button id="tab-boxes" type="button" role="tab" aria-controls="view-boxes" aria-selected="false">NX Crates</button>
     <button id="tab-recipes" type="button" role="tab" aria-controls="view-recipes" aria-selected="false">Recipes</button>
-    <button id="tab-app" type="button" role="tab" aria-controls="view-app" aria-selected="false">Get the app</button>
-    <button id="tab-builds" type="button" role="tab" aria-controls="view-builds" aria-selected="false" aria-label="Your Path, soon">Your Path<span class="soon" aria-hidden="true">Soon</span></button>
-    <button id="tab-guides" type="button" role="tab" aria-controls="view-guides" aria-selected="false" aria-label="Guides, soon">Guides<span class="soon" aria-hidden="true">Soon</span></button>
-    <button id="tab-appraiser" type="button" role="tab" aria-controls="view-appraiser" aria-selected="false" aria-label="Appraiser, soon">Appraiser<span class="soon" aria-hidden="true">Soon</span></button>
+    <button id="tab-appraiser" type="button" role="tab" aria-controls="view-appraiser" aria-selected="false">Appraiser</button>
     <button id="tab-timer" type="button" role="tab" aria-controls="view-timer" aria-selected="false">Timer</button>
+    <button id="tab-how" type="button" role="tab" aria-controls="view-how" aria-selected="true">How it works</button>
+    <button id="tab-app" type="button" role="tab" aria-controls="view-app" aria-selected="false">Get the app</button>
   </nav>
   <span class="auth">
-    <span id="who" hidden></span>
-    <button id="signout" class="k-btn sm" type="button" hidden>Sign out</button>
-    <button id="signin" class="k-btn sm" type="button">Sign in with Discord</button>
+    <button id="signin" type="button">Sign in with Discord</button>
+    <button id="acct" type="button" aria-expanded="false" aria-controls="acct-menu" hidden><i class="ring" aria-hidden="true"></i><span id="acct-name"></span><i class="caret" aria-hidden="true"></i></button>
+    <span id="acct-menu" class="acct-menu" hidden>
+      <span id="who" hidden></span>
+      <button id="signout" type="button" hidden>Sign out</button>
+    </span>
   </span>
-</div></header>
+</div><i class="ledge-walker" aria-hidden="true"></i></header>
 <main id="view-timer" role="tabpanel" aria-labelledby="tab-timer" hidden>
   <section id="stage" aria-label="Selected boss">
     <div class="stars"></div>
@@ -2716,7 +2752,7 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
 </main>
 <main id="view-boxes" role="tabpanel" aria-labelledby="tab-boxes" hidden><div id="boxes-root"><p class="empty">Loading the crates...</p></div></main>
 <main id="view-recipes" role="tabpanel" aria-labelledby="tab-recipes" hidden><div id="recipes-root"><p class="empty">Loading the recipes...</p></div></main>
-<main id="view-guides" role="tabpanel" aria-labelledby="tab-guides" hidden>
+<main id="view-guides" role="tabpanel" aria-label="Guides" hidden>
   <div id="guides-root"><p class="empty">Loading the guide...</p></div>
 </main>
 <main id="view-appraiser" role="tabpanel" aria-labelledby="tab-appraiser" hidden>
@@ -3042,7 +3078,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-11-30f',
+  version: '2026-11-30g',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -3735,6 +3771,10 @@ function renderAuth() {
   $('signout').hidden = !s;
   $('who').hidden = !s;
   $('who').textContent = s ? `Posting as ${s.user_name}` : '';
+  $('acct').hidden = !s;
+  $('acct-name').textContent = s ? s.user_name : '';
+  $('acct').querySelector('.ring').textContent = s ? ([...(s.user_name || '').trim()][0] || '?').toUpperCase() : '';
+  if (!s) acctMenu(false);
   $('entry').disabled = !s;
   $('entry').placeholder = s ? 'ch35 kill 7:35  /  ch35 spawned  /  ch35 waiting  /  ch12 heard xx:04' : 'Sign in with Discord to post';
   for (const id of ['btn-spawned', 'btn-killed', 'btn-waiting']) $(id).disabled = !s || !state.channel;
@@ -3793,6 +3833,16 @@ for (const [id, kind] of [['btn-spawned', 'spawn'], ['btn-killed', 'kill'], ['bt
   $(id).addEventListener('click', () => send(state.channel, kind, null).catch(err => hint(err.message)));
 }
 $('signin').addEventListener('click', () => signIn().catch(err => hint(err.message)));
+// the account in the bar: the name opens a small menu (Posting as, Sign out); Esc or a click outside closes it, Esc gives the focus back
+function acctMenu(open, refocus) {
+  const m = $('acct-menu'), was = !m.hidden;
+  m.hidden = !open; $('acct').setAttribute('aria-expanded', String(!!open));
+  if (was && !open && refocus) $('acct').focus();
+}
+$('acct').addEventListener('click', () => acctMenu($('acct-menu').hidden));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('acct-menu').hidden) acctMenu(false, true); });
+document.addEventListener('pointerdown', e => { if (!$('acct-menu').hidden && !e.target.closest('.auth')) acctMenu(false); });
+document.querySelector('.auth').addEventListener('focusout', e => { if (!$('acct-menu').hidden && e.relatedTarget && !e.target.closest('.auth').contains(e.relatedTarget)) acctMenu(false); });
 // a build loaded from My builds is that player's character: it leaves the Your Path form with them (Your Path not opened yet: straight from the device)
 function dropMine() {
   if (window.Builds && window.Builds.signedOut) return window.Builds.signedOut();
@@ -3819,14 +3869,11 @@ document.body.classList.toggle('only-grind', onlyGrind());
 document.body.classList.toggle('timer-off', !TIMER_ON);
 document.body.classList.toggle('testing-off', !TESTING_ON);
 document.body.classList.toggle('appraiser-off', !APPRAISER_ON);
-// closed, its sign reads "Appraiser, soon" once (the Soon tag is for the eyes); open, it is just the name
-if (APPRAISER_ON) $('tab-appraiser').removeAttribute('aria-label');
 document.body.classList.toggle('guides-off', !GUIDES_ON);
 document.body.classList.toggle('path-off', !PATH_ON);
 document.body.classList.toggle('path-on', PATH_ON);
-if (PATH_ON) { $('tab-builds').removeAttribute('aria-label'); $('tab-builds').querySelector('.soon').remove(); }
-else { $('tab-builds').setAttribute('aria-disabled', 'true'); document.querySelectorAll('[data-path-off]').forEach(e => { e.textContent = e.dataset.pathOff; }); }
-if (GUIDES_ON) { $('tab-guides').removeAttribute('aria-label'); $('tab-guides').querySelector('.soon').remove(); } else $('tab-guides').setAttribute('aria-disabled', 'true');
+// a closed tab is not in the bar at all (2026-11-30 header): Your Path closed hides its tab, Guides has none (#guides still opens it when switched on)
+if (!PATH_ON) document.querySelectorAll('[data-path-off]').forEach(e => { e.textContent = e.dataset.pathOff; });
 // the front page is How it works while the Timer is off; the tester link opens Grind wherever it lands, How it works aside
 function viewNow() {
   const how = /^#how(\/|$)/.test(location.hash);
@@ -4219,8 +4266,6 @@ $('tab-boxes').addEventListener('click', () => { if (!/^#boxes(\/|$)/.test(locat
 $('tab-recipes').addEventListener('click', () => { if (!/^#recipes(\/|$)/.test(location.hash)) location.hash = '#recipes'; });
 $('tab-how').addEventListener('click', () => { if (location.hash !== '#how') location.hash = '#how'; });
 $('tab-builds').addEventListener('click', () => { if (PATH_ON && location.hash !== '#builds') location.hash = '#builds'; });
-// already on a guide, the tab keeps its job
-$('tab-guides').addEventListener('click', () => { if (GUIDES_ON && !/^#guides(\/|$)/.test(location.hash)) location.hash = '#guides'; });
 $('tab-timer').addEventListener('click', () => { if (location.hash) history.pushState(null, '', location.pathname + location.search); showView(); });
 addEventListener('hashchange', showView);
 if (APP) { try { if (!sessionStorage.getItem('bt.appHomed')) { sessionStorage.setItem('bt.appHomed', '1'); if (location.hash === '#grind') history.replaceState(null, '', location.pathname + location.search + '#home'); } } catch { /* storage blocked: the app's own #grind it is */ } }
