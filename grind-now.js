@@ -132,9 +132,14 @@ function pickedRows(loot, wanted, L, limit = 5, D = null) {
 // and no value. Returns { nodes, more } (more = rows past the limit)
 function logRows(log, limit, h) {
   const fmt = n => Math.round(n).toLocaleString('en-US');
-  const all = log.rows.map(r => {
-    const src = h.pic(r.id);
-    return h.el('div', { class: 'k-row' }, h.el('span', { class: 'k-ring' }, src ? h.el('img', { src, alt: '' }) : null),
+  // the priciest catch (worth the most for one of it) goes on top in gold, the rest stay newest first (2026-12-01)
+  const each = r => r.count ? r.value / r.count : 0;
+  const best = log.rows.length > 1 ? log.rows.reduce((a, r) => each(r) > each(a) ? r : a) : null;
+  const top = best && each(best) > 0 ? best : null;
+  const rows = top ? [top, ...log.rows.filter(r => r !== top)] : log.rows;
+  const all = rows.map(r => {
+    const src = h.pic(r.id), g = r === top ? ' gold' : '';
+    return h.el('div', { class: 'k-row' + g }, h.el('span', { class: 'k-ring' + g }, src ? h.el('img', { src, alt: '' }) : null),
       h.el('span', { class: 'g-nnm' }, h.el('span', { class: 'g-nn' }, r.name)),
       h.el('span', { class: 'g-lc' }, h.el('b', {}, '×' + fmt(r.count)), h.el('small', {}, h.fmtK(r.value) + ' ', h.el('span', { class: 'g-src' }, r.src === 'fm' ? 'FM' : 'NPC'))));
   });

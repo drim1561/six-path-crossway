@@ -1943,7 +1943,7 @@ function mount(root, deps) {
     const P = s ? GS().profitOf(s, saved ? s.tLast : now) : null;
     renderMeso(P);
     // the app window's bar: the run's length beside the light and Profit an hour, the pop-out's own number (a saved run's come from endedOf)
-    if (appView && !saved) appView.live({ len: s ? fmtDur(o.mins) : '', profit: !s ? '' : P.perHr != null ? sgnK(P.perHr) : '·', tone: !s || !P.perHr ? '' : P.perHr > 0 ? 'pos' : 'neg', share: s ? shareOf(s) : null });
+    if (appView && !saved) appView.live({ len: s ? fmtDur(o.mins) : '', mins: s ? o.mins : 0, profit: !s ? '' : P.perHr != null ? sgnK(P.perHr) : '·', tone: !s || !P.perHr ? '' : P.perHr > 0 ? 'pos' : 'neg', share: s ? shareOf(s) : null });
     // Kills a minute (opened): EXP an hour's number, over the map's average EXP a kill. No map known, no average: a dot. A saved run has no window
     const avg = s ? avgExp(mapOfNow(s)) : null, kp = !saved && avg ? killsPerMin(ep.value, avg) : null;
     show(SP.killsBox, !saved && !isEnd);

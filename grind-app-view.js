@@ -4,7 +4,7 @@
 // Settings and Quit as icon squares), the first time steps and the lines that need you (never the bag's Equip, Use, Etc rows: the
 // overlay asks for the bag), then Drops here beside What you picked up (each scrolls by itself and keeps at least 280px, a window
 // too short for that scrolls the page), a quiet More row, and the small print.
-// window.GrindAppView.build({ el, parts, more, K, pic }) -> { el, update(state), live({ len, profit, tone }), open(key) }
+// window.GrindAppView.build({ el, parts, more, K, pic }) -> { el, update(state), live({ len, mins, profit, tone, share }), open(key) }
 //   parts = { strip, where, nums, share, pop, set, quit, runs, steps, view, lines, loot, foot, chat }: grind.js's own nodes (loot is What you picked up's
 //   block, cls the class picker for the Drops here head (null in the app), view the bar over a run being looked at (Back to live, Delete: it joins the buttons, the line names the run), foot the tab's own small print, which joins the drops' credit,
 //   chat the app's Maple Chat { btn, strip } from chat-strip.js or null: its button is an icon square before Settings, its strip sits under the bar)
@@ -105,7 +105,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
   // a drop row: the ring (gold for the priciest FM item), the short name with its For you tag, then the lime count once one was
   // picked up this run and the price (an FM price links to Cozy, an NPC one is labeled)
   const ring = r => { const src = pic(r.id); return el('span', { class: 'k-ring' + (r.gold ? ' gold' : '') }, src ? el('img', { src, alt: '' }) : null); };
-  const rowOf = r => el('div', { class: 'k-row' + (r.gold ? ' gold' : ''), 'data-item': r.id }, ring(r),
+  const rowOf = r => el('div', { class: 'k-row' + (r.gold ? ' gold' : '') + (r.n > 0 ? ' seen' : ''), 'data-item': r.id }, ring(r),
     el('span', { class: 'g-nnm' }, el('span', { class: 'g-nn' }, r.short), r.you ? el('span', { class: 'k-tag y' }, 'For you') : null, r.about ? el('small', {}, r.about) : null),
     el('span', { class: 'ga-r' }, r.n > 0 ? el('span', { class: 'ga-got' }, '×' + fmt(r.n)) : null,
       r.cozy ? el('span', { class: 'g-np' }, el('a', { href: COZY + r.cozy, target: '_blank', rel: 'noopener', 'aria-label': r.short + ' on Cozy Markets, ' + K(r.price) }, K(r.price)))
@@ -125,6 +125,8 @@ function build({ el, parts, more, K, pic, mobPic }) {
     for (const c of drops.body.querySelectorAll('.ga-mchip')) c.setAttribute('aria-pressed', String(c.dataset.mob === String(id)));
     for (const g of drops.body.querySelectorAll('.ga-group')) g.hidden = g.dataset.mob !== String(id);
     if (top) drops.body.scrollTop = 0; };
+  // the monster walking in the strip picks its drops too (through its chip, so one monster alone does nothing)
+  strip.addEventListener('click', e => { const w = e.target.closest('.g-walker'), c = w && drops.body.querySelector('.ga-mchip[data-mob="' + w.dataset.mob + '"]'); if (c) c.click(); });
 
   const drawn = {};
   const changed = (part, ...now) => { const k = JSON.stringify(now); if (drawn[part] === k) return false; drawn[part] = k; return true; };
@@ -137,7 +139,9 @@ function build({ el, parts, more, K, pic, mobPic }) {
     drops.body.replaceChildren(...(mobs.length > 1 ? [el('div', { class: 'ga-mobrow' }, ...mobs.map(m => el('button', { type: 'button', class: 'ga-mchip', 'data-mob': m.id, onclick: () => pickMob(m.id, true) }, face(m), el('span', {}, m.name))))] : []),
       ...(L && !L.any && mobs.length ? [el('p', { class: 'g-nline ga-none' }, 'No drops logged for these monsters yet.')] : []),
       ...mobs.map((m, i) => { const g = L && L.groups[i], rows = g ? g.rows : [];
-        return el('div', { class: 'ga-group', 'data-mob': m.id }, headOf(m), rows.length ? el('div', { class: 'k-rows' }, ...rows.map(rowOf)) : L && L.any ? el('p', { class: 'g-nline' }, 'No drops logged for this one yet.') : null); }));
+        // while the pickup lines count, how many of its drops this run has picked up (2026-12-01: what it still owes you)
+        const seen = caught && rows.length ? el('p', { class: 'g-nline ga-seen' }, rows.filter(r => r.n > 0).length + ' of ' + rows.length + ' drops seen') : null;
+        return el('div', { class: 'ga-group', 'data-mob': m.id }, headOf(m), seen, rows.length ? el('div', { class: 'k-rows' }, ...rows.map(rowOf)) : L && L.any ? el('p', { class: 'g-nline' }, 'No drops logged for this one yet.') : null); }));
     pickMob(mobs.some(m => m.id === mobSel) ? mobSel : mobs.length ? mobs[0].id : null);
     drops.body.scrollTop = top;
     dropsSmall.textContent = mobs.length > 1 ? mobs.length + ' monsters' : '';
@@ -189,8 +193,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
     const say = off ? 'Count my loot lists what you pick up. Flip through Equip, Use and Etc at the start and the end.' : 'Nothing picked up yet.';
     if (noSay.textContent !== say) noSay.textContent = say;
     lootBtn.hidden = !off;
-    const t = x.total != null ? K(x.total) : '';
-    if (total.textContent !== t) total.textContent = t;
+    drawTotal();
     for (const m of more) btns[m.key].hidden = !!m.el.hidden && m.key !== openKey;
     fit();
   }
@@ -202,8 +205,15 @@ function build({ el, parts, more, K, pic, mobPic }) {
     if (profBig.className !== c) profBig.className = c;
   }
   // grind.js's live numbers for the bar, each frame: the run's length and Profit an hour (empty with no run)
+  // the total, and the same an hour once the run is 5 minutes old (2026-12-01: maps compare by drops too)
+  let mins = 0;
+  function drawTotal() {
+    const v = last && last.total, t = v != null ? K(v) + (v > 0 && mins >= 5 ? ' · ' + K(v * 60 / mins) + ' an hour' : '') : '';
+    if (total.textContent !== t) total.textContent = t;
+  }
   function live(v) {
     if (last && last.ended) return;   // an ended run keeps its own length and profit
+    mins = v.mins || 0; drawTotal();
     if (len.textContent !== v.len) len.textContent = v.len;
     setProfit(v.profit, v.tone);
     setShare(v.share);
