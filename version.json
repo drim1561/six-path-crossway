@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-01b",
-  "note": "Christmas window: snow on the ground and in the corners, no more lights over the words",
+  "version": "2026-12-01c",
+  "note": "Snow on the ground in the app too",
   "past": [
+    {
+      "version": "2026-12-01b",
+      "note": "Christmas window: snow on the ground and in the corners, no more lights over the words"
+    },
     {
       "version": "2026-12-01a",
       "note": "Christmas dress: snow, lights, a tree and an elf on the top bar until January 1"
@@ -37,10 +41,6 @@
     {
       "version": "2026-11-29m",
       "note": "Grind reads your EXP again past level 70"
-    },
-    {
-      "version": "2026-11-29l",
-      "note": "Grind in your browser now has Start, Overlay and Settings buttons, and Drops here shows your monsters"
     }
   ]
 }

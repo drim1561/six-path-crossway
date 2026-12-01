@@ -257,8 +257,8 @@ html.december .xw-lantern { right: 110px; bottom: 90px; width: 95px; height: 157
 html.december .xw-snowlog { right: 20px; bottom: 86px; width: 97px; height: 76px; background-image: url(sprites/xmas/snowlog.png); }
 @media (max-width: 1439px) { html.december .xw-art { display: none; } }   /* narrower, the art would sit behind the words */
 /* the app's windows have no margins and no scroll: none of it there */
-html.december body:is(.g-ov, .g-pip, .g-setwin) .xw, html.december body.in-app .xw { display: none; }
-html.december body:not(.in-app, .g-ov, .g-pip, .g-setwin) .credit { margin-bottom: 40px; }   /* the last line ends above the snow ground */
+html.december body:is(.g-ov, .g-pip, .g-setwin) .xw, html.december body.in-app .xw:not(.xw-ground), html.december body.in-app:has(#view-grind:not([hidden])) .xw-ground { display: none; }   /* the app: only the snow ground, and none on Grind */
+html.december body:not(.g-ov, .g-pip, .g-setwin) .credit { margin-bottom: 40px; }   /* the last line ends above the snow ground */
 /* snow on the glass cards */
 html.december .k-win:not(.k-grass)::after, html.december .how-mock:not(.how-step *)::after { content: ""; position: absolute; left: 10px; right: 10px; top: -22px; height: 11px; border-radius: var(--r-snow); background: linear-gradient(var(--snow), var(--snow-lo)); box-shadow: inset 0 -2px 0 var(--snow-e); pointer-events: none; }
 html.december .how-mock { position: relative; }
@@ -3131,7 +3131,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-01b',
+  version: '2026-12-01c',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
