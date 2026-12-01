@@ -1455,8 +1455,15 @@ function mount(root, deps) {
 
   /* ----- saving ----- */
   const signedIn = () => !!(deps.session && deps.session());
-  const keepLocal = r => jset(KEY_LOCAL, [r].concat(jget(KEY_LOCAL, []).filter(x => x.id !== r.id)).slice(0, LOCAL_MAX)
-    .map((x, i) => i < LOCAL_MINUTES || !x.minutes ? x : Object.assign({}, x, { minutes: undefined })));
+  // a kept run carries its owner (the player signed in when it was made): only they see it and only their account gets it.
+  // A run made signed out has none: it shows only signed out and no account ever gets it (the PC may be shared)
+  const me = () => { const s = deps.session && deps.session(); return s ? s.user_id : null; };
+  const mineKept = () => { const u = me(); return jget(KEY_LOCAL, []).filter(r => (r.owner || null) === u); };
+  const keepLocal = r => {
+    const all = jget(KEY_LOCAL, []), was = all.find(x => x.id === r.id), owner = r.owner || (was && was.owner);
+    jset(KEY_LOCAL, [owner ? Object.assign({}, r, { owner }) : r].concat(all.filter(x => x.id !== r.id)).slice(0, LOCAL_MAX)
+      .map((x, i) => i < LOCAL_MINUTES || !x.minutes ? x : Object.assign({}, x, { minutes: undefined })));
+  };
   // The account takes one save every 20 seconds (grind.sql), so a save that comes sooner (the one when the share stops,
   // just after a minute save, or New session straight after that) waits its turn instead of being refused. A row the
   // account didn't take stays on the device, so starting a new session can't lose it, and goes again in a minute
@@ -1481,6 +1488,7 @@ function mount(root, deps) {
     }
     // the newest row of a session takes the place of one still waiting; a row that has to wait is kept on the device
     // meanwhile, so a reload can't lose it
+    row.owner = me();
     waiting.set(row.id, row);
     if (busy || nextT || now < lastOk + SAVE_GAP) { keepLocal(row); listSessions(); }
     if (failNote) setStatus(failNote);   // still not in the account: it keeps saying so
@@ -1493,8 +1501,11 @@ function mount(root, deps) {
     const wait = Math.min(SAVE_GAP, lastOk + SAVE_GAP - Date.now());
     if (wait > 0) { nextT = setTimeout(send, wait); return; }
     const [id, row] = waiting.entries().next().value;
-    waiting.delete(id); busy = true; sending = row;
-    api.saveGrind(row).then(() => {
+    waiting.delete(id);
+    const { owner, ...bare } = row;
+    if (owner !== me()) { keepLocal(row); send(); if (settled) settled(); return; }   // its player signed out: it waits for them
+    busy = true; sending = row;
+    api.saveGrind(bare).then(() => {
       if (window.track && row.exp > 0 && !(window.__acctSeen = window.__acctSeen || new Set()).has(id)) { window.__acctSeen.add(id); window.track('session_saved', { active_min: Math.round(row.active_min / 10) * 10 }); }
       busy = false; sending = null; lastOk = Date.now(); failNote = null;
       if (!waiting.has(id)) jset(KEY_LOCAL, jget(KEY_LOCAL, []).filter(x => x.id !== id));
@@ -1512,6 +1523,13 @@ function mount(root, deps) {
       nextT = setTimeout(send, 60000);
       if (settled) settled();
     });
+  }
+  // after a reload or a sign in: this player's runs the account never took go again
+  function resend() {
+    const u = me();
+    if (!u) return;
+    for (const r of jget(KEY_LOCAL, [])) if (r.owner === u && !waiting.has(r.id) && !(sending && sending.id === r.id)) waiting.set(r.id, r);
+    if (!nextT) send();
   }
   // quitting the app: the share stops (which saves, as Stop does), and the app is let go once nothing is waiting to reach
   // the account, or after LET_GO_MS; anything still on its way by then is kept on this device, so it isn't lost
@@ -2174,7 +2192,7 @@ function mount(root, deps) {
   // average EXP a minute solo against partied on this map, from this session and the sessions kept on this device
   function compareParty(s) {
     const map = mapOfNow(s), pools = { 1: [], more: {} };
-    const minutesOf = [s.minutes].concat(jget(KEY_LOCAL, []).filter(r => map != null && r.map_id === map && r.id !== s.id && r.minutes).map(r => GS().fromRow(r).minutes));
+    const minutesOf = [s.minutes].concat(mineKept().filter(r => map != null && r.map_id === map && r.id !== s.id && r.minutes).map(r => GS().fromRow(r).minutes));
     for (const list of minutesOf) for (const m of list) {
       if (!(m.exp > 0) || !m.party) continue;
       // the bonus lines can't tell 4 from 6, so 4 and up are one pool, 4 or more
@@ -2526,8 +2544,10 @@ function mount(root, deps) {
   /* ----- saved sessions, and all time from them ----- */
   function listSessions() {
     // signed in: the account's sessions plus any the account didn't take yet, which are kept on this device
-    const local = jget(KEY_LOCAL, []);
-    const got = signedIn() ? api.listGrind().catch(() => []).then(rows => rows.concat(local.filter(l => !rows.some(r => r.id === l.id)))) : Promise.resolve(local);
+    // a kept run with an owner is one the account didn't take, so it is newer than the account's copy
+    const local = mineKept();
+    const got = signedIn() ? api.listGrind().catch(() => []).then(rows => rows.map(r => local.find(l => l.owner && l.id === r.id) || r)
+      .concat(local.filter(l => !rows.some(r => r.id === l.id)))) : Promise.resolve(local);
     const mine = signedIn() && claims.on ? api.listClaims().catch(() => []) : Promise.resolve([]);
     return Promise.all([got, mine]).then(([rows, cl]) => {
       lastRows = rows; claimRows = cl;
@@ -2599,7 +2619,7 @@ function mount(root, deps) {
     LF.daysNote.textContent = 'The last 30 days, darker is more time.' + (L.streak > 1 ? ' Best streak: ' + L.streak + ' days in a row.' : '');
   }
 
-  showMap(); renderNotices(); render(); const firstList = listSessions();
+  showMap(); renderNotices(); render(); resend(); const firstList = listSessions();
   // what the card needs comes after the page is up, each on its own: one that fails leaves the card as it was
   const dataFile = f => fetch('data/' + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
   dataFile('grind-drops.json').then(D => { drops = D; fillClass(D); render(); }, () => {});
@@ -2647,9 +2667,10 @@ function mount(root, deps) {
   // a run or share is on: the update line's small print says the run carries on after Reload (update-line.js)
   reporter.busy = () => !!(st.sharing || session);
   reporter.listed = firstList;   // the first listing of runs: until it lands, Home doesn't say there is no record
-  reporter.refresh = () => listSessions();
-  // the header's Sign out: the run you were looking at and this device's runs go with the player; a run still going stays
-  reporter.signedOut = () => { viewing = null; ended = null; try { localStorage.removeItem(KEY_LOCAL); } catch { /* nothing kept */ } render(); };
+  reporter.refresh = () => { resend(); return listSessions(); };
+  // the header's Sign out: the run you were looking at and this player's kept runs leave the page with them; a run still
+  // going stays. Nothing is deleted: their kept runs stay hidden and are sent when they sign in again
+  reporter.signedOut = () => { viewing = null; ended = null; render(); };
   window.Grind.debug.refresh = reporter.refresh;
   window.Grind.debug.report = reporter.report;
   return reporter;
