@@ -687,6 +687,7 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #ga-win .ga-line .g-gsmall { display: none !important; }
 #ga-win .ga-line .g-glbl { color: var(--muted); font: 600 var(--fs-sm) var(--font-body); }
 #ga-win .ga-profit { display: flex; flex-direction: column; }
+#ga-win .ga-line #g-party { display: none; }   /* in a party the bar has Your share as a number of its own (ga-share) */
 #ga-win .ga-profit .g-gbig { color: var(--ink); }
 #ga-win .ga-profit .g-gbig.pos { color: var(--good); }
 #ga-win .ga-profit .g-gbig.neg { color: var(--bad); }
@@ -727,7 +728,9 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #ga-win .ga-noloot > * { margin: 0; }
 /* the monsters here, picture and name, over their drops */
 #ga-win .ga-mobrow { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 0 2px; }
-#ga-win .ga-mchip { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font: 700 var(--fs-sm) var(--font-body); }
+#ga-win .ga-mchip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 2px; border: 1px solid transparent; border-radius: 10px; background: none; cursor: pointer; color: var(--muted); font: 700 var(--fs-sm) var(--font-body); }
+#ga-win .ga-mchip:hover { color: var(--ink); }
+#ga-win .ga-mchip[aria-pressed="true"] { border-color: var(--lime); color: var(--ink); }   /* the one whose drops show */
 /* wider than tall, so a wide monster isn't shrunk to a sliver, on a mint tile so a dark one stands off the dark */
 #ga-win .ga-mpic { position: relative; flex: none; width: 56px; height: 44px; align-self: center; border-radius: var(--r-card); background: var(--mint-line); }
 #ga-win .ga-mpic i { position: absolute; left: 50%; top: 50%; background-repeat: no-repeat; background-position: 0 0; }
@@ -3125,7 +3128,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-01d',
+  version: '2026-12-01e',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

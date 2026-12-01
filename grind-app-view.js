@@ -31,6 +31,9 @@ function build({ el, parts, more, K, pic, mobPic }) {
   // Profit an hour beside EXP an hour: live from grind.js (live()), the run's own once it has ended
   const profBig = el('b', { class: 'g-gbig' });
   const profit = el('div', { class: 'ga-profit', hidden: '' }, profBig, el('span', { class: 'g-glbl' }, 'Profit an hour'));
+  // in a party: your share of the EXP as a number of its own, the even split in its label (2026-12-01, was a line under EXP an hour)
+  const shareBig = el('b', { class: 'g-gbig' }), shareLbl = el('span', { class: 'g-glbl' });
+  const share = el('div', { class: 'ga-profit ga-share', id: 'ga-share', hidden: '' }, shareBig, shareLbl);
   const startBtn = el('button', { type: 'button', class: 'k-btn key', id: 'ga-startrun', hidden: '', onclick: () => { open(null); if (last && last.ended) last.ended.onNew(); } }, 'Start a new run');
   // the run's length beside the light, under the map's pick
   const len = el('span', { class: 'ga-len' });
@@ -53,7 +56,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
     parts.pop.title = popSays;
   }
   const runBtns = el('div', { class: 'ga-runbtns' }, parts.share || null, parts.runs || null, parts.pop || null, parts.view || null, startBtn);
-  const line = el('div', { class: 'ga-line' }, where, parts.nums, endNums, profit,
+  const line = el('div', { class: 'ga-line' }, where, parts.nums, endNums, profit, share,
     el('div', { class: 'ga-btns' }, runBtns, icons.length ? el('span', { class: 'ga-rule', 'aria-hidden': 'true' }) : null, ...icons));
   const needs = el('div', { class: 'ga-needs' }, parts.steps, ...(parts.lines || []));
   const pane = (id, title, small) => {
@@ -115,8 +118,13 @@ function build({ el, parts, more, K, pic, mobPic }) {
     return box;
   };
   const headOf = m => el('h4', { class: 'ga-mob', 'data-mob': m.id }, face(m), el('b', {}, m.name),
-    el('span', { class: 'g-mobs' }, 'Lv ' + m.level + ' · ' + fmt(m.exp) + ' EXP · ' + m.count + ' here'),
-    m.undead ? el('span', { class: 'k-tag' }, 'undead · Heal hits it') : null);
+    el('span', { class: 'g-mobs' }, 'Lv ' + m.level + ' · ' + fmt(m.exp) + ' EXP · ' + m.count + ' here'));
+  // one monster's drops at a time: its chip at the top picks it (the most numerous one to start)
+  let mobSel = null;
+  const pickMob = (id, top) => { mobSel = id;
+    for (const c of drops.body.querySelectorAll('.ga-mchip')) c.setAttribute('aria-pressed', String(c.dataset.mob === String(id)));
+    for (const g of drops.body.querySelectorAll('.ga-group')) g.hidden = g.dataset.mob !== String(id);
+    if (top) drops.body.scrollTop = 0; };
 
   const drawn = {};
   const changed = (part, ...now) => { const k = JSON.stringify(now); if (drawn[part] === k) return false; drawn[part] = k; return true; };
@@ -126,10 +134,11 @@ function build({ el, parts, more, K, pic, mobPic }) {
     if (!changed('drops', mobs, L, x.D && x.D.date, mobs.map(m => !!spriteOf(m.id)))) return L;
     const top = drops.body.scrollTop;
     // with more than one monster here, all of them are named at the top, so the second one isn't hidden under the first's drops
-    drops.body.replaceChildren(...(mobs.length > 1 ? [el('div', { class: 'ga-mobrow' }, ...mobs.map(m => el('span', { class: 'ga-mchip' }, face(m), el('span', {}, m.name))))] : []),
+    drops.body.replaceChildren(...(mobs.length > 1 ? [el('div', { class: 'ga-mobrow' }, ...mobs.map(m => el('button', { type: 'button', class: 'ga-mchip', 'data-mob': m.id, onclick: () => pickMob(m.id, true) }, face(m), el('span', {}, m.name))))] : []),
       ...(L && !L.any && mobs.length ? [el('p', { class: 'g-nline ga-none' }, 'No drops logged for these monsters yet.')] : []),
       ...mobs.map((m, i) => { const g = L && L.groups[i], rows = g ? g.rows : [];
-        return el('div', { class: 'ga-group' }, headOf(m), rows.length ? el('div', { class: 'k-rows' }, ...rows.map(rowOf)) : L && L.any ? el('p', { class: 'g-nline' }, 'No drops logged for this one yet.') : null); }));
+        return el('div', { class: 'ga-group', 'data-mob': m.id }, headOf(m), rows.length ? el('div', { class: 'k-rows' }, ...rows.map(rowOf)) : L && L.any ? el('p', { class: 'g-nline' }, 'No drops logged for this one yet.') : null); }));
+    pickMob(mobs.some(m => m.id === mobSel) ? mobSel : mobs.length ? mobs[0].id : null);
     drops.body.scrollTop = top;
     dropsSmall.textContent = mobs.length > 1 ? mobs.length + ' monsters' : '';
     const date = x.D && new Date(x.D.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -162,6 +171,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
     endNums.hidden = !done;
     if (done) { if (endBig.textContent !== E.expHr) endBig.textContent = E.expHr; if (endSmall.textContent !== E.small) endSmall.textContent = E.small; setProfit(E.profit, E.tone); if (len.textContent !== E.len) len.textContent = E.len; drawWent(E); }
     else if (E || !x.session) setProfit('', '');
+    if (E || !x.session) setShare(null);
     if (lbl && done && lbl.textContent !== E.head) lbl.textContent = E.head;
     const going = !!(x.session || x.sharing), live = !x.noMap && going;
     const L = live && !done ? drawDrops(x) : null;
@@ -196,6 +206,12 @@ function build({ el, parts, more, K, pic, mobPic }) {
     if (last && last.ended) return;   // an ended run keeps its own length and profit
     if (len.textContent !== v.len) len.textContent = v.len;
     setProfit(v.profit, v.tone);
+    setShare(v.share);
+  }
+  function setShare(o) {
+    share.hidden = !o; if (!o) return;
+    if (shareBig.textContent !== o.you) shareBig.textContent = o.you;
+    const l = 'Your share · even ' + o.even; if (shareLbl.textContent !== l) shareLbl.textContent = l;
   }
 
   // the window fills what the app leaves under the tabs: its height is the view's less everything else on the page, but never so

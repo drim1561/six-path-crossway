@@ -530,13 +530,13 @@ function mount(root, deps) {
     return P;
   };
   SP.pots = [potTile(), potTile()];
-  // ⇆ Layout (Rimmah, 2026-11-04: pick one, not flip through): hovering it shows the three layouts as pictures with their
-  // names, the one showing lit; a click on ⇆ shows them too (touch, keys). It opens a moment after the mouse arrives, so
+  // ⇆ Layout: a click flips to the other layout (Rimmah, 2026-12-01, now that there are two). Hovering it still shows the three layouts as pictures with their
+  // names, the one showing lit. It opens a moment after the mouse arrives, so
   // passing over ⇆ on the way to ⚙ doesn't flash it, and shuts a moment after the mouse leaves, so the way over to the
   // pictures keeps it. While clicks pass through to the game it stays out of sight until the mouse on ⇆ holds them (the
   // CSS, g-pass and g-hold)
   const layName = l => l.charAt(0).toUpperCase() + l.slice(1);
-  SP.lay = el('button', { type: 'button', class: 'g-lay k-sq', title: 'Layout', 'aria-label': 'Layout', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: () => layRow(true) }, lineIcon('swap'));
+  SP.lay = el('button', { type: 'button', class: 'g-lay k-sq', title: 'Layout', 'aria-label': 'Layout', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: () => { layRow(false); setLayout(ORDER[(ORDER.indexOf(layout) + 1) % ORDER.length]); } }, lineIcon('swap'));
   SP.layRow = el('span', { class: 'g-laypick', hidden: '' }, ORDER.map(l => el('button', { type: 'button', class: 'g-laypic', 'data-l': l, 'aria-pressed': 'false', title: layName(l),
     onclick: () => { layRow(false); setLayout(l); } }, window.GrindSettings.picture(l), el('span', {}, layName(l)))));
   let layT = null;
@@ -1943,7 +1943,7 @@ function mount(root, deps) {
     const P = s ? GS().profitOf(s, saved ? s.tLast : now) : null;
     renderMeso(P);
     // the app window's bar: the run's length beside the light and Profit an hour, the pop-out's own number (a saved run's come from endedOf)
-    if (appView && !saved) appView.live({ len: s ? fmtDur(o.mins) : '', profit: !s ? '' : P.perHr != null ? sgnK(P.perHr) : '·', tone: !s || !P.perHr ? '' : P.perHr > 0 ? 'pos' : 'neg' });
+    if (appView && !saved) appView.live({ len: s ? fmtDur(o.mins) : '', profit: !s ? '' : P.perHr != null ? sgnK(P.perHr) : '·', tone: !s || !P.perHr ? '' : P.perHr > 0 ? 'pos' : 'neg', share: s ? shareOf(s) : null });
     // Kills a minute (opened): EXP an hour's number, over the map's average EXP a kill. No map known, no average: a dot. A saved run has no window
     const avg = s ? avgExp(mapOfNow(s)) : null, kp = !saved && avg ? killsPerMin(ep.value, avg) : null;
     show(SP.killsBox, !saved && !isEnd);
@@ -2164,11 +2164,13 @@ function mount(root, deps) {
   }
   // the page's wording of the same split (2026-12-01): "You 66% · even split 25%", your part of the EXP against what an even
   // party would give you. The bonus lines can't tell 4 from 6, so without a party count from the screen 4 says "or less"
-  function shareLine(s) {
-    const v = partyLine(s); if (!v) return '';
+  // shareOf: the same as { you: '66%', even: '25% or less' }, for the app bar's own number beside Profit an hour
+  function shareOf(s, saved) {
+    const v = partyLine(s, saved); if (!v) return null;
     const size = Math.max(partyMemo.P.size, s.partyNow || 0);
-    return 'You ' + (100 - parseInt(v, 10)) + '% · even split ' + Math.round(100 / size) + '%' + (size === 4 && !(s.partyNow >= 4) ? ' or less' : '');
+    return { you: (100 - parseInt(v, 10)) + '%', even: Math.round(100 / size) + '%' + (size === 4 && !(s.partyNow >= 4) ? ' or less' : '') };
   }
+  function shareLine(s) { const o = shareOf(s); return o ? 'You ' + o.you + ' · even split ' + o.even : ''; }
   // average EXP a minute solo against partied on this map, from this session and the sessions kept on this device
   function compareParty(s) {
     const map = mapOfNow(s), pools = { 1: [], more: {} };

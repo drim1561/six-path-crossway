@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-01d",
-  "note": "Pop out potions are cooldown slots now, and the Grind page says your party share against an even split",
+  "version": "2026-12-01e",
+  "note": "Drops here shows one monster at a time, Layout flips on one click, and your party share has its own number",
   "past": [
+    {
+      "version": "2026-12-01d",
+      "note": "Pop out potions are cooldown slots now, and the Grind page says your party share against an even split"
+    },
     {
       "version": "2026-12-01c",
       "note": "Snow on the ground in the app too"
@@ -37,10 +41,6 @@
     {
       "version": "2026-11-30b",
       "note": "See the run summary on the Grind overlay now brings the page to the front"
-    },
-    {
-      "version": "2026-11-30a",
-      "note": "Grind in a browser shows clearer monster pictures, and its stop message fits whether you had a run"
     }
   ]
 }

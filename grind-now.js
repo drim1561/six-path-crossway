@@ -200,8 +200,7 @@ function build({ el, band, tools, runs, right, under, lamp, mapPick, classPick, 
 
   // a monster's head: its name, how strong and how many, and the undead tag
   const headOf = m => el('h3', { class: 'g-mobh' }, el('b', {}, m.name),
-    el('span', { class: 'g-mobs' }, 'Lv ', num(m.level), ' · ', num(fmt(m.exp)), ' EXP · ', num(m.count), ' here'),
-    m.undead ? el('span', { class: 'k-tag' }, 'undead · Heal hits it') : null);
+    el('span', { class: 'g-mobs' }, 'Lv ', num(m.level), ' · ', num(fmt(m.exp)), ' EXP · ', num(m.count), ' here'));
   // a drop: the ring, the name with its For you tag and small line, and the price (an FM price links to its Cozy page, an NPC one is quiet)
   const rowOf = r => el('div', { class: 'k-row' + (r.gold ? ' gold' : '') }, ring(r),
     el('span', { class: 'g-nnm' }, el('span', { class: 'g-nn' }, r.short), r.you ? el('span', { class: 'k-tag y' }, 'For you') : null, r.about ? el('small', {}, r.about) : null),
