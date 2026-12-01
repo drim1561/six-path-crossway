@@ -1,7 +1,11 @@
 {
-  "version": "2026-11-30g",
-  "note": "A new top bar: one line on a grass ledge, with your account in a menu on the right",
+  "version": "2026-12-01a",
+  "note": "Christmas dress: snow, lights, a tree and an elf on the top bar until January 1",
   "past": [
+    {
+      "version": "2026-11-30g",
+      "note": "A new top bar: one line on a grass ledge, with your account in a menu on the right"
+    },
     {
       "version": "2026-11-30f",
       "note": "The download now says plainly that Nexon hasn't approved the app"
@@ -37,10 +41,6 @@
     {
       "version": "2026-11-29k",
       "note": "Grind now counts drop potions like Mana Elixir at their Cozy price, so your profit reads right"
-    },
-    {
-      "version": "2026-11-29j",
-      "note": "My Deco keeps up better when you scroll your bag"
     }
   ]
 }

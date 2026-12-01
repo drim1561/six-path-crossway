@@ -14,6 +14,10 @@ window.track = function (name, params) { try { var e = { event: name }; for (var
 (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-MDNKTKB5');
 </script>
 <script>
+// the Christmas dress, Dec 1 to Jan 1 by the visitor's own date; on <html> so the pop-out's copy of the page gets it too
+(function () { var d = new Date(); if (d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1)) document.documentElement.classList.add('december'); })();
+</script>
+<script>
 // Something off? reports carry the page's last 20 errors, so they're kept from the first moment, before any other
 // script runs. Capture phase, so a script or picture that fails to load counts too.
 window.BT_ERRORS = [];
@@ -132,6 +136,8 @@ window.BT_ERRORS = [];
   --gap: 12px;
   --at-line: color-mix(in srgb, var(--card-o) 75%, transparent);   /* the one faint line between neighbours */
   --r-frame: 26px 30px 24px 28px; --r-glass: 17px 20px 15px 18px; --r-card: 12px; --r-btn: 14px 16px 18px 15px; --r-pill: 999px; --r-bub: 12px 12px 12px 3px; --r-sign: 5px;
+  /* the December dress's snow (2026-12-01) */
+  --snow: #fff; --snow-lo: #d5e8f5; --snow-e: #9fbdd4; --r-snow: 7px 9px 4px 5px;
   /* the pop-out's potion bottle (2026-11-26, mockup D): in em, so it scales with the panel */
   --r-vial: .85em .45em .45em .85em; --r-cork: 0 .2em .2em 0; --r-shine: .22em; --shine: rgba(255,255,255,.3); --cork-hi: #f0d2a6;
   --fs-xs: 13px; --fs-tag: 14px; --fs-sm: 15px; --fs-nav: 16px; --fs-md: 17px; --fs-lg: 19px;
@@ -219,6 +225,33 @@ body.appraiser-off #tab-appraiser, body.path-off #tab-builds { display: none; }
 @keyframes ledge-step { to { background-position: calc(-1 * var(--walker-sheet)) 0; } }
 @keyframes ledge-walk { from { left: 18%; transform: scaleX(1); } 49.99% { transform: scaleX(1); } 50% { left: 72%; transform: scaleX(-1); } to { left: 18%; transform: scaleX(-1); } }
 @media (prefers-reduced-motion: reduce) { .ledge-walker { animation: none; } }
+/* December (Dec 1 to Jan 1, html.december, spec docs/superpowers/specs/2026-12-01-christmas-design.md): the same ledge dressed with the
+   game's own Happyville art. The pictures are backgrounds so nobody loads them the rest of the year */
+html.december .topbar { --ledge-art: url(sprites/xmas/snow.png); }
+html.december .topbar::after { height: 27px; }
+html.december .topbar::before { inset: 0 0 27px; }
+html.december .ledge-walker { display: none; }
+.xmas { display: none; }
+html.december .xmas { display: block; position: absolute; z-index: -1; background: 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
+html.december .xmas-lights { top: 0; right: var(--hpad); width: 137px; height: 52px; background-image: url(sprites/xmas/lights.png); }
+html.december .xmas-lights2 { top: 0; left: calc(var(--hpad) + 370px); width: 101px; height: 52px; background-image: url(sprites/xmas/lights2.png); }
+html.december .xmas-tree { bottom: 18px; left: calc(var(--hpad) - 78px); width: 62px; height: 92px; background-image: url(sprites/xmas/tree.png); }
+html.december .xmas-snow { inset: 0; background: radial-gradient(2px 2px at 20px 30px, var(--snow), transparent 60%), radial-gradient(3px 3px at 90px 70px, color-mix(in srgb, var(--snow) 80%, transparent), transparent 60%),
+  radial-gradient(2px 2px at 150px 10px, color-mix(in srgb, var(--snow) 70%, transparent), transparent 60%), radial-gradient(3px 3px at 210px 95px, var(--snow), transparent 60%); background-size: 240px 120px; animation: xmas-fall 9s linear infinite; }
+@keyframes xmas-fall { to { background-position: 30px 120px; } }
+/* snow on the site sign and on the page you're on */
+html.december .logo .xmas-cap, html.december .tabs button[aria-selected="true"]::before { content: ""; position: absolute; z-index: 3; left: 6px; right: 6px; top: -5px; height: 9px; border-radius: var(--r-snow); background: linear-gradient(var(--snow), var(--snow-lo)); box-shadow: inset 0 -2px 0 var(--snow-e); }
+html.december .tabs button[aria-selected="true"]::before { left: 4px; right: 4px; top: -4px; height: 7px; }
+/* the elf stands in the gap before How it works, where the snail used to walk */
+html.december #tab-how .xmas-elf { z-index: 3; bottom: -14px; right: calc(100% + 18px); width: 33px; height: 48px; background-image: url(sprites/xmas/elf.png); }
+@media (max-width: 1279px) { html.december .xmas-tree { display: none; } }
+@media (max-width: 1099px) { html.december :is(.xmas-lights, .xmas-lights2, .xmas-elf) { display: none; } }   /* the row wraps: the snow, the caps and the flakes stay */
+/* the pop-out and the app's overlay: a snow cap along the top of the glass and a few still flakes behind the words (moving ones repaint over the game all the time), fading with the fader */
+html.december .g-strip { --flake: color-mix(in srgb, var(--snow) calc(var(--g-see, 1) * 60%), transparent); }
+html.december .g-strip::after { background-image: linear-gradient(var(--snow), var(--snow-lo) 70%, var(--snow-e)), radial-gradient(2px 2px at 20px 30px, var(--flake), transparent 70%), radial-gradient(2px 2px at 110px 70px, var(--flake), transparent 70%),
+  radial-gradient(3px 3px at 170px 12px, var(--flake), transparent 70%), radial-gradient(2px 2px at 60px 95px, var(--flake), transparent 70%);
+  background-size: 100% 6px, 200px 110px, 200px 110px, 200px 110px, 200px 110px; background-repeat: no-repeat, repeat, repeat, repeat, repeat; }
+@media (prefers-reduced-motion: reduce) { html.december .xmas-snow { animation: none; } }
 /* the credit: quiet, small, centered, under every tab, on a faint glass strip because the night scene behind it is too bright for 4.5 to 1 on its own; the pop-out and the app's windows show none */
 .credit { width: fit-content; max-width: min(1200px, calc(100% - 32px)); margin: 8px auto 20px; padding: 4px 16px; border-radius: var(--r-pill); background-color: var(--surface); text-align: center; color: var(--credit); font: 600 var(--fs-xs)/1.4 var(--font-body); }
 .credit a { color: inherit; text-decoration: underline; }
@@ -2700,8 +2733,8 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MDNKTKB5" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <div id="testing" class="testing"><p data-path-off="Trail under construction. Grind is in testing, nothing is fully launched. See something odd?">Trail under construction. Grind and Your Path are in testing, nothing is fully launched. See something odd?</p><button id="testing-report" class="k-btn sm" type="button">Report a problem</button></div>
 <div id="update-line" class="upd" role="status" hidden><p><i class="upd-dot" aria-hidden="true"></i><span id="upd-t"></span></p><button id="upd-reload" class="k-btn sm key" type="button">Reload</button><p id="upd-small" class="upd-small" hidden></p></div>
-<header class="topbar" id="topbar"><div class="in">
-  <h1 class="logo">Six Path <b>Crossway</b></h1>
+<header class="topbar" id="topbar"><i class="xmas xmas-snow" aria-hidden="true"></i><i class="xmas xmas-tree" aria-hidden="true"></i><i class="xmas xmas-lights" aria-hidden="true"></i><i class="xmas xmas-lights2" aria-hidden="true"></i><div class="in">
+  <h1 class="logo"><i class="xmas xmas-cap" aria-hidden="true"></i>Six Path <b>Crossway</b></h1>
   <nav class="tabs" role="tablist" aria-label="Pages">
     <button id="tab-home" type="button" role="tab" aria-controls="view-home" aria-selected="false">Home</button>
     <button id="tab-grind" type="button" role="tab" aria-controls="view-grind" aria-selected="false">Grind</button>
@@ -2710,7 +2743,7 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
     <button id="tab-recipes" type="button" role="tab" aria-controls="view-recipes" aria-selected="false">Recipes</button>
     <button id="tab-appraiser" type="button" role="tab" aria-controls="view-appraiser" aria-selected="false">Appraiser</button>
     <button id="tab-timer" type="button" role="tab" aria-controls="view-timer" aria-selected="false">Timer</button>
-    <button id="tab-how" type="button" role="tab" aria-controls="view-how" aria-selected="true">How it works</button>
+    <button id="tab-how" type="button" role="tab" aria-controls="view-how" aria-selected="true">How it works<i class="xmas xmas-elf" aria-hidden="true"></i></button>
     <button id="tab-app" type="button" role="tab" aria-controls="view-app" aria-selected="false">Get the app</button>
   </nav>
   <span class="auth">
@@ -3078,7 +3111,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-11-30g',
+  version: '2026-12-01a',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

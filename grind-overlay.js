@@ -246,6 +246,7 @@ function create(o) {
     try { const inl = document.documentElement.style; for (let i = 0; i < inl.length; i++) if (inl[i].indexOf('--night-') === 0) d.documentElement.style.setProperty(inl[i], inl.getPropertyValue(inl[i])); } catch (e) { /* the data pictures stay */ }
     d.title = title;
     d.body.className = cls;
+    d.documentElement.classList.toggle('december', document.documentElement.classList.contains('december'));   // the Christmas dress
     return d;
   }
   // the panel moves into a new window (g: opened for a guest, which has it from the start)
