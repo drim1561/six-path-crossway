@@ -114,9 +114,7 @@ window.BT_ERRORS = [];
   --win-shadow: rgba(0,0,0,.55);
   --pad-shade: rgba(0,0,0,.2);
   --j-lemon: #d4a52e;
-  --j-lemon-t: #ffe27c;
   --j-meat: #c76b3f;
-  --j-meat-t: #f2a57e;
   --logo: #fff3d6;
   --logo-e: #3a2414;
   /* the pop-out mushroom's bubble: cream paper, brown words */
@@ -136,10 +134,10 @@ window.BT_ERRORS = [];
   --gap: 12px;
   --at-line: color-mix(in srgb, var(--card-o) 75%, transparent);   /* the one faint line between neighbours */
   --r-frame: 26px 30px 24px 28px; --r-glass: 17px 20px 15px 18px; --r-card: 12px; --r-btn: 14px 16px 18px 15px; --r-pill: 999px; --r-bub: 12px 12px 12px 3px; --r-sign: 5px;
+  --r-slot: .5em; --r-slot-in: .36em;
   /* the December dress's snow (2026-12-01) */
   --snow: #fff; --snow-lo: #d5e8f5; --snow-e: #9fbdd4; --r-snow: 7px 9px 4px 5px;
   /* the pop-out's potion bottle (2026-11-26, mockup D): in em, so it scales with the panel */
-  --r-vial: .85em .45em .45em .85em; --r-cork: 0 .2em .2em 0; --r-shine: .22em; --shine: rgba(255,255,255,.3); --cork-hi: #f0d2a6;
   --fs-xs: 13px; --fs-tag: 14px; --fs-sm: 15px; --fs-nav: 16px; --fs-md: 17px; --fs-lg: 19px;
   --tt-s: 19px; --tt-m: 24px; --tt-sign: 25px; --tt-l: 30px; --tt-logo: 36px;
   --n-s: 17px; --n-m: 25px; --n-l: 36px; --n-xl: 50px;
@@ -1610,38 +1608,31 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-perp + .g-perp { margin-left: .3em; }
 .g-ppr img { width: auto; height: .8em; image-rendering: pixelated; }
 .g-ppr .g-us { font-family: var(--font-body); font-size: .68em; }
-/* the timer is a bottle lying on its side (2026-11-26, mockup D): the glass is the bar, a neck and a cork on its right end.
-   Inside it the potion's picture, the clock and what's left, over juice that fills from the left to how full it is (its
-   width, set by renderClocks against the last refill), the glossy gauge shading with a bright leading edge. The words
-   wear a dark halo so they read over juice and over empty glass. Under 5 minutes juice and clock go red and the juice
-   pulses. One look in every layout; the layouts only place the bottles */
+/* a potion is a cooldown slot (look E, 2026-12-01): its picture in a square slot, the rim lit in the potion's color for the
+   time that's left and dark for what's spent, the spent part swept clockwise from the top (--spent, set by renderClocks
+   against the last refill), and the same sweep shades the picture. The clock beside it. Under 5 minutes rim and clock go
+   red and the rim pulses in whole steps. The clock keeps room for 00:00, so a shorter time doesn't move the slots. One
+   look in every layout; the layouts only place the slots */
 .g-tiles { grid-area: tiles; display: grid; gap: .3em; align-content: center; min-width: 0; }
-.g-pot { --j: var(--j-lemon); --jt: var(--j-lemon-t); position: relative; display: flex; align-items: center; min-width: 0; color: var(--num); }
-.g-pot.meat { --j: var(--j-meat); --jt: var(--j-meat-t); }
-.g-pot.other { --j: var(--soon-bar); --jt: color-mix(in srgb, var(--soon-bar) 60%, var(--bar-ink)); }
-.g-pot.low { --j: var(--lamp-bad); --jt: color-mix(in srgb, var(--lamp-bad) 55%, var(--num)); }
-.g-vial { position: relative; flex: 1 1 auto; min-width: 0; height: 1.65em; border: var(--u) solid var(--mint-line); border-radius: var(--r-vial); background: color-mix(in srgb, var(--page) calc(var(--g-see, 1) * 72%), transparent); overflow: hidden; }
-.g-vial::after { content: ''; position: absolute; left: .5em; right: .5em; top: .18em; height: .22em; border-radius: var(--r-shine); background: var(--shine); pointer-events: none; }
-.g-juice { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background-color: var(--j); }
-.k-juice { background-image: linear-gradient(var(--jt), var(--j) 45%, color-mix(in srgb, var(--j) 70%, var(--page))); }
-.g-juice[hidden] { display: none; }
-.g-juice::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: calc(1.5 * var(--u)); background: var(--jt); animation: g-ripple 1.6s steps(2) infinite; }
-.g-pin { position: relative; display: flex; align-items: center; gap: .4em; height: 100%; padding: 0 .5em 0 .6em; white-space: nowrap; }
-/* the picture is smaller than its art here, so it is scaled smooth (pixelated dropped pixels and read ragged; Rimmah, 2026-11-27),
-   and it stands clear of the glass's round end */
-.g-pin img { flex: none; width: auto; height: 1.3em; }
-.g-pclock { font-family: var(--font-num); font-weight: 700; font-size: 1em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--num); --halo4: 0 0 3px var(--page), 0 var(--u) 0 var(--page), 0 calc(-1 * var(--u)) 0 var(--page), var(--u) 0 0 var(--page), calc(-1 * var(--u)) 0 0 var(--page); text-shadow: var(--halo4); }
-.g-plf { margin-left: auto; padding-left: .3em; font-family: var(--font-num); font-weight: 700; font-size: .88em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--num); text-shadow: 0 0 3px var(--page), 0 var(--u) 0 var(--page), 0 calc(-1 * var(--u)) 0 var(--page), var(--u) 0 0 var(--page), calc(-1 * var(--u)) 0 0 var(--page); }
-.g-plf:empty { display: none; }
-.g-neck { flex: none; width: .5em; height: .75em; border-block: var(--u) solid var(--mint-line); background: color-mix(in srgb, var(--page) 72%, transparent); }
-.g-cork { flex: none; width: .5em; height: 1em; border: var(--u) solid var(--wood-o); border-radius: var(--r-cork); background-color: var(--wood); }
-.k-cork { background-image: linear-gradient(color-mix(in srgb, var(--wood) 55%, var(--cork-hi)), var(--wood-lo)); }
+.g-pot { --j: var(--j-lemon); --spent: 100%; position: relative; display: flex; align-items: center; gap: .45em; min-width: 0; color: var(--num); }
+.g-pot.meat { --j: var(--j-meat); }
+.g-pot.other { --j: var(--soon-bar); }
+.g-pot.low { --j: var(--lamp-bad); }
+.g-pot.none .cd-slot { box-shadow: 0 0 0 var(--u) var(--wood-o); }   /* no potion yet: all dark, no glow */
+.cd-slot { flex: none; width: 2.3em; height: 2.3em; padding: .17em; border-radius: var(--r-slot); background-color: var(--j); box-shadow: 0 0 0 var(--u) var(--wood-o), 0 0 .6em color-mix(in srgb, var(--j) 50%, transparent); }
+/* the sweep is the kit's (a gradient lives only in .k- rules): the rim's spent part and the shade over the picture */
+.k-cd { background-image: conic-gradient(color-mix(in srgb, var(--mint-line) 40%, var(--page)) var(--spent), var(--j) 0); }
+.cd-in { position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: var(--r-slot-in); background: color-mix(in srgb, var(--page) calc(var(--g-see, 1) * 100%), transparent); overflow: hidden; }
+/* the picture at its own size (the game's potion art is about 26 px, the slot's inside about 31): scaled down, pixelated
+   drops pixels and reads ragged (Rimmah, 2026-11-27), so it isn't; art too big for the slot is the one case it shrinks */
+.cd-in img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+.cd-in i { position: absolute; inset: 0; }
+.k-cd-shade { background-image: conic-gradient(color-mix(in srgb, var(--page) 72%, transparent) var(--spent), transparent 0); }
+.g-pclock { font-family: var(--font-num); font-weight: 700; font-size: 1.35em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 5ch; color: var(--num); --halo4: 0 0 3px var(--page), 0 var(--u) 0 var(--page), 0 calc(-1 * var(--u)) 0 var(--page), var(--u) 0 0 var(--page), calc(-1 * var(--u)) 0 0 var(--page); text-shadow: var(--halo4); }
 .g-pot.low .g-pclock { color: var(--bad); }
-.g-pot.low .g-juice { animation: g-pulse .7s steps(2) infinite; }
-/* the motion is whole steps: the leading edge flickers, a low bottle's juice brightens and dims */
-@keyframes g-ripple { 0% { opacity: 1; } 50% { opacity: .35; } }
+.g-pot.low .cd-slot { animation: g-pulse .7s steps(2) infinite; }
 @keyframes g-pulse { 0% { opacity: 1; } 50% { opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { .g-strip .g-juice, .g-strip .g-juice::after { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .g-strip .cd-slot { animation: none !important; } }
 /* one potion in Tile: a line from the session card in the spare slot */
 .g-quip { display: grid; align-content: center; justify-items: center; text-align: center; min-width: 0; padding: .3em .7em; color: var(--ink); white-space: nowrap; }
 .g-quip b { font-family: var(--font-title); font-size: 1.12em; font-weight: 400; color: var(--num-big); }
@@ -1758,7 +1749,10 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="tile"] .g-k-profit .g-ks { justify-self: stretch; }
 /* Bar: Profit's small line wraps inside its tile like Tile's, even at its longest ("about, checked 59 min ago") */
 .g-strip[data-layout="bar"] .g-k-profit .g-ks { justify-self: stretch; contain: inline-size; white-space: normal; overflow-wrap: anywhere; }
-.g-strip[data-layout="tile"] .g-tiles { padding: .5em .5em .45em; border-top: var(--u) solid var(--g-line); }
+.g-strip[data-layout="tile"] .g-tiles { padding: .5em .3em .45em; border-top: var(--u) solid var(--g-line); }
+/* Tile puts the slots side by side, each centred in its half. Bar stacks them in its own column, which keeps the Bar as
+   wide as it was (two side by side would widen it and shrink every word) and no taller than its row with two bottles */
+.g-strip[data-layout="tile"] .g-tiles { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-items: center; column-gap: .3em; }
 /* the run buttons at the foot: two plain words side by side, a line over them and between */
 .g-strip[data-layout="tile"] .g-runs { grid-area: runs; border-top: var(--u) solid var(--g-line); margin-top: .2em; }
 /* after End run: the map and how long up top, the Lemons with their words, EXP an hour beside Mesos an hour, if you sold
@@ -1890,7 +1884,7 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 /* the chip and its percent keep their line's size (.88 of the panel): at the Bar's 14 px a smaller one fell under 11 px */
 .g-strip[data-layout="bar"] .g-chip { grid-row: 2; }
 .g-strip[data-layout="bar"] .g-k-exp :is(.g-d, .g-over) { font-size: 1em; }
-.g-strip[data-layout="bar"] .g-tiles { align-self: center; padding: .2em .8em; }
+.g-strip[data-layout="bar"] .g-tiles { align-self: center; padding: 0 .8em; }
 .g-strip[data-layout="bar"] .g-k .g-kn { font-size: 1.7em; line-height: 1.1; }
 .g-strip[data-layout="bar"] :is(.g-k-ptot, .g-k-phr) .g-kn { font-size: 1.5em; }
 .g-strip[data-layout="bar"] :is(.g-k .g-kl, .g-ks, .g-kv) { font-size: 1em; }
@@ -3131,7 +3125,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-01c',
+  version: '2026-12-01d',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

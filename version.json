@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-01c",
-  "note": "Snow on the ground in the app too",
+  "version": "2026-12-01d",
+  "note": "Pop out potions are cooldown slots now, and the Grind page says your party share against an even split",
   "past": [
+    {
+      "version": "2026-12-01c",
+      "note": "Snow on the ground in the app too"
+    },
     {
       "version": "2026-12-01b",
       "note": "Christmas window: snow on the ground and in the corners, no more lights over the words"
@@ -37,10 +41,6 @@
     {
       "version": "2026-11-30a",
       "note": "Grind in a browser shows clearer monster pictures, and its stop message fits whether you had a run"
-    },
-    {
-      "version": "2026-11-29m",
-      "note": "Grind reads your EXP again past level 70"
     }
   ]
 }

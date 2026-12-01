@@ -519,15 +519,14 @@ function mount(root, deps) {
   // EXP gained, Kills so far and Per 1% left the pop-out (Grind refresh, 2026-11-18; the page keeps them): hidden, still filled
   const hid = t => { t.hidden = true; return t; };
   const perTile = () => { const t = kTile('per', 'Per 1%'); t.replaceChild(el('div', { class: 'g-kn g-ppr' }, SP.perN[0].box, SP.perN[1].box, SP.perUs = el('span', { class: 'g-us', hidden: '' })), SP.per); return t; };
-  // a potion is a bottle lying on its side (2026-11-26, mockup D): the glass is the bar, a neck and a cork on its right end.
-  // Inside it, left to right, the potion's picture, the clock and what's left; the juice fills from the left to how full
-  // it is. The counts and the caption are in its hover
+  // a potion is a cooldown slot (look E, 2026-12-01): its picture in a square slot that goes dark like a skill on cooldown,
+  // the rim lit in the potion's color for what's left and the spent part swept clockwise from the top (--spent, set by
+  // renderClocks), the clock beside it. The counts and the caption are in its hover
   const potTile = () => {
     const P = {};
     P.box = el('div', { class: 'g-pot none' },
-      el('div', { class: 'g-vial' }, P.juice = el('div', { class: 'g-juice k-juice', hidden: '' }),
-        el('div', { class: 'g-pin' }, P.img = el('img', { alt: '', hidden: '' }), P.clock = el('span', { class: 'g-pclock' }, '··:··'), P.lf = el('span', { class: 'g-plf' }))),
-      el('span', { class: 'g-neck', 'aria-hidden': 'true' }), el('span', { class: 'g-cork k-cork', 'aria-hidden': 'true' }));
+      el('span', { class: 'cd-slot k-cd' }, el('span', { class: 'cd-in' }, P.img = el('img', { alt: '', hidden: '' }), el('i', { class: 'k-cd-shade', 'aria-hidden': 'true' }))),
+      P.clock = el('span', { class: 'g-pclock' }, '··:··'));
     return P;
   };
   SP.pots = [potTile(), potTile()];
@@ -2093,18 +2092,16 @@ function mount(root, deps) {
     put(SP.perUs, usual != null ? '/ ' + perFmt(usual) : '');
     put(SP.perSub, o.per1 != null ? fmt(o.per1) + ' mesos' : '');
   }
-  // every frame and every second between: the timer tiles (each a little glass that drains), the map and how long
+  // every frame and every second between: the timer tiles (each a cooldown slot that sweeps dark), the map and how long
   function renderClocks(now) {
     const s = stripSession(), saved = !!stripView();
     (SP.tiles || [null]).forEach((tile, i) => {
       const P = SP.pots[i], x = potionTile(tile, now, saved), pic = tile ? pictures.Icons[tile.id] : SP.main && pictures.Icons[SP.main.id];
-      show(P.juice, x.juice > 0);
-      if (P.juice.style.width !== x.juice + '%') P.juice.style.width = x.juice + '%';
+      if (P.box.style.getPropertyValue('--spent') !== 100 - x.juice + '%') P.box.style.setProperty('--spent', 100 - x.juice + '%');
       picTo(P.img, pic, tile ? tile.name : SP.main ? SP.main.name : '');
       put(P.clock, x.clock);
-      put(P.lf, x.left);
       attr(P.box, 'class', 'g-pot ' + x.kind + (x.low ? ' low' : ''));
-      // the bottle shows the clock and what's left; how many went down and the caption are in the hover
+      // the slot shows the clock; how many went down, what's left and the caption are in the hover
       hoverText(P.box, [x.n && x.n + (x.verb ? ' ' + x.verb : ''), x.left, x.cap].filter(Boolean).join(' · '));
     });
     // the mushroom comes out with the one line worth saying (out, a buff ran out or ends soon, low, a level up inside 5 minutes; nothing for a saved
@@ -2161,9 +2158,16 @@ function mount(root, deps) {
     const n = s.kills ? s.kills.ev.length : -2;
     if (partyMemo.s !== s || partyMemo.n !== n) {
       const P = GS().partyKills(s);
-      partyMemo = { s, n, v: P.fromParty == null || !(P.size > 1) || (P.kills != null && P.kills < 20) ? '' : Math.round(P.fromParty * 100) + '% from party' };
+      partyMemo = { s, n, P, v: P.fromParty == null || !(P.size > 1) || (P.kills != null && P.kills < 20) ? '' : Math.round(P.fromParty * 100) + '% from party' };
     }
     return partyMemo.v;
+  }
+  // the page's wording of the same split (2026-12-01): "You 66% · even split 25%", your part of the EXP against what an even
+  // party would give you. The bonus lines can't tell 4 from 6, so without a party count from the screen 4 says "or less"
+  function shareLine(s) {
+    const v = partyLine(s); if (!v) return '';
+    const size = Math.max(partyMemo.P.size, s.partyNow || 0);
+    return 'You ' + (100 - parseInt(v, 10)) + '% · even split ' + Math.round(100 / size) + '%' + (size === 4 && !(s.partyNow >= 4) ? ' or less' : '');
   }
   // average EXP a minute solo against partied on this map, from this session and the sessions kept on this device
   function compareParty(s) {
@@ -2458,7 +2462,7 @@ function mount(root, deps) {
     const pick = expPick(o, sinceFor === s.id ? 'since' : 'run', usual), main = mains[0];
     const count = (ids, name) => ({ pic: ids.find(id => pictures.Icons[id]), label: name, v: fmt(ids.reduce((a, id) => a + usedOf(s, id), 0)) });
     const avg = app ? avgExp(mapOfNow(s)) : null, kp = avg && pick.value != null ? killsPerMin(pick.value, avg) : null;
-    return { lead: { v: pick.value != null ? fmtK(pick.value) : '·', vs: pick.vs && { up: pick.vs.up, text: pick.vs.text + ' vs usual' }, clock: clockLine(o), party: partyLine(s),
+    return { lead: { v: pick.value != null ? fmtK(pick.value) : '·', vs: pick.vs && { up: pick.vs.up, text: pick.vs.text + ' vs usual' }, clock: clockLine(o), party: partyLine(s), share: shareLine(s),
       small: app ? fmtDur(o.mins) + (kp ? ' · ' + fmtKills(kp.perMin) + ' kills a minute' : '') : null },
       rows: [{ label: 'Time', v: fmtDur(o.mins) }, { label: 'EXP', v: fmt(o.exp) }, count(LEMON_IDS, 'Lemons'), count(MEAT_IDS, 'Meat'),
         main && !LEMON_IDS.includes(+main.id) && !MEAT_IDS.includes(+main.id) ? count([+main.id], plural(main.name)) : null,
@@ -2475,7 +2479,7 @@ function mount(root, deps) {
     if (parts.lead) V.nowLead.replaceChildren(el('b', { class: 'g-gbig' }, parts.lead.v), el('span', { class: 'g-glbl' }, 'EXP an hour'),
       ...(parts.lead.vs ? [arrowed(el('em', { class: parts.lead.vs.up ? 'up' : 'down' }), parts.lead.vs.text)] : []));
     V.nowClock.hidden = !(parts.lead && parts.lead.clock); V.nowClock.textContent = parts.lead && parts.lead.clock || '';
-    V.nowParty.hidden = !(parts.lead && parts.lead.party); V.nowParty.textContent = parts.lead && parts.lead.party || '';
+    V.nowParty.hidden = !(parts.lead && parts.lead.party); V.nowParty.textContent = parts.lead && (parts.lead.share || parts.lead.party) || '';
     V.nowSmall.hidden = !(parts.lead && parts.lead.small); V.nowSmall.textContent = parts.lead && parts.lead.small || '';
     V.nowRows.replaceChildren(...(parts.rows || []).map(r => el('div', { class: 'k-row' },
       el('span', { class: 'g-nl' }, ...(r.pic ? [iconOf(r.pic, r.label)] : []), r.label), el('span', { class: 'g-nv' }, r.v))));
