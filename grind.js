@@ -1161,9 +1161,9 @@ function mount(root, deps) {
   function readPickups(src, info) {
     if (PICKUPS) noteFrame(Date.now());
     if (!PICKUPS || !session || !lootOn) return;
-    const PL = window.PickupLines, now = Date.now(), a = PL.stripArea(info.w, info.h);
-    // a new window size starts the tracker over (the strip sits by the frame's size alone, so no HUD measurement is needed)
-    const key = info.w + 'x' + info.h;
+    const PL = window.PickupLines, now = Date.now(), a = PL.stripArea(info.w, info.h, st.m && st.m.s);
+    // a new window size or strip starts the tracker over (the strip sits by the frame's size and which client size draws it)
+    const key = info.w + 'x' + info.h + 'x' + a.w;
     if (!pickTracker || key !== pickKey) { pickTracker = PL.createTracker(); pickKey = key; }
     if (!st.pickStart) st.pickStart = now;
     if (!pickCv) pickCv = document.createElement('canvas');

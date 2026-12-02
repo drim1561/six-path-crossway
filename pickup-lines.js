@@ -10,8 +10,10 @@
 
   // The strip box in frame pixels. The client fills the frame (borderless full screen, or a 16:9 window share), so the
   // right and bottom edges of the frame are the client's. (The EXP line can't anchor it: its x moves with the EXP text.)
-  function stripArea(w, h) {
-    const k = h / 768;
+  // s (optional) is the HUD stretch grind.js measured: a 1280x720 client (and UI Size Ideal) lays the lines out the same in
+  // its own pixels, so on the same screen they are drawn bigger (2x at 1440 high, not 1.875x; s reads 1.966 there)
+  function stripArea(w, h, s) {
+    const k = s && Math.abs(s - h / 720) < Math.abs(s - h / 768) ? h / 720 : h / 768;
     return { x: Math.round(w - STRIP_W * k), y: Math.round(h - STRIP_ABOVE * k), w: Math.round(STRIP_W * k), h: Math.round(GH * k) };
   }
 
