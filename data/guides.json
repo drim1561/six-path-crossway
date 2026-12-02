@@ -1,5 +1,5 @@
 {
-  "made": "2026-11-27",
+  "made": "2026-12-02",
   "guides": {
     "mage": {
       "id": "mage",
@@ -26,8 +26,8 @@
               {
                 "id": "qchaos",
                 "name": "Fire Arrow, then Teleport",
-                "hours": 56.9,
-                "lemons": 33284
+                "hours": 57.9,
+                "lemons": 33909
               }
             ]
           },
@@ -38,22 +38,16 @@
             "line": "Ice holds monsters still and Lightning hits a crowd, so a crowded map goes fast.",
             "roads": [
               {
-                "id": "xbucc",
-                "name": "Beam, then Meditation",
-                "hours": 57.4,
-                "lemons": 28318
-              },
-              {
                 "id": "beam",
                 "name": "Beam first",
-                "hours": 58.5,
-                "lemons": 31466
+                "hours": 57.5,
+                "lemons": 30251
               },
               {
                 "id": "qchaos",
                 "name": "Beam, then Teleport",
-                "hours": 59.4,
-                "lemons": 29545
+                "hours": 59.5,
+                "lemons": 29633
               }
             ]
           },
@@ -66,26 +60,26 @@
               {
                 "id": "heal",
                 "name": "Heal first",
-                "hours": 56.9,
-                "lemons": 31888
+                "hours": 57,
+                "lemons": 31893
               },
               {
                 "id": "arrow",
                 "name": "Holy Arrow first",
-                "hours": 59.4,
-                "lemons": 36580
-              },
-              {
-                "id": "meso",
-                "name": "Meso saver",
-                "hours": 63,
-                "lemons": 31926
+                "hours": 59.5,
+                "lemons": 36756
               },
               {
                 "id": "teleport",
                 "name": "Teleport first",
-                "hours": 63.6,
-                "lemons": 31645
+                "hours": 63.2,
+                "lemons": 25847
+              },
+              {
+                "id": "meso",
+                "name": "Meso saver",
+                "hours": 63.4,
+                "lemons": 29188
               }
             ]
           }
@@ -109,7 +103,7 @@
                     "mob": "Jr. Necki",
                     "map": "Warning Street : Dangerous Croko I",
                     "mapId": 10003093,
-                    "expHour": 21800
+                    "expHour": 21200
                   }
                 ],
                 "tryNext": {
@@ -336,7 +330,7 @@
                     "mob": "Tortie",
                     "map": "Florina Road : Hot Sand",
                     "mapId": 10007040,
-                    "expHour": 104500
+                    "expHour": 102700
                   }
                 ],
                 "tryNext": {
@@ -424,7 +418,7 @@
                 }
               ],
               "hours": 21.2,
-              "lemons": 9063
+              "lemons": 9087
             }
           ]
         },
@@ -447,19 +441,19 @@
                 "stages": [
                   {
                     "from": 40,
-                    "to": 42,
+                    "to": 43,
                     "mob": "Tortie",
                     "map": "Florina Road : Hot Sand",
                     "mapId": 10007040,
                     "expHour": 107400
                   },
                   {
-                    "from": 43,
+                    "from": 44,
                     "to": 46,
                     "mob": "Rafflesia",
                     "map": "Hidden Street : Hanging Gardens of Rot",
                     "mapId": 10006022,
-                    "expHour": 126300
+                    "expHour": 134600
                   },
                   {
                     "from": 47,
@@ -467,7 +461,7 @@
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 142800
+                    "expHour": 142200
                   },
                   {
                     "from": 49,
@@ -475,7 +469,7 @@
                     "mob": "Croco",
                     "map": "Warning Street : Dangerous Croko II",
                     "mapId": 10003094,
-                    "expHour": 146400
+                    "expHour": 145200
                   }
                 ],
                 "tryNext": {
@@ -569,8 +563,8 @@
                   "cozy": 1491
                 }
               ],
-              "hours": 35.7,
-              "lemons": 24221
+              "hours": 36.7,
+              "lemons": 24822
             }
           ]
         },
@@ -598,7 +592,7 @@
                     "mob": "Zombie Mushroom",
                     "map": "Dungeon : Ant Tunnel III",
                     "mapId": 10005062,
-                    "expHour": 129800
+                    "expHour": 129200
                   }
                 ],
                 "tryNext": {
@@ -678,8 +672,8 @@
                   "cozy": 1467
                 }
               ],
-              "hours": 22,
-              "lemons": 9454
+              "hours": 21,
+              "lemons": 8213
             },
             {
               "road": "qchaos",
@@ -794,131 +788,8 @@
                   "cozy": 1467
                 }
               ],
-              "hours": 22,
-              "lemons": 9447
-            },
-            {
-              "road": "xbucc",
-              "name": "Beam, then Meditation",
-              "credit": {
-                "parts": [
-                  {
-                    "text": "xBucc's I/L build",
-                    "link": "https://meowdb.com/msclassic/guides/il-wizard-class-guide"
-                  }
-                ]
-              },
-              "train": {
-                "stages": [
-                  {
-                    "from": 30,
-                    "to": 40,
-                    "mob": "Jr. Necki",
-                    "map": "Warning Street : Dangerous Croko I",
-                    "mapId": 10003093,
-                    "expHour": 76700
-                  }
-                ],
-                "tryNext": {
-                  "name": "Jr. Wraith",
-                  "level": 34,
-                  "map": "Kerning City Subway : Line 2 <Area 1>"
-                }
-              },
-              "ap": [
-                {
-                  "from": 31,
-                  "to": 38,
-                  "text": "5 INT"
-                },
-                {
-                  "from": 39,
-                  "to": 39,
-                  "text": "5 LUK, for a Wand at 40"
-                },
-                {
-                  "from": 40,
-                  "to": 40,
-                  "text": "5 INT"
-                }
-              ],
-              "points": [
-                {
-                  "from": 30,
-                  "to": 30,
-                  "id": 2201001,
-                  "target": 1,
-                  "text": "Teleport to 1 (1 point)"
-                },
-                {
-                  "from": 31,
-                  "to": 31,
-                  "id": 2200000,
-                  "target": 1,
-                  "text": "MP Eater to 1 (1 point)"
-                },
-                {
-                  "from": 31,
-                  "to": 31,
-                  "id": 2201003,
-                  "target": 1,
-                  "text": "Cold Beam to 1 (1 point)"
-                },
-                {
-                  "from": 31,
-                  "to": 31,
-                  "id": 2201004,
-                  "target": 1,
-                  "text": "Thunder Bolt to 1 (1 point)"
-                },
-                {
-                  "from": 32,
-                  "to": 40,
-                  "id": 2201003,
-                  "target": 28,
-                  "text": "Cold Beam to 28 (27 points)"
-                }
-              ],
-              "gear": [
-                {
-                  "slot": "Wand",
-                  "id": 1372004,
-                  "name": "Mithril Wand",
-                  "level": 30,
-                  "cozy": 653
-                },
-                {
-                  "slot": "Wand",
-                  "id": 1372006,
-                  "name": "Fairy Wand",
-                  "level": 40,
-                  "cozy": 655,
-                  "up": true
-                },
-                {
-                  "slot": "Hat",
-                  "id": 1002102,
-                  "name": "Steel Pride",
-                  "level": 30,
-                  "cozy": 810
-                },
-                {
-                  "slot": "Overall",
-                  "id": 1050012,
-                  "name": "Blue Wizard Robe",
-                  "level": 30,
-                  "cozy": 1107
-                },
-                {
-                  "slot": "Gloves",
-                  "id": 1082032,
-                  "name": "Blue Lutia",
-                  "level": 30,
-                  "cozy": 1467
-                }
-              ],
-              "hours": 22,
-              "lemons": 9429
+              "hours": 22.1,
+              "lemons": 9541
             }
           ]
         },
@@ -946,7 +817,7 @@
                     "mob": "Jr. Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 1>",
                     "mapId": 10003066,
-                    "expHour": 171700
+                    "expHour": 170600
                   },
                   {
                     "from": 45,
@@ -954,7 +825,7 @@
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 221300
+                    "expHour": 220700
                   }
                 ],
                 "tryNext": {
@@ -1035,7 +906,7 @@
                 }
               ],
               "hours": 36.5,
-              "lemons": 22012
+              "lemons": 22038
             },
             {
               "road": "qchaos",
@@ -1051,11 +922,27 @@
                 "stages": [
                   {
                     "from": 40,
+                    "to": 41,
+                    "mob": "Tortie",
+                    "map": "Florina Road : Hot Sand",
+                    "mapId": 10007040,
+                    "expHour": 98000
+                  },
+                  {
+                    "from": 42,
+                    "to": 43,
+                    "mob": "Fire Boar",
+                    "map": "Warning Street : The Burnt Land V",
+                    "mapId": 10004115,
+                    "expHour": 118000
+                  },
+                  {
+                    "from": 44,
                     "to": 46,
                     "mob": "Tortie",
                     "map": "Florina Road : Hot Sand",
                     "mapId": 10007040,
-                    "expHour": 100300
+                    "expHour": 125700
                   },
                   {
                     "from": 47,
@@ -1063,7 +950,7 @@
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 140500
+                    "expHour": 139300
                   },
                   {
                     "from": 50,
@@ -1071,7 +958,7 @@
                     "mob": "Duskmander",
                     "map": "Shallow Passage : Forbidden Entrance",
                     "mapId": 10006080,
-                    "expHour": 155800
+                    "expHour": 155200
                   }
                 ],
                 "tryNext": {
@@ -1166,131 +1053,7 @@
                 }
               ],
               "hours": 37.4,
-              "lemons": 20098
-            },
-            {
-              "road": "xbucc",
-              "name": "Beam, then Meditation",
-              "credit": {
-                "parts": [
-                  {
-                    "text": "xBucc's I/L build",
-                    "link": "https://meowdb.com/msclassic/guides/il-wizard-class-guide"
-                  }
-                ]
-              },
-              "train": {
-                "stages": [
-                  {
-                    "from": 40,
-                    "to": 45,
-                    "mob": "Jr. Wraith",
-                    "map": "Kerning City Subway : Line 2 <Area 1>",
-                    "mapId": 10003066,
-                    "expHour": 170600
-                  },
-                  {
-                    "from": 46,
-                    "to": 50,
-                    "mob": "Wraith",
-                    "map": "Kerning City Subway : Line 2 <Area 3>",
-                    "mapId": 10003068,
-                    "expHour": 195900
-                  }
-                ],
-                "tryNext": {
-                  "name": "Tortie",
-                  "level": 46,
-                  "map": "Florina Road : Hot Sand"
-                }
-              },
-              "ap": [
-                {
-                  "from": 41,
-                  "to": 46,
-                  "text": "5 INT"
-                },
-                {
-                  "from": 47,
-                  "to": 49,
-                  "text": "5 LUK, for a Cromi at 50"
-                },
-                {
-                  "from": 50,
-                  "to": 50,
-                  "text": "5 INT"
-                }
-              ],
-              "points": [
-                {
-                  "from": 41,
-                  "to": 41,
-                  "id": 2201003,
-                  "target": 30,
-                  "text": "Cold Beam to 30 (2 points)"
-                },
-                {
-                  "from": 41,
-                  "to": 42,
-                  "id": 2200000,
-                  "target": 3,
-                  "text": "MP Eater to 3 (2 points)"
-                },
-                {
-                  "from": 42,
-                  "to": 48,
-                  "id": 2201000,
-                  "target": 20,
-                  "text": "Meditation to 20 (20 points)"
-                },
-                {
-                  "from": 49,
-                  "to": 50,
-                  "id": 2201001,
-                  "target": 7,
-                  "text": "Teleport to 7 (6 points)"
-                }
-              ],
-              "gear": [
-                {
-                  "slot": "Wand",
-                  "id": 1372006,
-                  "name": "Fairy Wand",
-                  "level": 40,
-                  "cozy": 655
-                },
-                {
-                  "slot": "Wand",
-                  "id": 1372007,
-                  "name": "Cromi",
-                  "level": 50,
-                  "cozy": 656,
-                  "up": true
-                },
-                {
-                  "slot": "Hat",
-                  "id": 1002146,
-                  "name": "Brown Guiltian",
-                  "level": 40,
-                  "cozy": 854
-                },
-                {
-                  "slot": "Overall",
-                  "id": 1050025,
-                  "name": "Blue Starlight",
-                  "level": 40,
-                  "cozy": 1133
-                },
-                {
-                  "slot": "Gloves",
-                  "id": 1082056,
-                  "name": "Blue Arten",
-                  "level": 40,
-                  "cozy": 1491
-                }
-              ],
-              "hours": 35.4,
-              "lemons": 18889
+              "lemons": 20092
             }
           ]
         },
@@ -1536,8 +1299,8 @@
                   "cozy": 1467
                 }
               ],
-              "hours": 20.2,
-              "lemons": 9558
+              "hours": 20.3,
+              "lemons": 9634
             },
             {
               "road": "arrow",
@@ -1646,7 +1409,7 @@
                 }
               ],
               "hours": 20.7,
-              "lemons": 9330
+              "lemons": 9359
             },
             {
               "road": "meso",
@@ -1675,7 +1438,7 @@
                     "mob": "Zombie Mushroom",
                     "map": "Dungeon : Ant Tunnel III",
                     "mapId": 10005062,
-                    "expHour": 93200
+                    "expHour": 93800
                   },
                   {
                     "from": 35,
@@ -1841,7 +1604,7 @@
                 }
               ],
               "hours": 21.2,
-              "lemons": 9029
+              "lemons": 9089
             }
           ]
         },
@@ -1876,7 +1639,7 @@
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 131000
+                    "expHour": 134600
                   }
                 ],
                 "tryNext": {
@@ -1956,8 +1719,8 @@
                   "cozy": 1491
                 }
               ],
-              "hours": 41.3,
-              "lemons": 25785
+              "hours": 40.9,
+              "lemons": 19987
             },
             {
               "road": "heal",
@@ -1985,7 +1748,7 @@
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 174100
+                    "expHour": 174700
                   }
                 ],
                 "tryNext": {
@@ -2066,7 +1829,7 @@
                 }
               ],
               "hours": 36.7,
-              "lemons": 22330
+              "lemons": 22259
             },
             {
               "road": "arrow",
@@ -2094,7 +1857,7 @@
                     "mob": "Skeledog",
                     "map": "Victoria Road : Remains <Tomb> I",
                     "mapId": 10004134,
-                    "expHour": 116900
+                    "expHour": 115700
                   },
                   {
                     "from": 45,
@@ -2102,7 +1865,7 @@
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 123300
+                    "expHour": 124500
                   }
                 ],
                 "tryNext": {
@@ -2189,8 +1952,8 @@
                   "cozy": 1491
                 }
               ],
-              "hours": 38.7,
-              "lemons": 27250
+              "hours": 38.8,
+              "lemons": 27397
             },
             {
               "road": "meso",
@@ -2211,7 +1974,7 @@
                     "mob": "Jr. Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 1>",
                     "mapId": 10003066,
-                    "expHour": 106200
+                    "expHour": 105600
                   },
                   {
                     "from": 46,
@@ -2219,7 +1982,7 @@
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 115700
+                    "expHour": 115100
                   }
                 ],
                 "tryNext": {
@@ -2320,8 +2083,8 @@
                   "cozy": 1491
                 }
               ],
-              "hours": 41.8,
-              "lemons": 22897
+              "hours": 42.2,
+              "lemons": 20099
             }
           ]
         }
@@ -2332,10 +2095,6 @@
         "cleric": "They part at 30, when Teleport first takes Teleport to 20 and Heal first takes Heal to 30."
       },
       "pick": {
-        "il": [
-          "xbucc",
-          "beam"
-        ],
         "cleric": [
           "heal",
           "arrow"
