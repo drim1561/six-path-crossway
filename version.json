@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-02b",
-  "note": "Prices refreshed",
+  "version": "2026-12-02c",
+  "note": "A Christmas dock at the bottom and frosted glass windows, through New Year's Day",
   "past": [
+    {
+      "version": "2026-12-02b",
+      "note": "Prices refreshed"
+    },
     {
       "version": "2026-12-02a",
       "note": "Pickup lines now read on a 1280x720 game window"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-01b",
       "note": "Christmas window: snow on the ground and in the corners, no more lights over the words"
-    },
-    {
-      "version": "2026-12-01a",
-      "note": "Christmas dress: snow, lights, a tree and an elf on the top bar until January 1"
     }
   ]
 }

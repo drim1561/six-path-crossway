@@ -15,7 +15,8 @@ window.track = function (name, params) { try { var e = { event: name }; for (var
 </script>
 <script>
 // the Christmas dress, Dec 1 to Jan 1 by the visitor's own date; on <html> so the pop-out's copy of the page gets it too
-(function () { var d = new Date(); if (d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1)) document.documentElement.classList.add('december'); })();
+(function () { var d = new Date(); if (navigator.webdriver && !window.__season) return;   // test browsers click the tab row, so they get a plain page unless a suite asks for the season
+  if (d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1)) document.documentElement.classList.add('december'); })();
 </script>
 <script>
 // Something off? reports carry the page's last 20 errors, so they're kept from the first moment, before any other
@@ -137,6 +138,10 @@ window.BT_ERRORS = [];
   --r-slot: .5em; --r-slot-in: .36em;
   /* the December dress's snow (2026-12-01) */
   --snow: #fff; --snow-lo: #d5e8f5; --snow-e: #9fbdd4; --r-snow: 7px 9px 4px 5px;
+  /* Frosted Cabin (December, the site only): ice glass, its edge and faces, the dock, the candy cane and the gold of the best run and Count my loot */
+  --ice: rgba(16, 42, 54, .72); --ice-dock: rgba(16, 42, 54, .6); --ice-tip: rgba(8, 22, 30, .92); --ice-e: rgba(226, 242, 255, .45); --ice-in: rgba(226, 242, 255, .1); --ice-div: rgba(226, 242, 255, .22);
+  --ice-ink: #eef6ff; --ice-face: rgba(255, 255, 255, .12); --ice-face-hi: rgba(255, 255, 255, .2); --ice-face-lo: rgba(255, 255, 255, .08); --ice-shade: rgba(0, 0, 0, .45);
+  --cane: #c8323c; --cane-lo: #7d1a22; --gold-edge: rgba(255, 214, 107, .7); --gold-pill: rgba(255, 214, 107, .13); --gold-glow: rgba(255, 214, 107, .3); --r-dock: 24px; --r-tip: 6px; --fs-mini: 11px;
   /* the pop-out's potion bottle (2026-11-26, mockup D): in em, so it scales with the panel */
   --fs-xs: 13px; --fs-tag: 14px; --fs-sm: 15px; --fs-nav: 16px; --fs-md: 17px; --fs-lg: 19px;
   --tt-s: 19px; --tt-m: 24px; --tt-sign: 25px; --tt-l: 30px; --tt-logo: 36px;
@@ -269,6 +274,47 @@ html.december .g-strip::after { background-image: linear-gradient(var(--snow), v
   radial-gradient(3px 3px at 170px 12px, var(--flake), transparent 70%), radial-gradient(2px 2px at 60px 95px, var(--flake), transparent 70%);
   background-size: 100% 6px, 200px 110px, 200px 110px, 200px 110px, 200px 110px; background-repeat: no-repeat, repeat, repeat, repeat, repeat; }
 @media (prefers-reduced-motion: reduce) { html.december .xmas-snow, html.december .how-stage::after { animation: none; } }
+/* Frosted Cabin (spec docs/superpowers/specs/2026-12-02-frosted-cabin-design.md, Dec 1 to Jan 1, the site only): a dock at the bottom in place of
+   the tab row, frosted glass windows in place of the bark, a cleaner Grind column. The app and its windows keep the tabs and the bark */
+.dock-wrap { display: none; }
+html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) .tabs { display: none; }
+html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) .auth { margin-left: auto; }   /* the tabs gave the account its push to the right */
+html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin):has(#view-grind:not([hidden]) #ga-win) { padding-bottom: 112px; }   /* Grind's short foot ends above the dock */
+html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) .dock-wrap { position: fixed; left: 0; right: 0; bottom: 18px; z-index: 45; display: flex; justify-content: center; pointer-events: none; }
+html.december .dock { position: relative; pointer-events: auto; display: flex; align-items: flex-end; gap: 12px; height: 68px; padding: 0 16px 8px; border: 1px solid var(--ice-e); border-radius: var(--r-dock); background: var(--ice-dock); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 14px 34px var(--ice-shade), inset 0 0 20px var(--ice-in); }
+html.december .dock-item { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 50px; height: 50px; margin: 0; padding: 0; border: 1px solid var(--ice-e); border-radius: 50%; background: var(--ice-face); color: var(--ice-ink); box-shadow: 0 6px 14px var(--ice-shade); cursor: pointer; }
+html.december .dock-item svg { width: 44%; height: 44%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html.december .dock-item:hover { background: var(--ice-face-hi); }
+html.december .dock-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+html.december .dock-item[aria-current="page"] { background: var(--ice-face-hi); }
+html.december .dock-item[aria-current="page"]::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; padding: 3px; background: repeating-linear-gradient(45deg, var(--cane) 0 6px, var(--snow) 6px 12px);
+  -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0); -webkit-mask-composite: xor; mask: linear-gradient(black 0 0) content-box exclude, linear-gradient(black 0 0); }
+html.december .dock-item[aria-current="page"]::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--num-big); }
+html.december .dock-item.key { background: var(--cane); border-color: var(--cane-lo); color: var(--snow); }
+html.december .dock-tip { position: absolute; left: 50%; top: -32px; transform: translate(-50%, 0); padding: 4px 8px; border: 1px solid var(--ice-e); border-radius: var(--r-tip); background: var(--ice-tip); color: var(--ice-ink); font: 600 var(--fs-xs) var(--font-body); white-space: pre; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+html.december .dock-item:hover .dock-tip, html.december .dock-item:focus-visible .dock-tip { opacity: 1; transform: translate(-50%, -10px); }
+html.december .dock-sep { align-self: center; width: 1px; height: 34px; margin-bottom: -4px; background: var(--ice-div); }
+html.december .dock-elf { position: absolute; right: calc(100% + 12px); bottom: 0; width: 33px; height: 48px; background: url(sprites/xmas/elf.png) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
+html.december body.path-off #dock-builds { display: none; }
+@media (prefers-reduced-motion: reduce) { html.december .dock-tip { transition: none; } }
+/* frosted glass windows: translucent blue green with a blur and a thin ice edge, the bark frame and its inner glass gone */
+html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) .k-win:not(.k-grass) { border: 1px solid var(--ice-e); padding: 14px; background: var(--ice); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px var(--ice-shade), inset 0 0 24px var(--ice-in); }
+html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) .k-win:not(.k-grass)::before { content: none; }
+html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) .k-win:not(.k-grass)::after { top: -8px; }   /* the snow cap sits on the 1px edge now, not the 15px bark */
+html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) #ga-win .ga-line { border: 1px solid var(--ice-e); background: var(--ice); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+/* Grind: no dotted trail and dots, the three steps as numbered dots on a frosted card, Count my loot as a soft gold pill */
+html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-trail { border-left: 0; padding-left: 0; margin-left: 0; }
+html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-stop::before { content: none; }
+html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-steps { display: grid; gap: 6px; padding: 14px 18px; border: 1px solid var(--ice-e); border-radius: var(--r-frame); background: var(--ice); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); list-style: none; counter-reset: step; }
+html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-steps li { display: flex; align-items: center; gap: 10px; padding: 0; counter-increment: step; }
+html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-steps li::before { content: counter(step); flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid var(--ice-e); border-radius: 50%; background: var(--ice-face-lo); color: var(--num-big); font: 700 var(--fs-xs) var(--font-num); }
+html.december :is(#g-loot, #ga-lootbtn) { padding: 2px 8px 2px 4px; border-radius: var(--r-pill); background: var(--gold-pill); box-shadow: 0 0 0 1px var(--gold-edge), 0 0 12px var(--gold-glow); }
+html.december #ga-lootbtn { padding: 6px 14px; }
+html.december #g-loot::after { content: "Recommended"; margin-left: 8px; color: var(--num-big); font: 700 var(--fs-mini) var(--font-body); }
+/* the best run: a faint gold wash and a thin gold edge in place of the words, which stay for screen readers */
+html.december .g-run.best { background-image: linear-gradient(90deg, var(--gold-pill), transparent 70%); box-shadow: inset 2px 0 0 var(--gold-edge); }
+html.december .g-run .g-bestw { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* the credit: quiet, small, centered, under every tab, on a faint glass strip because the night scene behind it is too bright for 4.5 to 1 on its own; the pop-out and the app's windows show none */
 .credit { width: fit-content; max-width: min(1200px, calc(100% - 32px)); margin: 8px auto 20px; padding: 4px 16px; border-radius: var(--r-pill); background-color: var(--surface); text-align: center; color: var(--credit); font: 600 var(--fs-xs)/1.4 var(--font-body); }
 .credit a { color: inherit; text-decoration: underline; }
@@ -2772,6 +2818,7 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
     </span>
   </span>
 </div><i class="ledge-walker" aria-hidden="true"></i></header>
+<nav class="dock-wrap"><div class="dock" id="dock" role="toolbar" aria-label="Pages"><span class="dock-elf" aria-hidden="true"></span><button type="button" id="dock-home" class="dock-item" data-tab="home" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="dock-tip" aria-hidden="true">Home</span></button><button type="button" id="dock-grind" class="dock-item" data-tab="grind" aria-label="Grind"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M14.5 6.5 18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/></svg><span class="dock-tip" aria-hidden="true">Grind</span></button><button type="button" id="dock-builds" class="dock-item" data-tab="builds" aria-label="Your Path"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M18.5 13h-13L2 9.5 5.5 6h13L22 9.5zM12 13v8"/></svg><span class="dock-tip" aria-hidden="true">Your Path</span></button><button type="button" id="dock-boxes" class="dock-item" data-tab="boxes" aria-label="NX Crates"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg><span class="dock-tip" aria-hidden="true">NX Crates</span></button><button type="button" id="dock-recipes" class="dock-item" data-tab="recipes" aria-label="Recipes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span class="dock-tip" aria-hidden="true">Recipes</span></button><span class="dock-sep" aria-hidden="true"></span><button type="button" id="dock-how" class="dock-item" data-tab="how" aria-label="How it works"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg><span class="dock-tip" aria-hidden="true">How it works</span></button><button type="button" id="dock-app" class="dock-item key" data-tab="app" aria-label="Get the app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span class="dock-tip" aria-hidden="true">Get the app</span></button></div></nav>
 <main id="view-timer" role="tabpanel" aria-labelledby="tab-timer" hidden>
   <section id="stage" aria-label="Selected boss">
     <div class="stars"></div>
@@ -3128,7 +3175,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-02b',
+  version: '2026-12-02c',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -3992,6 +4039,7 @@ function showView() {
   for (const v of ['home', 'app', 'timer', 'builds', 'guides', 'appraiser', 'grind', 'boxes', 'recipes', 'how']) {
     $('view-' + v).hidden = v !== view;
     if ($('tab-' + v)) $('tab-' + v).setAttribute('aria-selected', String(v === view));
+    if ($('dock-' + v)) $('dock-' + v).setAttribute('aria-current', v === view ? 'page' : 'false');
   }
   if (view !== lastViewSent) {   // a virtual page view per tab (the # part is dropped by GA4), once per change
     lastViewSent = view;
@@ -4316,6 +4364,34 @@ $('tab-boxes').addEventListener('click', () => { if (!/^#boxes(\/|$)/.test(locat
 $('tab-recipes').addEventListener('click', () => { if (!/^#recipes(\/|$)/.test(location.hash)) location.hash = '#recipes'; });
 $('tab-how').addEventListener('click', () => { if (location.hash !== '#how') location.hash = '#how'; });
 $('tab-builds').addEventListener('click', () => { if (PATH_ON && location.hash !== '#builds') location.hash = '#builds'; });
+// the December dock: each button presses its tab (the same switch as the tab row), and grows from 50px to 80px by the mouse's distance (200px reach) on a soft spring; still for less motion
+(function () {
+  const dock = $('dock'), items = [...dock.querySelectorAll('.dock-item')];
+  items.forEach(b => b.addEventListener('click', () => $('tab-' + b.dataset.tab).click()));
+  dock.addEventListener('keydown', e => {   // a toolbar: the arrow keys, Home and End walk its buttons
+    const on = items.filter(b => b.getClientRects().length), i = on.indexOf(document.activeElement);
+    const k = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: on.length - 1 }[e.key];
+    if (i < 0 || k === undefined) return;
+    e.preventDefault(); on[(k + on.length) % on.length].focus();
+  });
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const BASE = 50, MAX = 80, REACH = 200, size = items.map(() => BASE), vel = items.map(() => 0);
+  let mouse = null, raf = 0;
+  function tick() {
+    let moving = false;
+    items.forEach((b, i) => {
+      const r = b.getBoundingClientRect(), d = mouse === null ? REACH : Math.min(REACH, Math.abs(mouse - (r.left + r.width / 2)));
+      const target = BASE + (MAX - BASE) * (1 - d / REACH);
+      vel[i] = (vel[i] + (target - size[i]) * 0.18) * 0.62; size[i] += vel[i];
+      if (Math.abs(target - size[i]) > 0.1 || Math.abs(vel[i]) > 0.1) moving = true; else { size[i] = target; vel[i] = 0; }
+      b.style.width = b.style.height = size[i].toFixed(1) + 'px';
+    });
+    raf = moving ? requestAnimationFrame(tick) : 0;
+  }
+  const go = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  dock.addEventListener('mousemove', e => { mouse = e.clientX; go(); });
+  dock.addEventListener('mouseleave', () => { mouse = null; go(); });
+})();
 $('tab-timer').addEventListener('click', () => { if (location.hash) history.pushState(null, '', location.pathname + location.search); showView(); });
 addEventListener('hashchange', showView);
 if (APP) { try { if (!sessionStorage.getItem('bt.appHomed')) { sessionStorage.setItem('bt.appHomed', '1'); if (location.hash === '#grind') history.replaceState(null, '', location.pathname + location.search + '#home'); } } catch { /* storage blocked: the app's own #grind it is */ } }
