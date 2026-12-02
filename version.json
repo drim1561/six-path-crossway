@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-01h",
-  "note": "Ideas sent through Report a problem now go to their own channel",
+  "version": "2026-12-01i",
+  "note": "NX Crates: the new Mystery Fashion Crate list for Dec 2 is in",
   "past": [
+    {
+      "version": "2026-12-01h",
+      "note": "Ideas sent through Report a problem now go to their own channel"
+    },
     {
       "version": "2026-12-01g",
       "note": "Runs that didn't reach your account are sent again after a reload and kept through sign out"
@@ -37,10 +41,6 @@
     {
       "version": "2026-11-30f",
       "note": "The download now says plainly that Nexon hasn't approved the app"
-    },
-    {
-      "version": "2026-11-30e",
-      "note": "NX Crates show mesos per 1,000 NX on each crate and tag the best value one on sale"
     }
   ]
 }
