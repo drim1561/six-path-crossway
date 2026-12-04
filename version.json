@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-04f",
-  "note": "Grind remembers your game window size, so it starts reading sooner",
+  "version": "2026-12-04g",
+  "note": "Fresher drop lists for scroll hunting, thanks to NiaMeowDB",
   "past": [
+    {
+      "version": "2026-12-04f",
+      "note": "Grind remembers your game window size, so it starts reading sooner"
+    },
     {
       "version": "2026-12-04e",
       "note": "My Deco now waits for you to open your Equipment window before it says Done"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-02a",
       "note": "Pickup lines now read on a 1280x720 game window"
-    },
-    {
-      "version": "2026-12-01i",
-      "note": "NX Crates: the new Mystery Fashion Crate list for Dec 2 is in"
     }
   ]
 }
