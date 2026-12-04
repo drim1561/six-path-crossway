@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-04c",
-  "note": "My Deco has its own tab on NX Crates, a table you can sort, and a New scan button",
+  "version": "2026-12-04d",
+  "note": "Small behind the scenes fix for Something off reports",
   "past": [
+    {
+      "version": "2026-12-04c",
+      "note": "My Deco has its own tab on NX Crates, a table you can sort, and a New scan button"
+    },
     {
       "version": "2026-12-04b",
       "note": "The Windows app shows the Christmas art on every page but Grind"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-01g",
       "note": "Runs that didn't reach your account are sent again after a reload and kept through sign out"
-    },
-    {
-      "version": "2026-12-01f",
-      "note": "Grind app: loot an hour beside the total, your priciest catch pinned in gold, and drops you've seen"
     }
   ]
 }

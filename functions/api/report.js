@@ -51,9 +51,11 @@ export async function whoIs(token, fetchFn) {
   try {
     const r = await fetchFn(SUPABASE_URL + '/auth/v1/user', { headers: { apikey: SUPABASE_ANON_KEY, authorization: 'Bearer ' + token } });
     if (!r.ok) return null;
-    const m = (await r.json()).user_metadata || {};
+    // the Discord identity, never user_metadata: a player can write that one themselves
+    const id = ((await r.json()).identities || []).find(i => i.provider === 'discord');
+    const m = (id && id.identity_data) || {};
     const name = (m.custom_claims && m.custom_claims.global_name) || m.full_name || m.name;
-    return name ? { name: String(name), discordId: m.provider_id || m.sub || null } : null;
+    return name ? { name: String(name), discordId: id.id || m.provider_id || m.sub || null } : null;
   } catch (e) { return null; }
 }
 
