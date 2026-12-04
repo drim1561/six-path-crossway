@@ -1,15 +1,15 @@
 {
-  "version": "1.0.4",
-  "notes": "A new app icon: a cream 6 on amber with moss on top",
-  "pub_date": "2026-11-30T10:31:09.438Z",
+  "version": "1.0.5",
+  "notes": "Safety fixes behind the scenes",
+  "pub_date": "2026-12-04T07:13:54.204Z",
   "platforms": {
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUh0enJDb3QvdjJxUllWeU9HcmxyajNqUmlTeUpwaFc4aXpYL1I4RFlQTU12clA1WjBGQ0JDMDZmS3g4a1BuUHE0MTJvSjVmTlJCQndLZ21OUWk2WVFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MDM0NjY5CWZpbGU6U2l4UGF0aE92ZXJsYXlfMS4wLjRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC40CjFrQkFIZ3JVUXJTdXB2ZWx0MlhNeEF0R0o5NE1DZHJtTEpiWlpCQ2NpR2s1Y0pQSjFyNytqczczK0VteGdWVDVoYStyM1hzSVVmS3ZEWjZqdExzdENnPT0K",
-      "url": "https://sixpathcrossway.pages.dev/app/SixPathOverlay_1.0.4_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUFmWU9YMks3dk5WZ3J3cC9CblA2VnZrallibGZ1bGZRMW1rZEZ2K1JqNWw1RkQvMXJnRDZkSlVhU1dVWXdwL1RLYldZNkc2ZFNXaXNnTXhRZGFicndNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzY4NDM0CWZpbGU6U2l4UGF0aE92ZXJsYXlfMS4wLjVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC41CjJzWVYzY1NzcmRJaS9wK1l4cDM0c3VXNHNaeXRxMEtFY0QyNlJvY1YvbUs0b1RIdlFKcGpnNWhQQW9GMlZ3WnRUUzRJQ3pwY2pnUTI3ZTV1YTUzTkFnPT0K",
+      "url": "https://sixpathcrossway.pages.dev/app/SixPathOverlay_1.0.5_x64-setup.exe"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUh0enJDb3QvdjJxUllWeU9HcmxyajNqUmlTeUpwaFc4aXpYL1I4RFlQTU12clA1WjBGQ0JDMDZmS3g4a1BuUHE0MTJvSjVmTlJCQndLZ21OUWk2WVFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MDM0NjY5CWZpbGU6U2l4UGF0aE92ZXJsYXlfMS4wLjRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC40CjFrQkFIZ3JVUXJTdXB2ZWx0MlhNeEF0R0o5NE1DZHJtTEpiWlpCQ2NpR2s1Y0pQSjFyNytqczczK0VteGdWVDVoYStyM1hzSVVmS3ZEWjZqdExzdENnPT0K",
-      "url": "https://sixpathcrossway.pages.dev/app/SixPathOverlay_1.0.4_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUFmWU9YMks3dk5WZ3J3cC9CblA2VnZrallibGZ1bGZRMW1rZEZ2K1JqNWw1RkQvMXJnRDZkSlVhU1dVWXdwL1RLYldZNkc2ZFNXaXNnTXhRZGFicndNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzY4NDM0CWZpbGU6U2l4UGF0aE92ZXJsYXlfMS4wLjVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC41CjJzWVYzY1NzcmRJaS9wK1l4cDM0c3VXNHNaeXRxMEtFY0QyNlJvY1YvbUs0b1RIdlFKcGpnNWhQQW9GMlZ3WnRUUzRJQ3pwY2pnUTI3ZTV1YTUzTkFnPT0K",
+      "url": "https://sixpathcrossway.pages.dev/app/SixPathOverlay_1.0.5_x64-setup.exe"
     }
   }
 }
