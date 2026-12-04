@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-04g",
-  "note": "Fresher drop lists for scroll hunting, thanks to NiaMeowDB",
+  "version": "2026-12-04h",
+  "note": "Prices updated from Cozy Markets, Dec 3",
   "past": [
+    {
+      "version": "2026-12-04g",
+      "note": "Fresher drop lists for scroll hunting, thanks to NiaMeowDB"
+    },
     {
       "version": "2026-12-04f",
       "note": "Grind remembers your game window size, so it starts reading sooner"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-02b",
       "note": "Prices refreshed"
-    },
-    {
-      "version": "2026-12-02a",
-      "note": "Pickup lines now read on a 1280x720 game window"
     }
   ]
 }
