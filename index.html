@@ -275,7 +275,7 @@ html.december .g-strip::after { background-image: linear-gradient(var(--snow), v
   background-size: 100% 6px, 200px 110px, 200px 110px, 200px 110px, 200px 110px; background-repeat: no-repeat, repeat, repeat, repeat, repeat; }
 @media (prefers-reduced-motion: reduce) { html.december .xmas-snow, html.december .how-stage::after { animation: none; } }
 /* Frosted Cabin (spec docs/superpowers/specs/2026-12-02-frosted-cabin-design.md, Dec 1 to Jan 1, the site only): a dock at the bottom in place of
-   the tab row, frosted glass windows in place of the bark, a cleaner Grind column. The app and its windows keep the tabs and the bark */
+   the tab row, frosted glass windows in place of the bark, a cleaner Grind column. The app gets the glass and the Grind column but keeps its tabs; its pop-out windows keep the bark */
 .dock-wrap { display: none; }
 html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) .tabs { display: none; }
 html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) .auth { margin-left: auto; }   /* the tabs gave the account its push to the right */
@@ -298,17 +298,17 @@ html.december .dock-elf { position: absolute; right: calc(100% + 12px); bottom: 
 html.december body.path-off #dock-builds { display: none; }
 @media (prefers-reduced-motion: reduce) { html.december .dock-tip { transition: none; } }
 /* frosted glass windows: translucent blue green with a blur and a thin ice edge, the bark frame and its inner glass gone */
-html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) .k-win:not(.k-grass) { border: 1px solid var(--ice-e); padding: 14px; background: var(--ice); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) .k-win:not(.k-grass) { border: 1px solid var(--ice-e); padding: 14px; background: var(--ice); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   box-shadow: 0 10px 30px var(--ice-shade), inset 0 0 24px var(--ice-in); }
-html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) .k-win:not(.k-grass)::before { content: none; }
-html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) .k-win:not(.k-grass)::after { top: -8px; }   /* the snow cap sits on the 1px edge now, not the 15px bark */
-html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) #ga-win .ga-line { border: 1px solid var(--ice-e); background: var(--ice); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) .k-win:not(.k-grass)::before { content: none; }
+html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) .k-win:not(.k-grass)::after { top: -8px; }   /* the snow cap sits on the 1px edge now, not the 15px bark */
+html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #ga-win .ga-line { border: 1px solid var(--ice-e); background: var(--ice); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 /* Grind: no dotted trail and dots, the three steps as numbered dots on a frosted card, Count my loot as a soft gold pill */
-html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-trail { border-left: 0; padding-left: 0; margin-left: 0; }
-html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-stop::before { content: none; }
-html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-steps { display: grid; gap: 6px; padding: 14px 18px; border: 1px solid var(--ice-e); border-radius: var(--r-frame); background: var(--ice); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); list-style: none; counter-reset: step; }
-html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-steps li { display: flex; align-items: center; gap: 10px; padding: 0; counter-increment: step; }
-html.december body:not(.in-app, .only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-steps li::before { content: counter(step); flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid var(--ice-e); border-radius: 50%; background: var(--ice-face-lo); color: var(--num-big); font: 700 var(--fs-xs) var(--font-num); }
+html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-trail { border-left: 0; padding-left: 0; margin-left: 0; }
+html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-stop::before { content: none; }
+html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-steps { display: grid; gap: 6px; padding: 14px 18px; border: 1px solid var(--ice-e); border-radius: var(--r-frame); background: var(--ice); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); list-style: none; counter-reset: step; }
+html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-steps li { display: flex; align-items: center; gap: 10px; padding: 0; counter-increment: step; }
+html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-steps li::before { content: counter(step); flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid var(--ice-e); border-radius: 50%; background: var(--ice-face-lo); color: var(--num-big); font: 700 var(--fs-xs) var(--font-num); }
 html.december :is(#g-loot, #ga-lootbtn) { padding: 2px 8px 2px 4px; border-radius: var(--r-pill); background: var(--gold-pill); box-shadow: 0 0 0 1px var(--gold-edge), 0 0 12px var(--gold-glow); }
 html.december #ga-lootbtn { padding: 6px 14px; }
 html.december #g-loot::after { content: "Recommended"; margin-left: 8px; color: var(--num-big); font: 700 var(--fs-mini) var(--font-body); }
@@ -3175,7 +3175,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-02c',
+  version: '2026-12-03a',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

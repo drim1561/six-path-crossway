@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-02c",
-  "note": "A Christmas dock at the bottom and frosted glass windows, through New Year's Day",
+  "version": "2026-12-03a",
+  "note": "The Windows app gets the frosted glass windows and the clean Grind steps for December",
   "past": [
+    {
+      "version": "2026-12-02c",
+      "note": "A Christmas dock at the bottom and frosted glass windows, through New Year's Day"
+    },
     {
       "version": "2026-12-02b",
       "note": "Prices refreshed"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-01c",
       "note": "Snow on the ground in the app too"
-    },
-    {
-      "version": "2026-12-01b",
-      "note": "Christmas window: snow on the ground and in the corners, no more lights over the words"
     }
   ]
 }
