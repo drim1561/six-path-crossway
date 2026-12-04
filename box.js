@@ -5,7 +5,7 @@
 // orderCrates, popView, mount, mes }.
 (function () {
   'use strict';
-  var CRATE_KEY = 'box-crate-v1', ROUND_KEY = 'box-round-v1', OFF_KEY = 'box-off-v1';
+  var CRATE_KEY = 'box-crate-v1', SUB_KEY = 'box-sub-v1', ROUND_KEY = 'box-round-v1', OFF_KEY = 'box-off-v1';
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var fmt = function (n) { return Math.round(n).toLocaleString('en-US'); };
   var day = function (ms) { return new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
@@ -27,6 +27,14 @@
   // Rows come with a Done button beside the title. over: the round is finished, so only its foot stays, with a line
   // asking for the next crate (the window with no Grind run, one pop-out 2026-11-26). close: a Close button too, for the
   // app's overlay while Grind's panel, which has the overlay's own close, is not in it
+  // the window over the game during a My Deco scan (2026-12-04): one line saying where the scan is, the items so far
+  function decoPopView(st, close, on) {
+    var n = st && st.say !== 'done' && st.n ? st.n : 0;
+    return '<div class="bx-pop-top"><h3 class="bx-pop-h">My Deco</h3>' +
+      (close ? '<button type="button" class="k-btn sm" id="bx-pop-x" title="Stop sharing and close">Close</button>' : '') + '</div>' +
+      '<p class="bx-pop-line" role="status">' + esc(st ? window.MyDeco.statusText(st) : on ? 'Open your bag on the Deco tab.' : 'Share the game to start.') + '</p>' +
+      (n ? '<p class="bx-pop-wait">' + n + (n === 1 ? ' item' : ' items') + ' so far</p>' : '');
+  }
   function popView(pulls, c, missed, over, close, pick) {
     var byId = {};
     (c ? c.items : []).forEach(function (i) { byId[i.id] = i; });
@@ -81,6 +89,11 @@
   var TRANSIENT = ['Could not save that. Try again.', 'Could not undo that. Try again.', 'Your log did not load. Reload the page to try again.'].concat(SERVER);
   var SHELL =
     '<div class="bx">' +
+    // Crates and My Deco (2026-12-04): the tabs show once My Deco is set up (readSetup)
+    '<div class="b-dtabs bx-sub" id="bx-sub" role="tablist" aria-label="NX Crates" hidden>' +
+      '<button type="button" role="tab" id="bx-tab-crates" data-sub="crates" aria-controls="bx-panel" aria-selected="true">Crates</button>' +
+      '<button type="button" role="tab" id="bx-tab-deco" data-sub="deco" aria-controls="bx-deco" aria-selected="false">My Deco</button></div>' +
+    '<div class="bx-panel" id="bx-panel" role="tabpanel" aria-labelledby="bx-tab-crates">' +
     '<div class="bx-top"><h2>NX Crates</h2><p>Log what your crates give you and see what it was worth.</p></div>' +
     '<div class="bx-crates" id="bx-crates" role="group" aria-label="Crate"></div>' +
     '<div class="bx-info"><p id="bx-info"></p><p id="bx-nx" hidden></p><p id="bx-trend" hidden></p></div>' +
@@ -94,7 +107,6 @@
         '<span class="bx-units" id="bx-cost-unit" role="group" aria-label="Unit"></span><span class="bx-picks" id="bx-cost-picks" role="group" aria-label="Crate price"></span></div>' +
         '<p class="bx-bad" id="bx-cost-bad" role="alert" hidden></p></div></div>' +
       '<div class="bx-donebar" id="bx-donebar"></div></section>' +
-    '<section class="bx-deco" id="bx-deco" hidden></section>' +
     '<section class="bx-past" id="bx-past" hidden><h3>Past rounds</h3>' +
       '<div class="bx-views" id="bx-past-view" role="group" aria-label="View"></div><p class="bx-past-head" id="bx-past-head"></p>' +
       '<div id="bx-past-list"></div><div class="bx-morerow" id="bx-morerow"></div></section>' +
@@ -106,6 +118,8 @@
     '<p>When a day is too thin, the last 3 days or the week.</p>' +
     '<p>When nothing sold, the listed price, shown as estimated. Cozy remakes them every 6 hours.</p></details></div>' +
     '<p class="bx-foot">Rates from Nexon\'s rate pages, pictures from the game\'s own files. Your log is kept with your Discord sign in.</p>' +
+    '</div>' +
+    '<section class="bx-deco" id="bx-deco" role="tabpanel" aria-labelledby="bx-tab-deco" hidden></section>' +
     '</div>';
 
   function mount(root, o) {
@@ -123,6 +137,15 @@
     var rd = function (k) { try { return store.get(k); } catch (e) { return null; } };
     var wr = function (k, v) { try { store.set(k, v); } catch (e) { /* this visit only */ } };
     var drop = function (k) { try { if (store.remove) store.remove(k); else store.set(k, ''); } catch (e) { /* this visit only */ } };
+
+    // Crates or My Deco, the open one remembered on the device
+    function sub(k) {
+      if (!$('bx-sub') || $('bx-sub').hidden) return;
+      $('bx-panel').hidden = k === 'deco'; $('bx-deco').hidden = k !== 'deco';
+      $('bx-tab-crates').setAttribute('aria-selected', String(k !== 'deco')); $('bx-tab-deco').setAttribute('aria-selected', String(k === 'deco'));
+      wr(SUB_KEY, k);
+    }
+    root.querySelector('#bx-sub').addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-sub]'); if (b) sub(b.getAttribute('data-sub')); });
 
     // ---------- what this device remembers ----------
     var state = { crate: byKey.has(rd(CRATE_KEY)) ? rd(CRATE_KEY) : ordered[0].key };
@@ -649,6 +672,7 @@
       });
     }
     function show(key) {
+      if (key) { wr(SUB_KEY, 'crates'); sub('crates'); }   // a link to a crate opens Crates, also before the tabs show
       var k = resolve(key);
       if (k === state.crate) return;
       state.crate = k; saveCrate(); render(); scrollStrip();
@@ -748,18 +772,20 @@
     // five minutes); crates alone wait for Done. Closing the
     // window: with Grind sharing nothing here changes; crates alone, the share stops and the round is finished as Done.
     // pulled: the round a pull was read into during this share. last: that round once finished. mine: opened for crates alone
-    var P = null, canPop = false, QUIET = +o.quiet > 0 ? +o.quiet : 300000;
-    var pop = { el: null, up: false, failed: false, pulled: null, last: null, mine: false, html: '', leaving: false, quiet: 0 };
+    var P = null, canPop = false, QUIET = +o.quiet > 0 ? +o.quiet : 300000, DONE_MS = +o.decoDone > 0 ? +o.decoDone : 3000;
+    var pop = { el: null, up: false, failed: false, pulled: null, last: null, mine: false, html: '', leaving: false, quiet: 0, deco: false };
     var taken = function () { return !!round && pop.pulled === round.round && roundPulls().length > 0; };
     function drawPop() {
       if (!P || !pop.el || !P.isOpen()) { pop.up = false; return; }
       if (pop.mine && P.grinding()) pop.mine = false;   // Grind joined: the window is Grind's from here on
-      // mine: opened for crates alone, so it has the rows from the start, while the browser still asks for the game
-      var on = (read.on || pop.mine) && (taken() || !P.grinding());
+      // mine: opened for crates alone, so it has the rows from the start, while the browser still asks for the game.
+      // pop.deco: a My Deco scan, which takes the window until it's done
+      var scanning = pop.deco && (read.on || pop.mine);
+      var on = scanning || ((read.on || pop.mine) && (taken() || !P.grinding()));
       if (!on) { if (pop.up) { pop.up = false; P.hide(); } return; }
       // the app's overlay has no frame: without Grind's panel in it, the rows carry its Close
       var x = !!o.app && !P.grinding();
-      var h = taken() ? popView(roundPulls(), byKey.get(round.crate), read.missed, false, x, (picked() || {}).id)
+      var h = scanning ? decoPopView(deco && deco.status(), x, read.on) : taken() ? popView(roundPulls(), byKey.get(round.crate), read.missed, false, x, (picked() || {}).id)
         : pop.last ? popView(pop.last.pulls, byKey.get(pop.last.crate), 0, true, x)
         : popView([], byKey.get(state.crate), read.missed, false, x);
       var body = pop.el.firstChild;
@@ -787,7 +813,7 @@
     }
     // the player closed the window
     function popGone() {
-      pop.up = false; pop.mine = false; pop.html = '';
+      pop.up = false; pop.mine = false; pop.html = ''; pop.deco = false;
       if (pop.el) pop.el.firstChild.innerHTML = '';
       if (P.grinding() || !read.on) { popButton(); return; }
       if (read.share) read.share.stop();   // crates alone: the share ends with it, and the round below (onState)
@@ -852,9 +878,30 @@
       $('bx-read').hidden = false;
       // My Deco (deco.js): reads the bag's Deco tab off the same share; its button starts the share without the pop-out
       if (o.deco && window.MyDeco) {
-        $('bx-deco').hidden = false;
+        $('bx-sub').hidden = false;
+        sub(rd(SUB_KEY) === 'deco' ? 'deco' : 'crates');
+        // a scan click opens the window over the game (in the click, as Start opening does on the site) and starts the
+        // share unless it's on; the window shows the scan's line until it's done, then goes after a moment
         deco = window.MyDeco.mount($('bx-deco'), { crates: CRATES, priceOf: priceFor, store: store, deps: o.deco,
-          start: function () { var b = $('bx-share'); if (!b || read.on) return; read.decoStart = true; try { b.click(); } finally { read.decoStart = false; } } });
+          canStart: function () { if (session) return true; sub('crates'); signPrompt(); return false; },
+          start: function () {
+            pop.deco = !!canPop;
+            if (canPop && !o.app && !P.isOpen()) openPop(); else drawPop();
+            var b = $('bx-share'); if (!b || read.on) return;
+            read.decoShare = true; read.decoStart = true; try { b.click(); } finally { read.decoStart = false; }
+          },
+          stop: function () { if (read.share && read.on) read.share.stop(); },
+          onStatus: function (st) {
+            drawPop();
+            if (!st || st.say !== 'done' || !pop.deco) return;
+            setTimeout(function () {
+              var d = deco && deco.status();
+              if (!pop.deco || !d || d.say !== 'done') return;
+              pop.deco = false;
+              // a share the scan started ends with it; one already going (crates, Grind) only gets its window back
+              if (read.decoShare && read.on && !taken() && !P.grinding()) read.share.stop(); else drawPop();
+            }, DONE_MS);
+          } });
       }
       readNote();
       read.share = dep.capture($('bx-read-bar'), { prefix: 'bx-', raw: true, limit: 0, keepWhenHidden: true, full: true, drop: false, every: 200,
@@ -881,6 +928,7 @@
           // click would be left over the screen when the game isn't running)
           if (read.on && app && canPop && !P.isOpen()) openPop();
           if (!read.on) {
+            pop.deco = false; read.decoShare = false;
             // crates alone: the share is over, so a round the reader filled is finished as Done (the page itself
             // closing leaves it open). With Grind sharing the round stays open on the tab. The game going away ends the
             // share for Grind too, whichever of the two hears it first, so that counts as alone
@@ -891,6 +939,8 @@
           }
           popButton();
         } });
+      // a share started from Start opening isn't the scan's, so a scan reaching done leaves it going
+      $('bx-read-bar').addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#bx-share') && !read.decoStart) read.decoShare = false; }, true);
       // Start opening: on the site the window opens in the same click that asks for the game (signed out, only the sign
       // in shows); in the app the overlay opens once sharing (onState)
       if (canPop) {

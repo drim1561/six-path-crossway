@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-04b",
-  "note": "The Windows app shows the Christmas art on every page but Grind",
+  "version": "2026-12-04c",
+  "note": "My Deco has its own tab on NX Crates, a table you can sort, and a New scan button",
   "past": [
+    {
+      "version": "2026-12-04b",
+      "note": "The Windows app shows the Christmas art on every page but Grind"
+    },
     {
       "version": "2026-12-04a",
       "note": "The December dock moved to the top bar, with every name showing, on the site and in the app"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-01f",
       "note": "Grind app: loot an hour beside the total, your priciest catch pinned in gold, and drops you've seen"
-    },
-    {
-      "version": "2026-12-01e",
-      "note": "Drops here shows one monster at a time, Layout flips on one click, and your party share has its own number"
     }
   ]
 }

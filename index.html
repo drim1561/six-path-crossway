@@ -2124,6 +2124,9 @@ a.cozy:hover { border-color: var(--muted); }
    faint --at-line under each, no boxes */
 #view-boxes { max-width: 720px; width: calc(100% - 2 * var(--gap)); margin: 28px auto 40px; padding: 0; }
 #view-boxes .bx { display: grid; gap: var(--gap); min-width: 0; }
+/* Crates and My Deco: the Crates panel lays out as part of .bx */
+#view-boxes .bx-panel:not([hidden]) { display: contents; }
+#view-boxes .bx-sub[hidden] { display: none; }
 #view-boxes .bx-top { display: grid; gap: 4px; }
 #view-boxes h2 { margin: 0; font: 400 var(--tt-logo) / 1.15 var(--font-title); color: var(--ink); }
 #view-boxes .bx-top p { margin: 0; color: var(--muted); font-size: var(--fs-md); }
@@ -2146,6 +2149,7 @@ a.cozy:hover { border-color: var(--muted); }
 .bx-guest .bx-pop { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 .bx-guest .bx-pop-top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .bx-guest .bx-pop-h { flex: 1 1 0; margin: 0; min-width: 0; font: 400 var(--fs-lg) var(--font-title); color: var(--ink); }
+.bx-guest .bx-pop-line { margin: 0; font-weight: 700; color: var(--lime); }
 .bx-guest .bx-pop-rows { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-flow: column wrap; align-content: flex-start; column-gap: 24px; }
 .bx-guest .bx-pop-r { width: 100%; box-sizing: border-box; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0 0; margin-top: 12px; border-top: 1px solid var(--at-line); }
 .bx-guest .bx-pop-r:first-child { padding-top: 0; margin-top: 0; border-top: 0; }
@@ -2247,16 +2251,31 @@ a.cozy:hover { border-color: var(--muted); }
 #view-boxes .bx-dchip .num { font: 600 var(--n-m, var(--n-s)) var(--font-num); color: var(--num); }
 #view-boxes .bx-dchip.all .num { color: var(--num-big); }
 #view-boxes .bx-dchip .n { color: var(--muted); font: 400 var(--fs-xs) var(--font-body); }
-#view-boxes .bx-dlist { display: grid; }
-#view-boxes .bx-dr { display: grid; grid-template-columns: 32px 1fr auto 64px; align-items: center; gap: var(--gap); padding: 6px 0; border-bottom: 1px solid var(--at-line); }
-#view-boxes .bx-dr img, #view-boxes .bx-dr i { width: 32px; height: 32px; image-rendering: pixelated; }
-#view-boxes .bx-dr .mid { display: grid; min-width: 0; }
-#view-boxes .bx-dr .name { font: 700 var(--fs-md) var(--font-body); color: var(--ink); overflow-wrap: anywhere; }
-#view-boxes .bx-dr .made { color: var(--muted); font-size: var(--fs-xs); }
-#view-boxes .bx-dr .num { font: 600 var(--n-s) var(--font-num); color: var(--num); text-align: right; }
-#view-boxes .bx-dr .bx-dquick { color: var(--lime); font-weight: 700; white-space: nowrap; }
-#view-boxes .bx-dr .bx-dmove { margin: 0; justify-content: center; padding-inline: 0; }
-#view-boxes .bx-dbar { display: flex; }
+/* My Deco's table: the page scrolls, the heads stick; the picture leads each row */
+#view-boxes .bx-dtable { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+#view-boxes .bx-dtable th { position: sticky; top: 0; z-index: 1; padding: 6px 8px; background: var(--surface); border-bottom: 1px solid var(--mint-line); text-align: left; white-space: nowrap; }
+#view-boxes .bx-dtable th button { margin: 0; padding: 0; background: none; border: 0; color: var(--muted); font: 600 var(--fs-sm) var(--font-body); cursor: pointer; }
+#view-boxes .bx-dtable th button:hover, #view-boxes .bx-dtable th[aria-sort] button { color: var(--lime); }
+#view-boxes .bx-dtable th button:focus-visible { outline: 2px solid var(--lime-hi); outline-offset: 2px; }
+#view-boxes .bx-dtable th { color: var(--muted); font-weight: 600; }
+#view-boxes .bx-dtable td { padding: 6px 8px; border-bottom: 1px solid var(--at-line); vertical-align: middle; color: var(--ink); }
+#view-boxes .bx-dtable .num { text-align: right; font: 600 var(--n-s) var(--font-num); color: var(--num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#view-boxes .bx-dtable th.num { font: inherit; color: inherit; }
+#view-boxes .bx-ditem { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 10px; }
+#view-boxes .bx-ditem img, #view-boxes .bx-ditem i { width: 32px; height: 32px; image-rendering: pixelated; }
+#view-boxes .bx-ditem .mid { display: grid; min-width: 0; }
+#view-boxes .bx-ditem .name { font: 700 var(--fs-md) var(--font-body); color: var(--ink); overflow-wrap: anywhere; }
+#view-boxes .bx-ditem .made { color: var(--muted); font-size: var(--fs-xs); }
+#view-boxes .bx-dquick { color: var(--lime); font-weight: 700; white-space: nowrap; }
+#view-boxes .bx-dalso, #view-boxes .bx-dstate { color: var(--muted); }
+#view-boxes .bx-dact { width: 64px; text-align: right; }
+#view-boxes .bx-dmove { margin: 0; justify-content: center; }
+#view-boxes .bx-dsr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#view-boxes .bx-dbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#view-boxes .bx-dbar .k-btn { margin: 0; }
+#view-boxes .bx-dask { color: var(--ink); font-weight: 700; }
+#view-boxes .bx-dstatus { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+#view-boxes .bx-dstatus b { color: var(--lime); font-size: var(--fs-md); }
 #view-boxes .bx-morerow { display: flex; justify-content: center; }
 #view-boxes .bx-price { font: 600 var(--n-s) var(--font-num); color: var(--num); background: none; border: 0; padding: 2px 4px; cursor: pointer; min-width: 4ch; text-align: right; border-radius: var(--r-card); }
 #view-boxes .bx-price:hover, #view-boxes .bx-price:focus-visible { background: var(--at-line); }
@@ -3176,7 +3195,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-04b',
+  version: '2026-12-04c',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
