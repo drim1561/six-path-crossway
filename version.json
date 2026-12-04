@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-04e",
-  "note": "My Deco now waits for you to open your Equipment window before it says Done",
+  "version": "2026-12-04f",
+  "note": "Grind remembers your game window size, so it starts reading sooner",
   "past": [
+    {
+      "version": "2026-12-04e",
+      "note": "My Deco now waits for you to open your Equipment window before it says Done"
+    },
     {
       "version": "2026-12-04d",
       "note": "Small behind the scenes fix for Something off reports"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-01i",
       "note": "NX Crates: the new Mystery Fashion Crate list for Dec 2 is in"
-    },
-    {
-      "version": "2026-12-01h",
-      "note": "Ideas sent through Report a problem now go to their own channel"
     }
   ]
 }

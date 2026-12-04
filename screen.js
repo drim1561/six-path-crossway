@@ -336,7 +336,10 @@ const LEVEL = 0.8, DIGIT = 0.85, NEXT = 0.8, ROUGH = 0.45;
 
 // { s, sc, score, countScore }: s for the level boxes, sc for the count digits (a pixel of rounding apart at these sizes).
 // First guess the window height / 768, then the EXP digit height; find a level box there and fine tune on that spot.
-function measure(src, line, frameH) {
+// known: the size measured last time on a share this size ({ s, dx, dy }, which grind.js keeps), checked before the search.
+function measure(src, line, frameH, known) {
+  const quick = known && measureKnown(src, line, known);
+  if (quick) return quick;
   let top = { s: 0, score: -1 };
   const tries = [];
   // A windowed game at 1366x768 or smaller draws at exactly 1:1 (Rimmah's shots of every resolution, 2026-11-13), but its
@@ -396,8 +399,30 @@ function measure(src, line, frameH) {
   }
   // a thin 1 matches at almost any size, so the fine tune above can settle too small and miss the digit beside it (level 51
   // read as 1). The counts are many digits and a truer measure, so when they read well the level uses their stretch too
-  if (out.score >= LEVEL && out.countScore >= COUNTS_OK) out.s = out.sc;
+  if (out.score >= LEVEL && out.countScore >= COUNTS_OK) {
+    out.s = out.sc;
+    // what the quick check sees on this frame is what it will look for next time (and its grid saves the first count read)
+    const v = measureKnown(src, line, { s: out.s, dx: out.lx - atX(line, out.s), dy: out.ly - line.y });
+    if (v) { out.known = v.known; out.grid = v.grid; }
+  }
   return out;
+}
+// A remembered size has to fit twice: a level digit where it was, and counts that read, since a wrong stretch can score
+// high on the level digits alone. Both as well as when it was measured (a size 6% off still read res-1920x1080-window's
+// level at 0.87 and its counts at 0.86) and the slots as far apart. Anything less is null, and measure searches in full
+function measureKnown(src, line, k) {
+  if (!(k.s > 0)) return null;
+  const set = setAt('level', k.s), t0 = set['0'], lx = atX(line, k.s) + k.dx, ly = line.y + k.dy;
+  const img = region(src, lx - 2 * t0.w - 4, ly - 4, 5 * t0.w + 8, t0.h + 8), lv = levelIn(img, set, t0);
+  if (!lv.ok) return null;
+  const m = { s: k.s, sc: k.s, score: lv.score, countScore: COUNTS_OK, lx: img.x + lv.x, ly: img.y + lv.y, grid: null };
+  const counts = readCounts(src, line, m);
+  if (!counts.length) return null;
+  m.countScore = counts.reduce((p, q) => p + q.score, 0) / counts.length;
+  const { px, py } = m.grid, far = (p, q) => Math.abs(p - q) > Math.max(1, q * 0.02);
+  if (k.lv != null && (lv.score < k.lv - 0.05 || m.countScore < k.ct - 0.05 || far(px, k.px) || far(py, k.py))) return null;
+  m.known = { s: k.s, dx: m.lx - atX(line, k.s), dy: m.ly - line.y, lv: lv.score, ct: m.countScore, px, py };
+  return m;
 }
 // The level box never moves, so it reads around the digit found last time (a few digits either side, ~5 ms) and only
 // searches the whole area (~700 ms on a 2560x1440 share) when that spot no longer matches.

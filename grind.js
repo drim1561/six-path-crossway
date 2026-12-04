@@ -10,7 +10,7 @@
 
 const MS = () => window.MapleScreen, GS = () => window.GrindSession;
 const MAP_SEARCH_MS = 5000;
-const KEY_OPEN = 'grind.open', KEY_LOCAL = 'grind.local', KEY_PRICES = 'grind.prices', KEY_HOME = 'grind.mesoHome';
+const KEY_OPEN = 'grind.open', KEY_LOCAL = 'grind.local', KEY_PRICES = 'grind.prices', KEY_HOME = 'grind.mesoHome', KEY_SIZE = 'grind.size';
 // (no window sizes are kept since round 2: the pop-out fits what it shows, so grind.layoutSizes3 is left behind, never read)
 const KEY_LAYOUT = 'grind.layout', KEY_LOOT = 'grind.loot', KEY_CLASS = 'grind.class';
 // the app's overlay: See-through (25 to 100%, in fives) and Size (60 to 160%, in tens), kept on this device
@@ -1261,18 +1261,24 @@ function mount(root, deps) {
     // the level box not where it was on two reads running (every 30 seconds, a few milliseconds each): UI Size in the
     // game's options changed the HUD without changing the window, and reading at the old size invents counts, so measure
     // again (here, before anything below reads with the old measurement)
-    if (st.m && st.levelMiss >= 2) { st.m = null; st.levelMiss = 0; }
+    if (st.m && st.levelMiss >= 2) { st.m = null; st.levelMiss = 0; st.sizeDoubt = true; }
     if (!st.m && st.ticks >= st.measureAt) {
-      const m = S.measure(src, st.line, h);
+      // the size measured last time on a share this size is checked first (the full search stalls Grind for 0.6 to 5 s);
+      // not after the level box moved or a reset, where the remembered size is the one in doubt
+      const sizes = jget(KEY_SIZE, {}), sk = w + 'x' + h;
+      const m = S.measure(src, st.line, h, st.sizeDoubt ? null : sizes[sk]);
       mark('size', m.score >= 0.8);
       if (m.score >= 0.8) {
+        st.sizeDoubt = false; st.sizeFails = 0;
+        if (m.known) jset(KEY_SIZE, Object.assign(Object.keys(sizes).length > 20 ? {} : sizes, { [sk]: m.known }));
         // measured again (the HUD changed size, or the game was found again): every slot starts over from what it shows
         // and its potion is named again, so the switch isn't read as potions drunk
         if (st.measured && session) { GS().rebase(session); setStatus('Measured your game again. Potion counts carry on from here, nothing was counted for the switch.'); }
         st.measured = true; st.slots = {};
         st.m = m; st.levelAt = st.ticks; st.levelMiss = 0; setCheck('size', 'done', 'Stretched ' + m.s.toFixed(2) + ' times');
       }
-      else { st.measureAt = st.ticks + 10; setCheck('size', 'fix', "Couldn't measure the game size (best match " + m.score.toFixed(2) + ' on a ' + w + '×' + h + ' share)'); }
+      // it keeps failing: look less often (5, 10, then every 20 seconds), a failed search stalls for up to 2.5 s
+      else { st.sizeFails = (st.sizeFails || 0) + 1; st.measureAt = st.ticks + Math.min(40, 5 << st.sizeFails); setCheck('size', 'fix', "Couldn't measure the game size (best match " + m.score.toFixed(2) + ' on a ' + w + '×' + h + ' share)'); }
     }
     guard('the map', () => followMap(src, S, h));
     guard('the buffs', () => { if (st.buffsReady && session) GS().add(session, { t: Date.now(), buffs: S.readBuffs(src) }); });
@@ -1550,7 +1556,7 @@ function mount(root, deps) {
   // the quick reset: forget where the game was (bars, size, which potion sits on each key, the inventory) and look again;
   // the session and every number in it stay
   function refind() {
-    Object.assign(st, { line: null, m: null, measureAt: 0, levelAt: 0, expMiss: 0, slots: {}, mesoOpen: false, mesoGot: false, homeTried: true, h: fresh() });
+    Object.assign(st, { line: null, m: null, sizeDoubt: true, sizeFails: 0, measureAt: 0, levelAt: 0, expMiss: 0, slots: {}, mesoOpen: false, mesoGot: false, homeTried: true, h: fresh() });
     MS().mesoHome(null); store.set(KEY_HOME, '');
     setStatus('Looking for your game again. Your session and its numbers are kept.');
     render();
