@@ -132,7 +132,7 @@
   }
 
   // the scan's status in words: where it is (nobag, wrongtab, naming, scroll, done), n the items in the list so far
-  var SAY = { nobag: "Can't see your bag. Open it.", wrongtab: 'Open the Deco tab.', naming: 'Reading this page.', scroll: 'Scroll down slowly.' };
+  var SAY = { nobag: "Can't see your bag. Open it.", wrongtab: 'Open the Deco tab.', naming: 'Reading this page.', scroll: 'Scroll down slowly.', worn: 'Now open your Equipment window on its Deco tab.' };
   var items = function (n) { return n + (n === 1 ? ' item' : ' items'); };
   function statusText(st) { return !st ? '' : st.say === 'done' ? 'Done, ' + items(st.n) + '.' : SAY[st.say] || ''; }
   function statusHtml(st) {
@@ -169,7 +169,7 @@
     var notes = [];
     if (o.nobag) notes.push("Open your bag's Deco tab and scroll it from the top to the bottom to add what's in it.");
     else if (!o.whole && !o.status) notes.push('Scroll to the bottom to finish.');
-    if (!o.on) notes.push("Open your equipment window's Deco tab to count what you have on.");
+    if (!o.on) notes.push(o.sharing ? "Open your equipment window's Deco tab to count what you have on." : "Scan with your equipment window's Deco tab open to count what you have on.");
     return head + btn + statusHtml(o.status) +
       '<div class="bx-dchips">' + chips + '</div>' +
       notes.map(function (t) { return '<p class="bx-dnote">' + esc(t) + '</p>'; }).join('') +
@@ -275,6 +275,8 @@
       if (!on || JSON.stringify(on.items) !== JSON.stringify(items)) {
         on = { items: items, ts: now() };
         try { o.store.set(ON, JSON.stringify(on)); } catch (e) { /* this visit only */ }
+        // the scan was waiting on this: done, and the line holds as long as a bag just seen (the bag may be shut by now)
+        if (status && status.say === 'worn') { seen = t; setStatus('done'); }
         draw();
       }
       // a ring that has been on can never be traded, whatever a hover said before
@@ -312,6 +314,9 @@
       heard = { id: r.id, say: r.say };
     }
 
+    // the bag is whole but nothing was read on the character yet (a new scan forgets that list): the scan isn't done,
+    // or the share would end before the equipment window is ever looked at (Rimmah's report, 2026-12-04)
+    function owed() { return !!(kept && kept.whole && !on && deps.screen.readWorn); }
     function frame(src) {
       if (!deps || !deps.screen || !deps.reader) return;
       var t = performance.now();
@@ -323,7 +328,7 @@
       if (!bag || !bag.ok || bag.tab !== 'Deco') {
         ringLook(src);
         // the Deco tab was shut: the next opening is a new read. A tooltip over the bag for a moment changes nothing
-        if (t - seen > GONE_MS) { setStatus(bag && bag.ok ? 'wrongtab' : 'nobag'); if (cur) { cur = null; draw(); } }
+        if (t - seen > GONE_MS) { setStatus(owed() ? 'worn' : bag && bag.ok ? 'wrongtab' : 'nobag'); if (cur) { cur = null; draw(); } }
         return;
       }
       seen = t;
@@ -346,7 +351,7 @@
       if ((a || c) && (best.done() || !(kept && kept.whole))) {
         kept = { state: best.state(), ts: now(), whole: best.done(), n: best.items().reduce(function (x, i) { return x + i.n; }, 0) }; wr(kept);
       }
-      setStatus(cur.fresh ? 'naming' : kept && kept.whole ? 'done' : 'scroll');
+      setStatus(cur.fresh ? 'naming' : owed() ? 'worn' : kept && kept.whole ? 'done' : 'scroll');
       if (a || c) draw();
     }
     draw();
