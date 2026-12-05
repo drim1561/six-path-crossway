@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-04h",
-  "note": "Prices updated from Cozy Markets, Dec 3",
+  "version": "2026-12-05a",
+  "note": "Your Path reads blurry digits at 2x, and waits while you type a report",
   "past": [
+    {
+      "version": "2026-12-04h",
+      "note": "Prices updated from Cozy Markets, Dec 3"
+    },
     {
       "version": "2026-12-04g",
       "note": "Fresher drop lists for scroll hunting, thanks to NiaMeowDB"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-02c",
       "note": "A Christmas dock at the bottom and frosted glass windows, through New Year's Day"
-    },
-    {
-      "version": "2026-12-02b",
-      "note": "Prices refreshed"
     }
   ]
 }

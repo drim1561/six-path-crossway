@@ -2721,7 +2721,10 @@ function renderReader() {
 function onImage(img, { from }) {
   // the pixels the reader is handed are already its own copy, so keeping the last one costs no extra copying
   ui.lastPic = { img, at: Date.now() };
-  const r = window.Reader.readAll(img), share = from === 'share';
+  const share = from === 'share';
+  // a read holds the page for about a third of a second, so typing in the Something off? box lagged: wait while it's open
+  if (share && document.getElementById('flag-panel')) return {};
+  const r = window.Reader.readAll(img);
   // While sharing, the same frame comes in twice a second: leave out what was read, typed, or turned down at this value,
   // so the form is only rebuilt when something new turns up.
   const fresh = (k, x) => !share || !(have(k) || rd.typed.has(k) || rd.bad.get(k) === String(x));

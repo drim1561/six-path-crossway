@@ -20,6 +20,10 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
   // window is 0.711 and a 4K game area is 2.0, so the band takes both with a little room.
   var SCALE_MIN = 0.65, SCALE_MAX = 2.15, SCALE_SNAP = 0.03;
   var RESAMPLE_TOL = 0.05;      // a resampled window is measured again and must be this close to native size
+  // A resample can blur one digit past reading while its neighbours stay clear (the 3 of 130 on a 2x game): which
+  // strokes blur depends on where the crop starts. A box that stays unclear is read again from crops that start
+  // this many picture px further in; a clear reading is never read again.
+  var SHIFTS = [1, 2];
   var ATTACK_AT = [261, 49];    // DETAIL's ATTACK label from the NAME label's top left, native px (260 to 264, 48 to 49 measured)
   var DETAIL_TOL = 8;           // native px a DETAIL column may sit from that spot
 
@@ -337,13 +341,15 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
   function box(c) { return { x: c.x, y: c.y, w: c.w, h: c.h }; }
   function valueBox(l, w) { return { x: l.x + l.w + 2, y: l.y - 3, w: w, h: l.h + 6 }; }
 
-  // the stat window at native size: {img, found} or {error}
-  function statView(img) {
-    var found = findStat(img);
+  // the stat window at native size: {img, found} or {error}. A resampled view also has first (the window as found
+  // in the picture), to ask for the same window again with its crop moved by shift px (see SHIFTS).
+  function statView(img, shift, first) {
+    var found = first || findStat(img);
     if (!found) return { error: 'none' };
     if (found.scale < SCALE_MIN || found.scale > SCALE_MAX) return { error: 'scale' };
     if (Math.abs(found.scale - 1) > SCALE_SNAP) {
-      var L = found.labels, s = found.scale, x0 = L.name.x - 20 * s, y0 = L.name.y - 50 * s;
+      first = found; shift = shift || 0;
+      var L = found.labels, s = found.scale, x0 = L.name.x - 20 * s + shift, y0 = L.name.y - 50 * s + shift;
       var x1 = L.name.x + 520 * s, y1 = L.luk.y + L.luk.h + 30 * s;
       img = resample(img, x0, y0, x1 - x0, y1 - y0, s);
       found = findStat(img);
@@ -351,7 +357,7 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
       // measured again at native size: a resample that missed is never read
       if (Math.abs(found.scale - 1) > RESAMPLE_TOL) return { error: 'scale' };
     }
-    return { img: img, found: found };
+    return { img: img, found: found, first: first };
   }
 
   // where the 2nd job name sits: the lower half of the JOB value, under the 1st job
@@ -364,18 +370,24 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
     critRate: [140, /^(\d+)%$/, ''], critDmg: [140, /^(\d+)%$/, '']
   };
   function readStat(src) {
-    var out = { values: {}, missing: [], detail: false }, view = statView(imageOf(src));
+    var out = { values: {}, missing: [], detail: false }, view = statView(src = imageOf(src));
     if (view.error) { out.error = view.error; return out; }
-    var img = view.img, lab = view.found.labels;
     out.detail = view.found.detail;
-    var jw = readWord(img, jobBox(lab.job));
-    if (jw.sure) out.values.job = jw.word; else out.missing.push('job');
-    Object.keys(FORMS).forEach(function (key) {
-      var f = FORMS[key], keys = f[3] || [key];
-      if (BLUE.indexOf(key) >= 0 && !out.detail) return;
-      var r = lab[key] && readText(img, valueBox(lab[key], f[0]), { until: f[2] }), m = r && r.sure && f[1].exec(r.text);
-      keys.forEach(function (k, i) { if (m) out.values[k] = +m[i + 1]; else out.missing.push(k); });
-    });
+    var todo = ['job'].concat(Object.keys(FORMS).filter(function (key) { return out.detail || BLUE.indexOf(key) < 0; }));
+    for (var t = 0; ; t++) {
+      var img = view.img, lab = view.found.labels;
+      todo = todo.filter(function (key) {
+        if (key === 'job') { var jw = readWord(img, jobBox(lab.job)); if (jw.sure) out.values.job = jw.word; return !jw.sure; }
+        var f = FORMS[key], r = lab[key] && readText(img, valueBox(lab[key], f[0]), { until: f[2] }), m = r && r.sure && f[1].exec(r.text);
+        if (m) (f[3] || [key]).forEach(function (k, i) { out.values[k] = +m[i + 1]; });
+        return !m;
+      });
+      if (!todo.length || !view.first || t === SHIFTS.length) break;
+      var next = statView(src, SHIFTS[t], view.first);
+      if (next.error) break;
+      view = next;
+    }
+    todo.forEach(function (key) { ((FORMS[key] || [])[3] || [key]).forEach(function (k) { out.missing.push(k); }); });
     return out;
   }
 
@@ -536,14 +548,16 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
   // the skill rows at native size: {img, frames, src, srcFrames} or {error}. img and frames are the rows
   // resampled to native size (for the level digits), src and srcFrames the picture as given (icons are
   // compared there, where they have the most pixels). frames[i] is srcFrames[i] moved to img.
-  function skillView(src) {
-    var found = findSkills(src);
+  // first and shift: as in statView.
+  function skillView(src, shift, first) {
+    var found = first || findSkills(src);
     if (!found) return { error: 'none' };
     if (found.scale < SCALE_MIN || found.scale > SCALE_MAX) return { error: 'scale' };
     var img = src, frames = found.frames;
     if (Math.abs(found.scale - 1) > SCALE_SNAP) {
       var f = found.frames, s = found.scale, last = f[f.length - 1];
-      var x0 = Math.max(0, Math.floor(f[0].x - 10 * s)), y0 = Math.max(0, Math.floor(f[0].y - 10 * s));
+      var x0 = Math.max(0, Math.floor(f[0].x - 10 * s)) + (shift || 0), y0 = Math.max(0, Math.floor(f[0].y - 10 * s)) + (shift || 0);
+      first = found;
       var cw = Math.min(src.w - x0, Math.ceil((NATIVE_FRAME + 150) * s)), ch = Math.min(src.h - y0, Math.ceil(last.y + last.h + 10 * s - y0));
       img = resample(src, x0, y0, cw, ch, s);
       // measured again at native size: a resample that missed is never read
@@ -556,7 +570,7 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
         return { x: x, y: y, w: Math.round((b.x + b.w - x0) * kx) - x, h: Math.round((b.y + b.h - y0) * ky) - y };
       });
     }
-    return { img: img, frames: frames, scale: found.scale, src: src, srcFrames: found.frames };
+    return { img: img, frames: frames, scale: found.scale, src: src, srcFrames: found.frames, first: first };
   }
   // where a row's level sits: right of the icon, in the lower half of the row, short of the + buttons
   function levelBox(f) { var top = Math.round(f.h * 0.55); return { x: f.x + f.w + 4, y: f.y + top, w: 70, h: f.h - top + 3 }; }
@@ -567,14 +581,26 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
   // Look-alike icons (shared by several jobs) take the skill of that job, and a row of any other job, or rows
   // that disagree, leave the tab blank.
   function readSkills(src) {
-    var out = { skills: {}, unknownRows: 0 }, view = skillView(imageOf(src));
+    var out = { skills: {}, unknownRows: 0 }, view = skillView(src = imageOf(src));
     if (view.error) { out.error = view.error; return out; }
-    var img = view.img, fr = view.frames;
+    var fr = view.frames;
     for (var k = 1; k < fr.length; k++) out.unknownRows += Math.max(0, Math.round((fr[k].y - fr[k - 1].y) / NATIVE_PITCH) - 1);
     var rows = fr.map(function (f, i) {
-      var m = matchIcon(view.src, view.srcFrames[i], ICONS), lv = readText(img, levelBox(f));  // the stat window's digits: same font
-      return { ids: m.sure ? m.ids : [], level: lv.sure && /^\d+$/.test(lv.text) ? +lv.text : null };
+      var m = matchIcon(view.src, view.srcFrames[i], ICONS);
+      return { ids: m.sure ? m.ids : [], level: null };
     });
+    function open(r) { return r.level === null && r.ids.length; }
+    for (var t = 0; ; t++) {
+      rows.forEach(function (r, i) {
+        if (!open(r)) return;
+        var lv = readText(view.img, levelBox(view.frames[i]));  // the stat window's digits: same font
+        if (lv.sure && /^[0-9]+$/.test(lv.text)) r.level = +lv.text;
+      });
+      if (!rows.some(open) || !view.first || t === SHIFTS.length) break;
+      var next = skillView(src, SHIFTS[t], view.first);
+      if (next.error) break;
+      view = next;
+    }
     var jobs = {};
     rows.forEach(function (r) { if (r.ids.length === 1) jobs[jobOf(r.ids[0])] = 1; });
     var job = Object.keys(jobs).length === 1 ? +Object.keys(jobs)[0] : null;
