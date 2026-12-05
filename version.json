@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-05d",
-  "note": "EXP an hour now shows after 1 minute of kills instead of 2",
+  "version": "2026-12-05e",
+  "note": "App: Drops here and What you picked up stay up with no map picked",
   "past": [
+    {
+      "version": "2026-12-05d",
+      "note": "EXP an hour now shows after 1 minute of kills instead of 2"
+    },
     {
       "version": "2026-12-05c",
       "note": "Count my loot: a pickup mid scroll no longer makes your Etc tab too long"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-04c",
       "note": "My Deco has its own tab on NX Crates, a table you can sort, and a New scan button"
-    },
-    {
-      "version": "2026-12-04b",
-      "note": "The Windows app shows the Christmas art on every page but Grind"
     }
   ]
 }

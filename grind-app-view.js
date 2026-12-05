@@ -179,8 +179,8 @@ function build({ el, parts, more, K, pic, mobPic }) {
     if (lbl && done && lbl.textContent !== E.head) lbl.textContent = E.head;
     const going = !!(x.session || x.sharing), live = !x.noMap && going;
     const L = live && !done ? drawDrops(x) : null;
-    // in a browser the lists stay with no map known, so What you picked up is never gone: Drops here asks for the map
-    const ask = inBrowser() && going && !!x.noMap && !done;
+    // the lists stay with no map known, so What you picked up is never gone: Drops here asks for the map
+    const ask = going && !!x.noMap && !done;
     if (ask && changed('drops', 'ask')) { drops.body.replaceChildren(el('p', { class: 'g-nline ga-none' }, 'Pick your map above to see what drops here.')); dropsSmall.textContent = ''; }
     drops.sec.hidden = done; went.sec.hidden = !done;
     sold.hidden = !done; if (done && sold.textContent !== E.sold) sold.textContent = E.sold;
