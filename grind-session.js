@@ -1190,8 +1190,10 @@ const expMsOf = s => {
 };
 // no kill for over 45 seconds of reading, after a first one: EXP an hour is waiting (the light says Idle)
 const idleNow = s => s.expTo != null && s.activeMs - s.expTo > CFG.idleMs;
-// whether the run has an EXP an hour yet: 1 minute on the grinding clock (until then the light says Timing your EXP)
-const rated = s => expMsOf(s) >= 60000;
+// whether the run has an EXP an hour yet: 10 seconds on the grinding clock. It swings until settled (2 minutes), and
+// until then the light says Timing your EXP
+const rated = s => expMsOf(s) >= 10000;
+const settled = s => expMsOf(s) >= 120000;
 // a saved run's EXP minutes, what its EXP an hour goes over. A run saved since the grinding clock (its minutes carry a
 // sixth number, their grinding seconds) gives what it saved. An older one saved the first kill to last clock, idle time
 // in it, so it gives the smaller of that and its count of minutes that gained or lost EXP; with no minutes kept, what it
@@ -1598,5 +1600,5 @@ function wholeRows(minutes) {
   for (let i = 0; i < xs.length; i += 60) rows.push(xs.slice(i, i + 60));
   return rows;
 }
-window.GrindSession = { CFG, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, countdown, countdowns, minuteOf, toRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, pickups, setWorth, worthOf, logOf, lineMesos, partyKills };
+window.GrindSession = { CFG, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, pickups, setWorth, worthOf, logOf, lineMesos, partyKills };
 })();

@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-05e",
-  "note": "App: Drops here and What you picked up stay up with no map picked",
+  "version": "2026-12-05f",
+  "note": "EXP an hour shows after 10 seconds of kills and settles over a couple of minutes",
   "past": [
+    {
+      "version": "2026-12-05e",
+      "note": "App: Drops here and What you picked up stay up with no map picked"
+    },
     {
       "version": "2026-12-05d",
       "note": "EXP an hour now shows after 1 minute of kills instead of 2"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-04d",
       "note": "Small behind the scenes fix for Something off reports"
-    },
-    {
-      "version": "2026-12-04c",
-      "note": "My Deco has its own tab on NX Crates, a table you can sort, and a New scan button"
     }
   ]
 }
