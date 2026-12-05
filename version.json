@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-05h",
-  "note": "The Slimes left the forest floor",
+  "version": "2026-12-05i",
+  "note": "Every page has the clean glass look now: flat buttons, clearer windows, one font",
   "past": [
+    {
+      "version": "2026-12-05h",
+      "note": "The Slimes left the forest floor"
+    },
     {
       "version": "2026-12-05g",
       "note": "The Grind pop-out has a new clean glass look, with an EXP an hour line"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-04g",
       "note": "Fresher drop lists for scroll hunting, thanks to NiaMeowDB"
-    },
-    {
-      "version": "2026-12-04f",
-      "note": "Grind remembers your game window size, so it starts reading sooner"
     }
   ]
 }

@@ -2996,7 +2996,7 @@ function mount(root, deps) {
   if (!ui.hashed && window.addEventListener) { ui.hashed = true; window.addEventListener('hashchange', () => { if (location.hash === '#builds' && ui.root && me() && ui.grind && ui.grind.rows) loadGrind(true); }); }
   const shut = open => open ? {} : { hidden: '' };
   const P = window.PixelIcons;
-  // a wood sign button with its pixel picture (the Grind page's buttons); the minus is built from the same bitmap tool
+  // a flat button with its pixel picture (the Grind page's buttons); the minus is built from the same bitmap tool
   const sign = (id, icon, label, onclick, more) => E('button', { id, type: 'button', class: 'k-btn', onclick, ...more }, E('i', { 'aria-hidden': 'true' }, P.railIcon(icon)), E('span', {}, label));
   const step = (id, label, d, glyph) => E('button', { id, type: 'button', class: 'k-sq', 'aria-label': label, title: label, onclick: () => stepLevel(d) }, glyph);
   const minus = () => pixelGlyph(['#####']), plus = () => pixelGlyph(['..#..', '..#..', '#####', '..#..', '..#..']);
@@ -3005,7 +3005,7 @@ function mount(root, deps) {
   // one column: the character window (name, level, buttons, numbers), the guide window (tabs on its plank), then Save build and Community
   // builds as windows of their own when open
   root.replaceChildren(E('div', { class: 'k-col b-col' },
-    E('section', { id: 'b-char', class: 'k-win k-grass b-win' },
+    E('section', { id: 'b-char', class: 'k-win b-win' },
       E('div', { class: 'k-bar' }, E('h2', { id: 'b-name' }), E('small', { id: 'b-branch' }),
         E('button', { id: 'b-chgclass', type: 'button', class: 'b-chg', 'aria-controls': 'b-picker', 'aria-expanded': String(pickOpen), onclick: () => toggle('b-picker') }, 'Change class'),
         E('span', { class: 'push b-lv' }, E('span', { class: 'b-lvl' }, 'Level'),

@@ -413,7 +413,7 @@ function mount(root, deps) {
   // the status line and the pill are polite live regions: what they say reaches a screen reader without looking for it
   const status = el('p', { class: 'g-status', id: 'g-status', role: 'status' });
   const shareArea = el('div', { id: 'g-sharearea' });
-  // the button row's wood signs: a pixel icon and the words
+  // the button row's flat buttons: a pixel icon and the words
   const btn = (id, icon, label, onclick) => el('button', { type: 'button', id, class: 'k-btn', onclick }, el('i', { 'aria-hidden': 'true' }, lineIcon(icon)), el('span', {}, label));
   // in the app the overlay opens with the share, so this only shows while it's closed during a session (showPop)
   const popBtn = btn('g-pop', 'pop', app ? 'Show the overlay' : 'Pop out over the game', () => popOut());

@@ -318,7 +318,7 @@ function build({ el, pics, mapName, mobName, sprites, mesos, claims, itemPic, it
       ...shown.map(k => row(itemPic && itemPic(k.id), nameOf(k), k)), ...(more.length ? [row(null, 'and ' + more.length + ' more', sum(more))] : []),
       el('tr', { class: 'tot' }, el('td', {}, 'Total'), el('td', {}, fmt(lemon.bought + meat.bought + all.bought)), el('td', {}, fmt(lemon.used + meat.used + all.used)), el('td', {}, spent ? fmt(spent) : 'On the house')));
     spot.el.hidden = !thirst;
-    if (thirst) spot.v.textContent = mapName(thirst.id) + ' · ' + fmt(thirst.n) + (thirst.n === 1 ? ' Lemon' : ' Lemons');
+    if (thirst) spot.v.textContent = spot.v.title = mapName(thirst.id) + ' · ' + fmt(thirst.n) + (thirst.n === 1 ? ' Lemon' : ' Lemons');   // the title: a long map name ends in dots on a narrow receipt
     sitting.el.hidden = !best;
     if (best) sitting.v.textContent = fmt(best.v) + (best.v === 1 ? ' Lemon' : ' Lemons') + ' · ' + day(Date.parse(best.row.started_at));
   }
