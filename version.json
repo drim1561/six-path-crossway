@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-05g",
-  "note": "The Grind pop-out has a new clean glass look, with an EXP an hour line",
+  "version": "2026-12-05h",
+  "note": "The Slimes left the forest floor",
   "past": [
+    {
+      "version": "2026-12-05g",
+      "note": "The Grind pop-out has a new clean glass look, with an EXP an hour line"
+    },
     {
       "version": "2026-12-05f",
       "note": "EXP an hour shows after 10 seconds of kills and settles over a couple of minutes"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-04f",
       "note": "Grind remembers your game window size, so it starts reading sooner"
-    },
-    {
-      "version": "2026-12-04e",
-      "note": "My Deco now waits for you to open your Equipment window before it says Done"
     }
   ]
 }
