@@ -1600,5 +1600,31 @@ function wholeRows(minutes) {
   for (let i = 0; i < xs.length; i += 60) rows.push(xs.slice(i, i + 60));
   return rows;
 }
-window.GrindSession = { CFG, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, pickups, setWorth, worthOf, logOf, lineMesos, partyKills };
+// the pop-out's EXP line (Look C, 2026-12-05): EXP an hour over the run, a point a minute, each the last 5 minutes (the same
+// window as the big number) as EXP over grinding time. A window with under a minute of grinding in it is no point. Live
+// minutes only (objects with exp and g). A death's loss counts as none, as the number adds deaths back; the EXP of a first kill
+// after a break stays in (the number leaves part of it out), so a point right after one runs a little high. Points are a
+// minute each by index: an idle stretch with no points is not drawn as a gap
+function expHrLine(s) {
+  const ms = (s && s.minutes) || [], out = [];
+  for (let i = 0; i < ms.length; i++) {
+    let exp = 0, g = 0;
+    for (let j = Math.max(0, i - 4); j <= i; j++) { exp += Math.max(0, ms[j].exp || 0); g += ms[j].g || 0; }
+    if (g >= 60000) out.push(exp / g * 3600000);
+  }
+  return out;
+}
+// a smooth line through every point (Catmull-Rom as curves, so it can bulge a touch between them), left to right across w,
+// lo at the foot and hi at the top of h, 3 in from each edge; a flat line sits in the middle. end: the last point, y: where a value sits
+function smoothPath(ys, w, h, lo, hi) {
+  const r = v => Math.round(v * 10) / 10, y = v => r(hi > lo ? h - 3 - (v - lo) / (hi - lo) * (h - 6) : h / 2);
+  const P = ys.map((v, i) => [r(ys.length > 1 ? 3 + i * (w - 6) / (ys.length - 1) : w - 3), y(v)]);
+  let d = 'M' + P[0].join(',');
+  for (let i = 0; i + 1 < P.length; i++) {
+    const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], e = P[Math.min(P.length - 1, i + 2)];
+    d += ' C' + [r(b[0] + (c[0] - a[0]) / 6), r(b[1] + (c[1] - a[1]) / 6)] + ' ' + [r(c[0] - (e[0] - b[0]) / 6), r(c[1] - (e[1] - b[1]) / 6)] + ' ' + c;
+  }
+  return { d, end: P[P.length - 1], y };
+}
+window.GrindSession = { CFG, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, expHrLine, smoothPath };
 })();

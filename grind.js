@@ -490,14 +490,15 @@ function mount(root, deps) {
   // own window width for one potion tile and for two (Bar's second tile sits in the row, so it's wider, the mockup's 1230),
   // and the window is as tall as the panel shows, plus ROOM above it (round 2: the window fits what's showing)
   const SP = {};
-  const WIDTHS = { tile: { 1: 264, 2: 264 }, bar: { 1: 1000, 2: 1000 }, column: { 1: 344, 2: 344 } };
+  const WIDTHS = { tile: { 1: 280, 2: 280 }, bar: { 1: 1000, 2: 1000 }, column: { 1: 344, 2: 344 } };
   // the text is never bigger than the mockups' 14 px (times the app's Size): a layout whose lines are shorter than its width
   // (Column) keeps the room beside them rather than taking a bigger font, one whose lines are longer (Tile) takes a smaller one
   const FONT = 16;
   // the space above the panel, for the mushroom and its bubble. Only the app has it (see-through there). On the site it was a
   // dark empty band over the panel (Rimmah, 2026-11-15), so the site's pop-out has no room and no mushroom (g-noroom)
   // window.BT_POPROOM === true gives the site the room too, so the tests can check the mushroom in a browser
-  const ROOMY = !!app || window.BT_POPROOM === true, ROOM = ROOMY ? 30 : 0;
+  // 42: the mushroom's own height, now that no bark frame lends it room (Look C, 2026-12-05)
+  const ROOMY = !!app || window.BT_POPROOM === true, ROOM = ROOMY ? 42 : 0;
   // Tile and Bar only (Grind refresh, 2026-11-18: Column left; WIDTHS.column stays for its picture and old tests)
   const ORDER = ['tile', 'bar'];
   // anything not a layout now (a saved hero, corner or column) opens as Tile
@@ -561,6 +562,13 @@ function mount(root, deps) {
   SP.rate = el('div', { class: 'g-rate', role: 'img', hidden: '' }, el('div', { class: 'g-rl' }, 'How it went'),
     SP.rateLem = el('div', { class: 'g-rlem' }, Array.from({ length: 5 }, () => el('img', { alt: '' }))), SP.rateT = el('div', { class: 'g-rtitle' }));
   SP.sumLink = el('button', { type: 'button', class: 'g-sumlink', hidden: '', onclick: () => seeSummary() }, 'See the run summary');
+  // the EXP line's picture: a dashed usual, the line, the dot, and its words in the hover (renderExp fills them)
+  function sparkSvg() {
+    const NS = 'http://www.w3.org/2000/svg', mk = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+    const svg = mk('svg', { viewBox: '0 0 100 44', role: 'img' });
+    svg.append(SP.sparkT = mk('title', {}), SP.sparkU = mk('line', { class: 'g-usual', x1: 0, x2: 100 }), SP.sparkP = mk('path', {}), SP.sparkC = mk('circle', { r: 3 }));
+    return svg;
+  }
   const strip = el('div', { class: 'g-strip', id: 'g-strip', 'data-layout': layout, 'data-pots': '1', hidden: '' },
     // .g-right: Bar's one right cell (the light, the four icons and the run buttons); Tile lays its children out on its own
     el('div', { class: 'g-top' }, SP.right = el('div', { class: 'g-right' },
@@ -584,6 +592,8 @@ function mount(root, deps) {
     SP.body = el('div', { class: 'g-body' }, SP.rate,
       el('div', { class: 'g-k-exp' },
         SP.kh = el('div', { class: 'g-kh' }, el('span', { class: 'g-kl' }, 'EXP/hr')),
+        // the EXP line (Look C, 2026-12-05): EXP an hour over the run beside the big number, your usual dashed, a dot on now. Tile only
+        SP.spark = el('span', { class: 'g-spark', hidden: '' }, sparkSvg()),
         SP.kv = el('div', { class: 'g-kv' }, SP.exp = el('span', { class: 'g-kn' }, '·'),
           // the line under it: ▲ 4% (words, never a pill), "over usual" in Tile only, then "· usual 121K" everywhere else
           SP.chip = el('span', { class: 'g-chip' }, SP.expD = el('span', { class: 'g-d' }), SP.expOv = el('span', { class: 'g-over' })),
@@ -604,9 +614,7 @@ function mount(root, deps) {
     SP.l3 = el('div', { class: 'g-l3 g-alert', hidden: '' }),
     // a newer version is live (update-line.js): the words only, no button (the overlay is small and clicks can pass through it)
     SP.upd = el('p', { class: 'g-upd', role: 'status', hidden: '' }),
-    // moss tufts along the frame's top, and the Orange Mushroom in the room above the panel's top left (clipped at the bark's
-    // inner edge) with its bubble: they come out with the one line worth saying (shroomLine) and never size the window
-    el('span', { class: 'g-moss k-moss', 'aria-hidden': 'true' }),
+    // the Orange Mushroom in the room above the panel's top left (clipped at the glass's top edge) with its bubble: they come out with the one line worth saying (shroomLine) and never size the window
     el('span', { class: 'g-omc', 'aria-hidden': 'true' }, el('span', { class: 'g-hop' }, SP.shroom = el('i', { class: 'g-om' }))),
     SP.bubble = el('div', { class: 'g-bub', role: 'status' }));
   if (!ROOMY) strip.classList.add('g-noroom');
@@ -2097,6 +2105,20 @@ function mount(root, deps) {
     put(SP.expOv, p.vs && usual != null && !saved ? (p.vs.up ? 'over usual' : 'under usual') : '');
     const party = partyLine(s, saved);
     show(SP.expParty, !!party); put(SP.expParty, party);
+    // the EXP line: a point a minute (the last 5 minutes each, like the number), the last one the number itself. Two points or none
+    const pts = s && !saved ? GS().expHrLine(s) : [];
+    if (pts.length && p.value != null) pts[pts.length - 1] = p.value;
+    show(SP.spark, pts.length >= 2);
+    if (pts.length >= 2) {
+      // the height spans at least a tenth of the top, so a steady run reads as steady and not as its every little swing
+      const top = Math.max(...pts, usual != null ? usual : -Infinity), bot = Math.min(...pts, usual != null ? usual : Infinity), pad = Math.max(0, Math.abs(top) * 0.1 - (top - bot)) / 2;
+      const L = GS().smoothPath(pts, 100, 44, bot - pad, top + pad);
+      attr(SP.sparkP, 'd', L.d); attr(SP.sparkC, 'cx', String(L.end[0])); attr(SP.sparkC, 'cy', String(L.end[1]));
+      attr(SP.sparkU, 'visibility', usual != null ? 'visible' : 'hidden');
+      if (usual != null) { attr(SP.sparkU, 'y1', String(L.y(usual))); attr(SP.sparkU, 'y2', String(L.y(usual))); }
+      const words = 'EXP an hour over this run: ' + fmtK(pts[0]) + ' at the start, ' + fmtK(pts[pts.length - 1]) + ' now' + (usual != null ? '. Dashed line: your usual ' + fmtK(usual) : '');
+      put(SP.sparkT, words); attr(SP.sparkT.parentNode, 'aria-label', words);
+    }
     attr(SP.expOv, 'class', 'g-over' + (p.vs ? (p.vs.up ? ' up' : ' down') : ''));
     return p;
   }
