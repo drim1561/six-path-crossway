@@ -140,7 +140,7 @@ function health(f) {
   if (f.loot && f.loot.on && f.loot.bagOpen) return say('ok', 'Reading your bag', 'Reading your bag', { bag: true });
   if (f.killed && f.idle) return say('idle', 'Idle', 'No kills for a bit, so EXP an hour is waiting. It picks up at your next kill');
   // f.timing (not GrindSession.rated): kills are counting, but there is no EXP an hour yet. Green, with its words up
-  if (f.killed && f.timing) return say('ok', 'Timing your EXP', 'Reading everything. EXP an hour shows after 2 minutes of kills', { timing: true });
+  if (f.killed && f.timing) return say('ok', 'Timing your EXP', 'Reading everything. EXP an hour shows after 1 minute of kills', { timing: true });
   // green: everything is read. f.killed: the session has gained EXP
   return say('ok', f.killed ? 'Grinding' : 'Ready to grind', 'Reading everything');
 }
@@ -261,7 +261,7 @@ function eatLines(kind, g) {
 // and o.meat: the client ids with those names, since two items are named Lemon), the most trained maps, personal bests
 // and the last 30 days. Only what was tracked counts, so it's "since you started tracking", never the whole game
 const BEST_MIN = 10;   // a session shorter than this can't be a best (3 lucky minutes aren't an EXP an hour)
-const RATE_MIN = 2;    // and under this much grinding a saved run has no EXP an hour at all, like the live one (stats)
+const RATE_MIN = 1;    // and under this much grinding a saved run has no EXP an hour at all, like the live one (stats)
 const dayKey = ms => { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 function lifetime(rows, o) {
   const L = { sessions: rows.length, mins: 0, exp: 0, deaths: 0, levelFrom: null, levelTo: null, mesos: null, profit: null,
@@ -1762,7 +1762,7 @@ function mount(root, deps) {
     renderResult(s, R);
     guard('the session card', () => renderSessionCard(s, o, R));
     V.expHr.textContent = o.expHr != null ? fmtK(o.expHr) : '·';
-    V.sub.textContent = (o.expMin != null ? fmt(o.expMin) + ' a minute · ' + o.pctHr.toFixed(2) + '% an hour' : 'Needs 2 minutes of EXP first') + (partyLine(s, !!viewing) ? ' · ' + partyLine(s, !!viewing) : '');
+    V.sub.textContent = (o.expMin != null ? fmt(o.expMin) + ' a minute · ' + o.pctHr.toFixed(2) + '% an hour' : 'Needs 1 minute of EXP first') + (partyLine(s, !!viewing) ? ' · ' + partyLine(s, !!viewing) : '');
     // Pace: the last 5 minutes is the number, and the rest (the last 10, and since Reset average) is its small line. A saved run has no pace
     const pace = viewing ? [] : paceParts(o);
     V.paceV.parentNode.hidden = !!viewing;
@@ -2078,7 +2078,7 @@ function mount(root, deps) {
     (appView ? appView.el : detail).scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   // the biggest number: the window picked, your usual beside it (a saved run says how long it ran over), the arrow, and under
-  // them nothing (the trend line is gone). Before 2 minutes it's dots
+  // them nothing (the trend line is gone). Before 1 minute it's dots
   function renderExp(s, o, saved, now) {
     const usual = s && !saved ? GS().standing(lastRows, { mapId: mapOfNow(s), exceptId: s.id, metric: 'expHr', value: null }).usual : null;
     const p = expPick(o, saved ? 'run' : '5', usual);

@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-05c",
-  "note": "Count my loot: a pickup mid scroll no longer makes your Etc tab too long",
+  "version": "2026-12-05d",
+  "note": "EXP an hour now shows after 1 minute of kills instead of 2",
   "past": [
+    {
+      "version": "2026-12-05c",
+      "note": "Count my loot: a pickup mid scroll no longer makes your Etc tab too long"
+    },
     {
       "version": "2026-12-05b",
       "note": "No more false \"ran out\" for a buff that is still on"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-04b",
       "note": "The Windows app shows the Christmas art on every page but Grind"
-    },
-    {
-      "version": "2026-12-04a",
-      "note": "The December dock moved to the top bar, with every name showing, on the site and in the app"
     }
   ]
 }

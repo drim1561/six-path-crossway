@@ -1190,8 +1190,8 @@ const expMsOf = s => {
 };
 // no kill for over 45 seconds of reading, after a first one: EXP an hour is waiting (the light says Idle)
 const idleNow = s => s.expTo != null && s.activeMs - s.expTo > CFG.idleMs;
-// whether the run has an EXP an hour yet: 2 minutes on the grinding clock (until then the light says Timing your EXP)
-const rated = s => expMsOf(s) >= 120000;
+// whether the run has an EXP an hour yet: 1 minute on the grinding clock (until then the light says Timing your EXP)
+const rated = s => expMsOf(s) >= 60000;
 // a saved run's EXP minutes, what its EXP an hour goes over. A run saved since the grinding clock (its minutes carry a
 // sixth number, their grinding seconds) gives what it saved. An older one saved the first kill to last clock, idle time
 // in it, so it gives the smaller of that and its count of minutes that gained or lost EXP; with no minutes kept, what it
