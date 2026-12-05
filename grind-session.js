@@ -1035,6 +1035,11 @@ function ownByMinute(s) {
   for (const k of splitKills(s).kills) { const m = minuteOf(s, k.t); own[m] = (own[m] || 0) + k.own; all[m] = (all[m] || 0) + k.all; }
   return s.minutes.map((m, i) => all[i] ? Math.round(Math.max(0, m.exp) * own[i] / all[i]) : null);
 }
+// the party's part of each minute's EXP (0 to 1), live and saved: null in a minute with no line read or no EXP (the Party page's line)
+function partyByMinute(s) {
+  const own = ownByMinute(s);
+  return s.minutes.map((m, i) => own[i] == null || !(m.exp > 0) ? null : Math.max(0, 1 - own[i] / m.exp));
+}
 
 // ---- buff lines: the buff row in the game's top right corner (MapleScreen.readBuffs), for the mushroom ----
 // Each buff is followed by its picture, never its place (the row closes up when one ends, a new one joins on the left).
@@ -1626,5 +1631,5 @@ function smoothPath(ys, w, h, lo, hi) {
   }
   return { d, end: P[P.length - 1], y };
 }
-window.GrindSession = { CFG, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, expHrLine, smoothPath };
+window.GrindSession = { CFG, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, expHrLine, smoothPath };
 })();

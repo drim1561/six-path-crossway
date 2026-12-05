@@ -33,7 +33,8 @@ function build({ el, parts, more, K, pic, mobPic }) {
   const profit = el('div', { class: 'ga-profit', hidden: '' }, profBig, el('span', { class: 'g-glbl' }, 'Profit an hour'));
   // in a party: your share of the EXP as a number of its own, the even split in its label (2026-12-01, was a line under EXP an hour)
   const shareBig = el('b', { class: 'g-gbig' }), shareLbl = el('span', { class: 'g-glbl' });
-  const share = el('div', { class: 'ga-profit ga-share', id: 'ga-share', hidden: '' }, shareBig, shareLbl);
+  // it opens the Party page from More, when grind.js offers one
+  const share = el('button', { type: 'button', class: 'ga-profit ga-share', id: 'ga-share', hidden: '', title: 'See the Party page', 'aria-expanded': 'false', onclick: () => { const m = more.find(x => x.key === 'party'); if (m && !m.el.hidden) open(openKey === 'party' ? null : 'party'); } }, shareBig, shareLbl);
   const startBtn = el('button', { type: 'button', class: 'k-btn key', id: 'ga-startrun', hidden: '', onclick: () => { open(null); if (last && last.ended) last.ended.onNew(); } }, 'Start a new run');
   // the run's length beside the light, under the map's pick
   const len = el('span', { class: 'ga-len' });
@@ -96,6 +97,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
     if (openKey && openKey !== key) { const m = more.find(x => x.key === openKey), h = home.get(openKey); if (h && h.parent) h.parent.insertBefore(m.el, h.next && h.next.parentNode === h.parent ? h.next : null); }
     openKey = key || null;
     for (const m of more) btns[m.key].setAttribute(m.btn ? 'aria-pressed' : 'aria-expanded', String(m.key === openKey));
+    share.setAttribute('aria-expanded', String(openKey === 'party'));
     const m = more.find(x => x.key === openKey);
     if (m) { holder.replaceChildren(m.el); if (m.show) m.show(); }
     moreView.hidden = !m; win.classList.toggle('more', !!m);   // a block from More has the room: the lines that need you come back with the panes

@@ -563,6 +563,12 @@ function mount(root, deps) {
     SP.rateLem = el('div', { class: 'g-rlem' }, Array.from({ length: 5 }, () => el('img', { alt: '' }))), SP.rateT = el('div', { class: 'g-rtitle' }));
   SP.sumLink = el('button', { type: 'button', class: 'g-sumlink', hidden: '', onclick: () => seeSummary() }, 'See the run summary');
   // the EXP line's picture: a dashed usual, the line, the dot, and its words in the hover (renderExp fills them)
+  // a bare line's picture (the party line and the Party page): one path, handed to put
+  function lineSvg(box, put, more) {
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    svg.setAttribute('viewBox', box); svg.setAttribute('aria-hidden', 'true'); svg.append(p); put(p);
+    return svg;
+  }
   function sparkSvg() {
     const NS = 'http://www.w3.org/2000/svg', mk = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
     const svg = mk('svg', { viewBox: '0 0 100 44', role: 'img' });
@@ -599,7 +605,8 @@ function mount(root, deps) {
           SP.chip = el('span', { class: 'g-chip' }, SP.expD = el('span', { class: 'g-d' }), SP.expOv = el('span', { class: 'g-over' })),
           SP.expUs = el('span', { class: 'g-us', hidden: '' }, SP.expUn = el('span', {})),
           // "62% from party" (partyLine), only in a party
-          SP.expParty = el('span', { class: 'g-party', hidden: '' }))),
+          // with the party's share over the run as a quiet line after it, Tile only (clean glass ship 2)
+          SP.expParty = el('span', { class: 'g-party', hidden: '' }, SP.expPartyT = el('span', {}), SP.pspark = el('span', { class: 'g-pspark', hidden: '' }, lineSvg('0 0 60 14', P => { SP.psparkP = P; }))))),
       // closed (2026-11-26): EXP an hour with its line, Level in, Mesos an hour, the bottles. The ▾ button opens the rest:
       // Profit and Mesos per 1% over its three parts, then Kills a minute (the 5m 10m run switch and Start fresh left)
       kTile('lv', 'Level in'), kTile('profit', 'Mesos/hr'),
@@ -1075,6 +1082,12 @@ function mount(root, deps) {
   // All time's fold keeps grind-alltime.js's window (id g-alltime) inside it, its own title left out by the CSS
   alltime.el.classList.remove('g-stop');   // shown by renderLife once something has been eaten (Home borrows the window, so it hides itself)
   const life = foldOf('g-life', 'All time', [alltime.el]);
+  // the Party page (clean glass ship 2): only in a party, under More and from Your share in the bar (renderParty)
+  const PP = {};
+  const partyPage = foldOf('g-partypage', 'Party', [el('div', { class: 'k-pad g-ppad' },
+    el('h3', { class: 'g-ph3' }, "The party's share of your EXP"),
+    PP.chart = el('div', { class: 'g-pchart' }, lineSvg('0 0 300 80', P => { PP.path = P; P.parentNode.setAttribute('preserveAspectRatio', 'none'); }), PP.dots = el('div', { class: 'g-pdots' })),
+    PP.scale = el('p', { class: 'g-note' }), PP.rows = el('div', { class: 'g-prows' }), PP.say = el('p', { class: 'g-note' }), PP.compare = el('p', { class: 'g-note' }))]);
   // the trail (2026-11-16): the status line, then the stops (Now grinding, This run when open, All time, Your runs, Your record) on
   // one dotted trail, and the small print off it
   root.replaceChildren(el('div', { class: 'k-col g-col' }, status, el('div', { class: 'g-trail', id: 'g-trail' }, nowCard.el, detail, life, runsWin, record),
@@ -1089,6 +1102,7 @@ function mount(root, deps) {
     more: [{ key: 'summary', label: 'Run summary', el: detail, show: () => setFold('g-detail', true) }, { key: 'earned', label: 'What it earned', el: nowCard.el.querySelector('.g-gres') },
       { key: 'runs', label: 'Your runs', el: runsWin, show: () => setFold('g-runs', true) }, { key: 'record', label: 'Your record', el: record, show: () => setFold('g-record', true) },
       { key: 'life', label: 'All time', el: life, show: () => setFold('g-life', true) },
+      { key: 'party', label: 'Party', el: partyPage, show: () => { setFold('g-partypage', true); render(); } },
       ...(app ? [] : [{ key: 'set', el: pageSetBox, btn: setBtn, show: showPageSettings }])] }) : null;
   if (appView) { const trail = root.querySelector('#g-trail'); trail.before(appView.el); trail.hidden = true; }
 
@@ -1763,7 +1777,7 @@ function mount(root, deps) {
     guard('the run summary', () => renderEndSum());
     if (!s) {
       V.res.hidden = true; V.resLoot.hidden = true; sCard.update(null);
-      guard('the band', () => renderNow(null)); guard('the Now grinding card', () => renderCard()); guard('the pop-out panel', () => renderStrip());
+      guard('the band', () => renderNow(null)); guard('the Party page', () => renderParty()); guard('the Now grinding card', () => renderCard()); guard('the pop-out panel', () => renderStrip());
       overlay.fit(); return;
     }
     const t = viewing ? s.tLast : Date.now(), o = GS().stats(s, t, avgExp(mapOfNow(s))), R = GS().result(s, t);
@@ -1794,6 +1808,8 @@ function mount(root, deps) {
     if (second) { V.perPot2L.textContent = plural(second.name) + ' per 1%'; V.perPot2.textContent = o.perPct[second.id] != null ? perFmt(o.perPct[second.id]) : '·'; }
     renderMesos(s, o);
     guard('the band', () => renderNow(s, o, mains, R));
+    partyCompare.textContent = compareParty(s);
+    guard('the Party page', () => renderParty(o));   // before the card, which tells the one window whether More offers it
     guard('the Now grinding card', () => renderCard());
     // all time follows the running session, so its Lemons never trail this session's line by a minute of saves
     if (!viewing && Date.now() - lifeAt > 5000) renderLife();
@@ -1804,7 +1820,6 @@ function mount(root, deps) {
     });
     overlay.fit();
     renderWhole(s);
-    partyCompare.textContent = compareParty(s);
     V.numFoot.hidden = !(V.mesos.textContent || mapNote.textContent || partyCompare.textContent) && V.tradeBox.hidden;
   }
   // the session card: this run against your other runs at the map (GrindSession.standing), EXP an hour first, then mesos an
@@ -2104,7 +2119,11 @@ function mount(root, deps) {
     attr(SP.expD, 'class', 'g-d' + (p.vs ? (p.vs.up ? ' up' : ' down') : ''));
     put(SP.expOv, p.vs && usual != null && !saved ? (p.vs.up ? 'over usual' : 'under usual') : '');
     const party = partyLine(s, saved);
-    show(SP.expParty, !!party); put(SP.expParty, party);
+    show(SP.expParty, !!party); put(SP.expPartyT, party);
+    const ps = party ? partyShares(s) : null, drawn = !!ps && ps.pts.length >= 2;
+    show(SP.pspark, drawn);
+    if (drawn) attr(SP.psparkP, 'd', GS().smoothPath(ps.pts, 60, 14, 0, ps.top).d);
+    hoverText(SP.expParty, drawn ? "The party's share of your EXP over this run, a point a minute" : '');
     // the EXP line: a point a minute (the last 5 minutes each, like the number), the last one the number itself. Two points or none
     const pts = s && !saved ? GS().expHrLine(s) : [];
     if (pts.length && p.value != null) pts[pts.length - 1] = p.value;
@@ -2207,6 +2226,45 @@ function mount(root, deps) {
       partyMemo = { s, n, P, v: P.fromParty == null || !(P.size > 1) || (P.kills != null && P.kills < 20) ? '' : Math.round(P.fromParty * 100) + '% from party' };
     }
     return partyMemo.v;
+  }
+  // the party's share a minute over the run (GrindSession.partyByMinute): all of them (null with no line read), the ones read, and the
+  // chart's top, 50% or the next ten above the highest. Worked out again only when a kill or a minute's EXP changes
+  let sharesMemo = { k: null, v: null };
+  function partyShares(s) {
+    const ms = s.minutes || [], k = [s.id, s.kills ? s.kills.ev.length : -1, ms.length, ms.length ? ms[ms.length - 1].exp : 0].join('|');
+    if (sharesMemo.k !== k || sharesMemo.s !== s) {
+      const all = GS().partyByMinute(s), pts = all.filter(v => v != null);
+      sharesMemo = { k, s, v: { all, pts, top: Math.max(0.5, Math.ceil(Math.max(0, ...pts) * 10 - 1e-9) / 10) } };
+    }
+    return sharesMemo.v;
+  }
+  // the Party page: the share over the run (a point a minute, each in the hover), your own kills and the party's an hour, where
+  // you stand against an even split, kills you finished (live only, a saved run keeps no kills) and this map solo against partied
+  // on: partyLine as for a saved run, so a short drop in frame speed (pickupSlow) never snaps the page shut
+  let partyDrawn = null;
+  function renderParty(o) {
+    const s = viewing || session, saved = !!viewing, on = !!s && !!partyLine(s, true);
+    partyPage.hidden = !on;
+    if (!on && appView && appView.opened() === 'party') appView.open(null);   // the party broke up: back to the run
+    if (!on || !appView || appView.opened() !== 'party') return;
+    const S = partyShares(s), f = partyMemo.P.fromParty, so = shareOf(s, true);
+    const L = S.pts.length >= 2 ? GS().smoothPath(S.pts, 300, 80, 0, S.top) : null, pct = v => Math.round(v * 100) + '%';
+    // the line and its dots only when a minute changes, so the dot under the mouse keeps its hover between frames
+    if (partyDrawn !== sharesMemo.k) { partyDrawn = sharesMemo.k;
+    attr(PP.path, 'd', L ? L.d : '');
+    let i = 0;
+    PP.dots.replaceChildren(...(L ? S.all.map((v, m) => v == null ? null : el('i', { style: 'left:' + ((3 + i++ * 294 / (S.pts.length - 1)) / 3) + '%;top:' + (L.y(v) / 0.8) + '%', title: timeOfDay(s.t0 + m * 60000) + ' · ' + pct(v) + ' from party' })).filter(Boolean) : [])); }
+    put(PP.scale, L ? '0 to ' + pct(S.top) + ', a point a minute. Hover one for its minute.' : 'The line starts after two minutes with kills read.');
+    const row = (label, value, sub) => el('div', { class: 'k-row' }, el('span', { class: 'g-nnm' }, label, sub ? el('small', {}, sub) : null), el('span', { class: 'g-nv' }, value));
+    const K = !saved && s.kills ? s.kills.ev : null;
+    PP.rows.replaceChildren(
+      ...(o.expHr != null ? [row('Your own kills', fmtK(o.expHr * (1 - f)), 'EXP an hour'), row('From the party', fmtK(o.expHr * f), 'EXP an hour')] : []),
+      row('Your share', so.you, 'An even split gives ' + so.even),
+      ...(K && K.length ? [row('Kills you finished', fmt(K.filter(k => k[3]).length) + ' of ' + fmt(K.length), 'The white EXP lines, of all kills read')] : []));
+    const you = parseInt(so.you, 10), even = parseInt(so.even, 10);
+    // "25% or less" can't say which side of a party of 6 you're on under 25%
+    put(PP.say, / or less$/.test(so.even) && you < even + 3 ? '' : Math.abs(you - even) <= 2 ? 'You get about an even split.' : you > even ? 'You get more than an even split: you land more of the kills.' : 'You get less than an even split: the party lands more of the kills.');
+    put(PP.compare, partyCompare.textContent);
   }
   // the page's wording of the same split (2026-12-01): "You 66% · even split 25%", your part of the EXP against what an even
   // party would give you. The bonus lines can't tell 4 from 6, so without a party count from the screen 4 says "or less"

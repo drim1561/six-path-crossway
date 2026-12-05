@@ -723,6 +723,18 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #ga-win .ga-line .g-glbl { color: var(--muted); font: 600 var(--fs-sm) var(--font-body); }
 #ga-win .ga-profit { display: flex; flex-direction: column; }
 #ga-win .ga-line #g-party { display: none; }   /* in a party the bar has Your share as a number of its own (ga-share) */
+/* Your share opens the Party page: a button that looks like the number beside it */
+#ga-win button.ga-share { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+#ga-win button.ga-share:hover .g-glbl { color: var(--ink); text-decoration: underline; }
+#ga-win button.ga-share:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; border-radius: var(--r-b); }
+/* the Party page (clean glass ship 2): the share over the run as one smooth line, a dot a minute in the hover, then rows */
+.g-ph3 { margin: 0 0 8px; font: 700 var(--fs-md) var(--font-body); color: var(--ink); }
+.g-pchart { position: relative; height: 96px; border-bottom: 1px solid var(--hair); }
+.g-pchart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.g-pchart path { fill: none; stroke: var(--num-big); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.g-pdots i { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; }
+.g-pdots i:hover::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--num-big); }
+.g-prows { margin-top: var(--gap); }
 #ga-win .ga-profit .g-gbig { color: var(--ink); }
 #ga-win .ga-profit .g-gbig.pos { color: var(--good); }
 #ga-win .ga-profit .g-gbig.neg { color: var(--bad); }
@@ -1833,7 +1845,11 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 /* "62% from party" (partyLine): one quiet line of its own under the number's line, only in a party; in Bar it joins that
    line after the usual so the slim row grows no taller */
 .g-party { flex: 0 0 100%; font-family: var(--font-body); font-size: .88em; font-weight: 600; line-height: 1.25; color: var(--muted); white-space: nowrap; }
-.g-party[hidden] { display: none; }
+.g-party[hidden], .g-pspark[hidden] { display: none; }
+.g-pspark { display: none; }
+.g-strip[data-layout="tile"] .g-pspark:not([hidden]) { display: inline-block; width: 3.75em; height: .875em; margin-left: .5em; vertical-align: -.1em; }
+.g-pspark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.g-pspark path { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; opacity: .8; vector-effect: non-scaling-stroke; }
 .g-strip:is([data-layout="tile"], [data-layout="column"]) .g-party { grid-column: 1 / -1; justify-self: stretch; min-width: 0; white-space: normal; contain: inline-size; }
 .g-strip[data-layout="bar"] .g-party { grid-row: 2; font-size: 1em; font-weight: 500; }
 .g-strip[data-layout="bar"] :is(.g-chip:not(:has(> .g-d:empty)), .g-us:not([hidden])) ~ .g-party::before { content: '· '; }
@@ -3166,7 +3182,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-05i',
+  version: '2026-12-05j',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
