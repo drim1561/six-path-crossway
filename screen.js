@@ -1885,12 +1885,13 @@ function digitSets(s) {
   return digitCache.get(key);
 }
 // the yellow number on one icon (screen box x, y, size), or null: each yellow run of columns is a digit, scored against
-// every size of the client's digits; the size that fits the runs best is the one the game drew
+// every size of the client's digits; the size that fits the runs best is the one the game drew. A yellow icon (a cheese) is
+// not a number: its yellow stands taller than the biggest digit (13 base pixels), or fits no digit at all
 function buffSeconds(src, x, y, size, s) {
   const r = region(src, x, y, size, size), d = r.data, cols = new Array(r.w).fill(0);
   let y0 = r.h, y1 = -1, n = 0;
   for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) if (yellowAt(d, (j * r.w + i) * 4)) { cols[i]++; n++; if (j < y0) y0 = j; if (j > y1) y1 = j; }
-  if (n < 6 * s * s) return null;
+  if (n < 6 * s * s || y1 - y0 + 1 > 15 * s) return null;
   const runs = []; let a = -1, gap = 0;
   for (let i = 0; i <= r.w; i++) {
     const on = i < r.w && cols[i] > 0;
@@ -1915,6 +1916,7 @@ function buffSeconds(src, x, y, size, s) {
     }
     if (!pick || total > pick.total) pick = { set, total, got };
   }
+  if (pick.got.some(g => g.score < 0.5)) return null;
   const weak = pick.got.find(g => g.score < 0.7 || g.score - g.second < 0.04);
   const digits = pick.got.map(g => g.d + '@' + g.score.toFixed(2)).join(',');
   return weak ? { secs: null, digits, set: pick.set } : { secs: +pick.got.map(g => g.d).join(''), digits, set: pick.set };
@@ -1939,6 +1941,8 @@ function readBuffs(src, opts = {}) {
   let rightEdge = BW - BUFF.right, rowY = BUFF.top, pad = BUFF.pad;   // where the next icon to the left ends; once the first icon is found the rest sit in line with it
   for (let k = 0; k < BUFF.most; k++) {
     const ex = rightEdge - BUFF.size, ey = rowY;
+    // yellow here that is no number is the icon's own colour: it stays in the match (left out, the frame alone gets named)
+    if (!buffSeconds(src, FW - (BW - ex) * s, ey * s, BUFF.size * s, s)) for (let y = 0; y < BH; y++) skip.fill(0, y * BW + Math.max(0, ex - pad), y * BW + Math.min(BW, ex + BUFF.size + pad));
     let top = { score: -1 }, second = -1;
     for (const t of I) {
       let bt = { score: -1 };
