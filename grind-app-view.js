@@ -93,13 +93,15 @@ function build({ el, parts, more, K, pic, mobPic }) {
 
   let openKey = null, last = null, endId = null;
   const inBrowser = () => !document.body.classList.contains('in-app');
+  // in More a block's fold head is only its title: nothing to fold
+  const headOff = (m, on) => { const h = m.el.querySelector(':scope > .g-foldhead'); if (h) h.disabled = on; };
   function open(key) {
-    if (openKey && openKey !== key) { const m = more.find(x => x.key === openKey), h = home.get(openKey); if (h && h.parent) h.parent.insertBefore(m.el, h.next && h.next.parentNode === h.parent ? h.next : null); }
+    if (openKey && openKey !== key) { const m = more.find(x => x.key === openKey), h = home.get(openKey); headOff(m, false); if (h && h.parent) h.parent.insertBefore(m.el, h.next && h.next.parentNode === h.parent ? h.next : null); }
     openKey = key || null;
     for (const m of more) btns[m.key].setAttribute(m.btn ? 'aria-pressed' : 'aria-expanded', String(m.key === openKey));
     share.setAttribute('aria-expanded', String(openKey === 'party'));
     const m = more.find(x => x.key === openKey);
-    if (m) { holder.replaceChildren(m.el); if (m.show) m.show(); }
+    if (m) { holder.replaceChildren(m.el); headOff(m, true); if (m.show) m.show(); }
     moreView.hidden = !m; win.classList.toggle('more', !!m);   // a block from More has the room: the lines that need you come back with the panes
     if (last) update(last, true);
   }

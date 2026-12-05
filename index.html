@@ -783,7 +783,7 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #ga-win .ga-mpic i { position: absolute; left: 50%; top: 50%; background-repeat: no-repeat; background-position: 0 0; }
 /* the browser's Settings, opened by the gear */
 #ga-win .ga-set #g-set { border: 2px solid var(--hair); border-radius: var(--r-card); overflow: hidden; }
-#ga-picked #g-lootmore, #ga-picked .g-res-h, #ga-moreview .g-foldhead { display: none; }
+#ga-picked #g-lootmore, #ga-picked .g-res-h { display: none; }
 #ga-win .ga-moreview { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--gap); }
 #ga-win .ga-moreview > .linkish { align-self: flex-start; }
 #ga-win .ga-more { flex: none; display: flex; flex-wrap: wrap; gap: 4px 18px; }
@@ -1019,6 +1019,8 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #view-grind #g-nowcard.g-stop::before { top: 4px; }
 #view-grind .g-foldhead svg.li { width: 18px; height: 18px; }
 #view-grind .g-foldhead:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#view-grind #ga-moreview .g-foldhead { opacity: 1; cursor: default; }
+#ga-moreview .g-foldhead .g-foldarrow { display: none; }
 #view-grind .g-foldbody { display: grid; gap: var(--gap); min-width: 0; padding-top: var(--gap); }
 #view-grind .g-foldbody[hidden] { display: none; }
 #view-grind #g-alltime > .k-bar h2 { display: none; }
@@ -3182,7 +3184,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-05j',
+  version: '2026-12-05k',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
