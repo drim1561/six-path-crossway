@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-05b",
-  "note": "No more false \"ran out\" for a buff that is still on",
+  "version": "2026-12-05c",
+  "note": "Count my loot: a pickup mid scroll no longer makes your Etc tab too long",
   "past": [
+    {
+      "version": "2026-12-05b",
+      "note": "No more false \"ran out\" for a buff that is still on"
+    },
     {
       "version": "2026-12-05a",
       "note": "Your Path reads blurry digits at 2x, and waits while you type a report"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-04a",
       "note": "The December dock moved to the top bar, with every name showing, on the site and in the app"
-    },
-    {
-      "version": "2026-12-03a",
-      "note": "The Windows app gets the frosted glass windows and the clean Grind steps for December"
     }
   ]
 }

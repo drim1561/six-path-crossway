@@ -539,8 +539,11 @@ function fit(a, b) {
     else if (same) (loose = loose || []).push(k);
   }
   if (n === 1) return found;
-  // no one place, but every place left gives the same items (a page of empty rows under a sparse tab): any will do
-  if (n === 0 && loose && loose.length && loose.every(k => itemsKey(join(a, b, k)) === itemsKey(join(a, b, loose[0])))) return loose[0];
+  // no one place, but every place left gives the same items (a page of empty rows under a sparse tab): any will do.
+  // Only for a side with nothing in it (as deco-tab.js): two stretches with items and no row in common is a row that
+  // changed between the looks (a pickup), and end to end they'd make the tab too long (Rimmah's Etc, 2026-12-05)
+  const blank = x => x.rows.every(r => r == null || r === EMPTY_ROW);
+  if (n === 0 && loose && loose.length && (blank(a) || blank(b)) && loose.every(k => itemsKey(join(a, b, k)) === itemsKey(join(a, b, loose[0])))) return loose[0];
   return null;
 }
 const itemsKey = x => x.rows.filter(r => r != null && r !== EMPTY_ROW).join('|').split('|').filter(Boolean).sort().join(',') + (x.rows.includes(null) ? '?' : '');
