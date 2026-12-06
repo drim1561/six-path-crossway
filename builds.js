@@ -286,7 +286,12 @@ function castsToKill({ hp, range, hits, crit, hit, mult }, rng, n = 2000) {
   if (!(hit * mult > 0)) return null;
   // Far past 20 casts on average damage: no need to simulate it to know.
   if (hp / (hits * hit * mult * (range[0] + range[1]) / 2 * (1 + crit.rate * crit.dmg)) > 25) return null;
-  let total = 0;
+  const mean = killCounts({ hp, range, hits, crit, hit, mult }, rng, n).reduce((t, c, i) => t + c * i, 0) / n;
+  return mean > 20 ? null : mean;
+}
+// n simulated kills: how many took each number of casts (index = casts).
+function killCounts({ hp, range, hits, crit, hit, mult }, rng, n) {
+  const out = [];
   for (let i = 0; i < n; i++) {
     let left = hp, casts = 0;
     while (left > 0 && casts < 50) {
@@ -298,10 +303,10 @@ function castsToKill({ hp, range, hits, crit, hit, mult }, rng, n = 2000) {
         left -= Math.floor(x);
       }
     }
-    total += casts;
+    out[casts] = (out[casts] || 0) + 1;
   }
-  const mean = total / n;
-  return mean > 20 ? null : mean;
+  for (let i = 0; i < out.length; i++) out[i] = out[i] || 0;
+  return out;
 }
 
 /* ---------- Inputs ---------- */
@@ -555,16 +560,18 @@ function fightModels(s, cls, road) {
     && ![lead, ...multi].some(m => m.skill === cls.attack1) ? [attackModel(s, cls, undefined, cls.attack1)] : [];
   return [lead].concat(multi, one, hasHeal(s, cls) ? [attackModel(s, cls, undefined, HEAL)] : []);
 }
+// One skill on one monster: hit chance, damage multiplier, monsters per cast, range, and a quick pace guess on average damage.
+function fightOf(s, mob, am, count, cap) {
+  const hit = hitChance(s.acc, s.level, mob), mult = defend(1, mob[am.def]) * elemMult(mob, am.element) * levelScale(mob.level, s.level);
+  const k = crowdHits(count, am.targets, cap), range = am.rangeFor ? am.rangeFor(k) : am.range;
+  const avg = am.hits * hit * mult * (range[0] + range[1]) / 2 * (1 + am.crit.rate * am.crit.dmg);
+  return { am, hit, mult, k, range, avg, guess: avg > 0 ? k * mob.exp / (Math.max(1, mob.hp / avg) + groupGap(k)) : 0 };
+}
 // The best way this build fights one monster. countFor(am): how many monsters the skill has around it to gather.
 function bestFight(s, mob, models, countFor, cap, seed, n) {
   let best = null;
   // A skill whose pace on average damage is well behind another's isn't worth simulating.
-  const fights = models.filter(am => !am.undeadOnly || mob.undead).map(am => {
-    const hit = hitChance(s.acc, s.level, mob), mult = defend(1, mob[am.def]) * elemMult(mob, am.element) * levelScale(mob.level, s.level);
-    const k = crowdHits(countFor(am), am.targets, cap), range = am.rangeFor ? am.rangeFor(k) : am.range;
-    const avg = am.hits * hit * mult * (range[0] + range[1]) / 2 * (1 + am.crit.rate * am.crit.dmg);
-    return { am, hit, mult, k, range, guess: avg > 0 ? k * mob.exp / (Math.max(1, mob.hp / avg) + groupGap(k)) : 0 };
-  });
+  const fights = models.filter(am => !am.undeadOnly || mob.undead).map(am => fightOf(s, mob, am, countFor(am), cap));
   const top = Math.max(...fights.map(f => f.guess));
   for (const { am, hit, mult, k, range, guess } of fights) {
     if (guess < 0.8 * top) continue;
@@ -1177,6 +1184,127 @@ function standing(s, cls, spot) {
   return { mob: here.name, skill: here.skill, casts: here.casts, stat, steps, starts: first && first.add > 5 ? first.add : null, stops: flat ? null : stops, flat, fewer, next: moved ? moved.name : null };
 }
 
+// The bracket (2026-12-06): where to train on the main attack only (a Cleric's Heal never sets it), and for each monster how
+// much more magic or weapon attack takes one cast off the kill. A row's strip is 13 squares, now to +60 in steps of 5, each
+// the share of kills done in `target` casts or fewer. starts, half and every are the first + where that share passes 5%,
+// 50% and 98%, everyAlt the same in the main stat. The best step is the row whose every time reach pays most. route is
+// How to get there: leveling on the AP plan, then the scrolls (planScrolls' rows), each with the levels where the best step
+// lands half the time and every time, and the cheapest rows that reach it together marked.
+const BRACKET_N = 500, SQUARES = 13, SQUARE = 5, SURE = 0.98, LEVELS_AHEAD = 20;
+function bracket(s, cls, scrolls, ap) {
+  const stat = physical(cls) ? 'wat' : 'mad', alt = cls.mainStat, seed = hash(JSON.stringify(s)), memo = new Map(), lvMemo = new Map();
+  const statsFor = lv => lv === s.level ? s : lvMemo.get(lv) || (lvMemo.set(lv, statsAt(s, cls, lv, ap)), lvMemo.get(lv));
+  // one monster at a level with a gain: the kills per cast count and the pace (dice pinned to your stats now)
+  const sim = (mob, d = {}, lv = s.level) => {
+    const key = mob.id + '@' + lv + JSON.stringify(d);
+    if (memo.has(key)) return memo.get(key);
+    const t = withGain(statsFor(lv), cls, d), am = attackModel(t, cls), f = fightOf(t, mob, am, mob.maps[0][1], Infinity);
+    let out = null;
+    if (f.hit * f.mult > 0 && mob.hp / (f.avg || 1e-9) <= 25) {
+      const c = killCounts({ hp: mob.hp, range: f.range, hits: am.hits, crit: am.crit, hit: f.hit, mult: f.mult }, makeRng(seed ^ mob.id), BRACKET_N);
+      const mean = c.reduce((a, n, i) => a + n * i, 0) / BRACKET_N;
+      if (mean <= 20) out = { c, mean, pace: f.k * mob.exp / (mean + groupGap(f.k)), skill: am.skill };
+    }
+    memo.set(key, out);
+    return out;
+  };
+  const share = (r, target) => r ? r.c.slice(0, target + 1).reduce((a, n) => a + n, 0) / BRACKET_N : 0;
+  // the first + (0 to max) of key where the share passes goal, by halving (more only ever helps)
+  // (sq: the shares at each square already known, for the strip's own stat)
+  const reach = (mob, target, goal, key, max = (SQUARES - 1) * SQUARE, sq) => {
+    const at = add => sq && add % SQUARE === 0 && add / SQUARE < sq.length ? sq[add / SQUARE] : share(sim(mob, add ? { [key]: add } : {}), target);
+    if (at(max) < goal) return null;
+    let lo = 0, hi = max;
+    while (lo < hi) { const mid = (lo + hi) >> 1; at(mid) >= goal ? hi = mid : lo = mid + 1; }
+    return hi;
+  };
+  // rank on the quick guess, simulate the front of it
+  const am0 = attackModel(s, cls);
+  const cands = DATA.mobs.map(mob => ({ mob, guess: fightOf(s, mob, am0, mob.maps[0][1], Infinity).guess })).filter(x => x.guess > 0)
+    .sort((a, b) => b.guess - a.guess).slice(0, 10).map(x => ({ mob: x.mob, now: sim(x.mob) })).filter(x => x.now)
+    .sort((a, b) => b.now.pace - a.now.pace || b.mob.exp - a.mob.exp).slice(0, 6);
+  const rowOf = ({ mob, now }) => {
+    const common = now.c.map((n, i) => n / BRACKET_N >= 0.1 ? i : 0).filter(Boolean), lo = Math.min(...common), hi = Math.max(...common);
+    const mode = now.c.indexOf(Math.max(...now.c)), target = mode - 1;
+    const row = { id: mob.id, name: mob.name, level: mob.level, skill: now.skill, pace: Math.round(now.pace * 10) / 10, casts: mode,
+      other: lo < mode ? lo : hi > mode ? hi : null, solid: lo, dim: hi - lo, target, strip: null, starts: null, half: null, every: null, everyAlt: null, then: null };
+    if (target < 1) return row;
+    // shortcut: past the first square where every kill takes target casts or fewer, the squares and paces repeat it
+    // (more could still shave the odd kill below target); simulate them if the passing check ever looks off.
+    const sq = [], paces = [];
+    for (let i = 0, r; i < SQUARES; i++) {
+      if (!i || sq[i - 1] < 1) r = sim(mob, i ? { [stat]: i * SQUARE } : {});
+      sq.push(share(r, target)); paces.push(r.pace);
+    }
+    row.strip = sq.map(x => Math.round(x * 100));
+    row.paces = paces;
+    if (sq[0] < 0.05) row.starts = reach(mob, target, 0.05, stat, undefined, sq);
+    row.half = reach(mob, target, 0.5, stat, undefined, sq);
+    row.every = reach(mob, target, SURE, stat, undefined, sq);
+    if (row.every !== null) row.then = Math.round(sim(mob, { [stat]: row.every }).pace * 10) / 10;
+    return row;
+  };
+  // past the top three, only monsters near them on EXP an hour now can pass one inside the strip
+  const all = cands.filter((x, i) => i < 3 || x.now.pace >= 0.8 * cands[2].now.pace).map(rowOf), rows = all.slice(0, 3);
+  // a monster further down that passes one of the top three somewhere on the strip joins them
+  for (const r of all.slice(3)) {
+    if (rows.length >= 5 || !r.paces) continue;
+    for (let i = 1; i < SQUARES && !r.passes; i++) {
+      const by = rows.find(x => x.paces && r.paces[i] > x.paces[i]);
+      if (by) r.passes = { name: by.name, at: i * SQUARE };
+    }
+    if (r.passes) rows.push(r);
+  }
+  for (const r of rows) {
+    delete r.paces;
+    if (r.every) r.everyAlt = reach(DATA.mobs.find(m => m.id === r.id), r.target, SURE, alt, 100);
+  }
+  const best = rows.filter(r => r.every !== null).reduce((a, r) => !a || r.then > a.then || r.then === a.then && r.every < a.every ? r : a, null);
+  const bestStep = best && { id: best.id, name: best.name, add: best.every, target: best.target, pace: best.then };
+
+  // How to get there: the levels where the best step lands with a gain on top of leveling.
+  const levelsWith = d => {
+    if (!best) return { half: null, every: null, end };
+    const mob = DATA.mobs.find(m => m.id === best.id);
+    // the first level from lo where the share passes goal, by halving (leveling only ever adds damage)
+    const first = (lo, goal) => {
+      const ok = lv => share(sim(mob, d, lv), best.target) >= goal;
+      if (!ok(end)) return null;
+      let hi = end;
+      while (lo < hi) { const mid = (lo + hi) >> 1; ok(mid) ? hi = mid : lo = mid + 1; }
+      return hi;
+    };
+    const half = first(s.level, 0.5);
+    return { half, every: half === null ? null : first(half, SURE), end };
+  };
+  // the AP plan stops at the next job advancement, so leveling is only played to there
+  const end = Math.max(s.level, Math.min(s.level + LEVELS_AHEAD, NEXT_ADVANCE));
+  const sum = list => list.reduce((d, r) => { for (const k in r.gain) d[k] = (d[k] || 0) + r.gain[k]; return d; }, {});
+  const level = levelsWith({});
+  // levels sooner, every time against every time, else half against half
+  const gap = l => level.every !== null && l.every !== null ? level.every - l.every : level.half !== null && l.half !== null ? level.half - l.half : null;
+  // one row a slot: planScrolls' cheapest family per 1% damage on it (two families on one pair of gloves can't both go on)
+  const paid = scrolls.filter((c, i) => c.deal && !scrolls.slice(0, i).some(x => x.deal && x.slot === c.slot)).map(c => ({ item: c.item, itemId: c.itemId, slots: c.slots, family: c.family, stat: c.stat, tier: c.deal.tier,
+    price: c.deal.price, cost: c.deal.cost, sure: c.deal.rate === 100, lo: c.deal.lo, hi: c.deal.hi, expect: c.deal.expect, per1: c.deal.per1,
+    gain: { [c.stat]: c.deal.expect }, dmg: c.deal.dmg }));
+  for (const r of paid) { r.levels = levelsWith(r.gain); r.sooner = gap(r.levels); r.marked = false; }
+  // marked: of the rows that get you there sooner, the cheapest (per 1% damage, planScrolls' order) until they reach the
+  // best step together, else all of them
+  const need = bestStep ? gainPct(s, cls, { [stat]: bestStep.add }) : Infinity;
+  for (const r of paid.filter(x => x.sooner > 0)) { r.marked = true; if (gainPct(s, cls, sum(paid.filter(x => x.marked))) >= need) break; }
+  const marked = paid.filter(r => r.marked), set = marked.length > 1 ? { cost: marked.reduce((a, r) => a + r.cost, 0), levels: levelsWith(sum(marked)) } : null;
+  if (set) set.sooner = gap(set.levels);
+  // the ringed square: where the marked rows put you, as the same damage in the strip's stat
+  let ring = null;
+  if (marked.length) {
+    const goal = gainPct(s, cls, sum(marked));
+    ring = 0;
+    while (ring < (SQUARES - 1) * SQUARE && gainPct(s, cls, { [stat]: ring + 1 }) <= goal) ring++;
+    ring = Math.round(ring / SQUARE);
+  }
+  return { stat, alt, rows, best: bestStep, ring, route: { level, rows: paid, set } };
+}
+
 // Scroll families that raise this class's damage, one card per slot you have an item in: Lesser, Intermediate and
 // Greater side by side with what filling the item's slots should get you (odds x gain), its damage and EXP an hour at
 // your spot, and with a Cozy price, the cost and the cost of each 1% of damage.
@@ -1280,6 +1408,7 @@ function buildGuide(raw, clsId, data, roads) {
   if (sp !== s && cls.family === 'spell') sp.magic += indieMagic(sp.skills) - indieMagic(s.skills);
   const gear = planGear(s, cls), skills = planSkills(sp, planCls), slot = slotOf(s, cls), rank = rankWith(s, cls, data), ap = planAP(s, cls), spot = spotModel(s, cls, rank);
   const stages = forecast(sp, planCls, ap);
+  const scrolls = planScrolls(s, cls, gear, spot);
   const held = cls.family === 'phys' && DATA.gear.find(x => x.id === s.weapon);
   const weapon = physical(cls) ? { id: held ? held.id : null, slot, name: held ? held.name : null, wat: held ? held.inc.wat || 0 : null, W: am.W } : null;
   for (const r of rank) r.expHour = expHour(r.pace);
@@ -1289,7 +1418,7 @@ function buildGuide(raw, clsId, data, roads) {
     paths, overview: overviewSpots(s, cls, rank), ranked: rank, train: rank.slice(0, 10), here: rank[0] || null, tryNext: worthTry(rank, s.level, rank[0] && rank[0].id), stages,
     stageHours: stageHours(s, stages),
     skills, ap, gear, next: planNext(s, cls, P, skills, physical(cls) ? am.W : bestWeapon(slot, s.level, 'mad')),
-    scrolls: planScrolls(s, cls, gear, spot), standing: standing(s, cls, spot), worth: worthTable(s, cls, spot), prices: data.prices || null }, s, cls, data);
+    scrolls, bracket: bracket(s, cls, scrolls, ap), standing: standing(s, cls, spot), worth: worthTable(s, cls, spot), prices: data.prices || null }, s, cls, data);
 }
 // g.maps, ranked the first time it is asked for: a guide is built far more often (every forecast, every test) than the
 // Train page is opened, and ranking every map costs about as much as the rest of the guide.
@@ -1731,57 +1860,77 @@ function renderBig(g, cls) {
     physical(cls) ? big('Weapon attack', fmt(g.weapon.W), '', ['wat', 'weapon', 'atkMin', 'atkMax'].some(guess)) : big('Magic', fmt(g.stats.magic), '', guess('magic')));
 }
 
-// The Overview's four tiles: the next ability and skill points, the next upgrade, and the best scroll for you.
-function overviewTiles(g, cls) {
-  const a = g.ap[0], wear = g.ap.find(r => r.wear);
-  const apSub = !a ? 'each level' : a.wear ? 'for a ' + a.wear.name + ' at ' + a.wear.level : wear ? wear.put.split(',')[0] + ' at ' + wear.from + ', for a ' + wear.wear.name : 'your main stat';
-  const st = g.skills.steps.find(x => x.id), sk = g.skills;
-  const up = g.next.find(n => n.kind === 'gear') || g.next.find(n => n.kind === 'job');
-  const upSub = !up ? '' : up.kind === 'job' ? up.text : [up.gain > 0 ? '+' + up.gain + ' ' + up.stat : '', up.needs ? 'needs ' + up.needs : ''].filter(Boolean).join(', ');
-  const c = bestScroll(g.scrolls), t = c && (c.deal || c.show);
-  const scrollSub = !c ? '' : c.deal
-    ? [dealName(c, t) + ', about ' + money(t.cost) + '.', t.exp > 0 ? ' About +' + t.exp + '% EXP an hour.' : '',
-      c.itemCozy ? ' ' : null, c.itemCozy ? E('a', { href: 'https://cozy.markets/items/' + c.itemCozy, target: '_blank', rel: 'noopener' }, 'Or buy one scrolled') : null]
-    : ['On ' + aItem(c.item) + ', no recent price.', ' ', E('a', { href: 'https://cozy.markets/items/' + t.cozy, target: '_blank', rel: 'noopener' }, 'See it on Cozy')];
-  return [
-    tile('ap', 'Next AP', a ? a.put : '5 ' + STAT_NAME[cls.mainStat], apSub),
-    st ? tile('sp', 'Next SP', ui.data.skills[st.id].name, 'from ' + st.from + ', up to ' + st.target)
-      : tile('sp', 'Next SP', sk.spare ? sk.spare + ' spare' : 'All planned', sk.spare ? 'points left by level ' + sk.until : ''),
-    tile('up', 'Next upgrade', !up ? 'Nothing soon' : up.kind === 'job' ? '2nd job at ' + up.level : up.name + ' at ' + up.level, upSub),
-    tile('scroll', 'Best scroll', c ? c.family : 'Nothing yet', scrollSub)];
+// The bracket's words for one row (2026-12-06): "2 Holy Arrows: starts at +5, half the time at +22, every time at +44 magic or
+// about +40 INT. Then 269K." The stat word follows the last number only.
+const STRIP_WORD = { mad: 'magic', wat: 'weapon attack' }, BRACKET_TOP = (SQUARES - 1) * SQUARE, BRACKET_FAR = 40;
+const castWord = (n, skill) => n + ' ' + (n === 1 ? skill : plural(skill));
+function bracketLine(r, b, skill, hr) {
+  const word = STRIP_WORD[b.stat], max = '+' + BRACKET_TOP + ' ' + word;
+  if (!r.strip) return castWord(1, skill) + ' every time.';
+  const head = castWord(r.target, skill) + ': ';
+  if (r.half === null && (r.starts === null || r.starts > BRACKET_FAR))
+    return head + (r.starts === null ? 'nothing moves by ' + max + '.' : 'nothing moves until +' + r.starts + '. Not worth chasing at this level.');
+  const parts = [];
+  if (r.starts !== null) parts.push('starts at +' + r.starts);
+  if (r.half !== null) parts.push(r.half === 0 ? 'half the time already' : 'half the time at +' + r.half);
+  if (r.every !== null) parts.push('every time at +' + r.every + ' ' + word + (r.everyAlt !== null ? ' or about +' + r.everyAlt + ' ' + STAT_NAME[b.alt] : ''));
+  let text = parts.join(', ');
+  if (r.every === null) text += (r.half === 0 && parts.length === 1 ? ', not every time by ' : ' ' + word + ', not every time by ') + max;
+  return head + text + '.' + (r.then !== null ? ' Then ' + hr(r.then) + '.' : '') + (r.passes ? ' Passes ' + r.passes.name + ' at +' + r.passes.at + '.' : '');
 }
-// The Overview: what to do next, leading with the tiles and tab links, then the next levels, the recommended skill
-// path, where to train with EXP an hour (a monster picture on every row), and the best quest to chase, each block
-// pointing at its own tab.
+// "level 65" or "past level 80" for How to get there
+const atLevel = (lv, g, end) => lv === null ? 'not by level ' + end : lv === g.stats.level ? 'now' : 'at level ' + lv;
+const sooner = n => n > 0 ? plain(n, 'level') + ' sooner.' : 'No sooner on its own.';
+
+// The Overview is the bracket page (2026-12-06, step 1): Where to train now on the main attack only, How to get there with
+// leveling first and the scrolls on the guide's usual gear, Next gear set (waits for the gear reader), then the next skill
+// and ability points as two quiet rows.
 function renderOverview(g, cls) {
-  const box = ui.root.querySelector('#overview'), o = g.overview, sk = id => ui.data.skills[id] ? ui.data.skills[id].name : '';
+  const box = ui.root.querySelector('#overview'), b = g.bracket, sec = text => E('h4', { class: 'b-sec' }, text);
   const go = (tab, text) => E('button', { type: 'button', class: 'linkish b-go', 'data-go': tab, onclick: () => showTab(tab) }, text);
-  const sec = text => E('h4', { class: 'b-sec' }, text);
-  const rows = o.spots.map(x => ({ ...x, tag: x.row.skill === HEAL ? 'your skills now, estimated' : '' })).concat(o.maxed ? [{ ...o.maxed, tag: 'with ' + o.maxed.more + ' more points' }] : []);
-  const row = x => E('div', { class: 'b-ovrow k-row' },
-    mobPic(x.row.id),
-    E('div', {}, E('div', { class: 'b-ovt' }, E('b', {}, x.label), ' at ', E('b', { class: 'b-name' }, x.row.name), x.tag ? [' ', E('span', { class: 'k-tag y' }, x.tag[0].toUpperCase() + x.tag.slice(1))] : null),
-      E('div', { class: 'small' }, [x.row.map.replace(/^.*? : /, ''), castsText(x.row), x.row.hits > 1 ? x.row.hits + ' at a time' : ''].filter(Boolean).join(', '))),
-    E('div', { class: 'num b-hr' }, perHour(expHour(x.row.pace, g.sec))));
-  const st = g.stages, end = st.length ? st[st.length - 1].to : g.stats.level, hrs = Math.round(g.stageHours * g.sec / STEP_SEC);
-  const stageText = st.map(x => x.picks[0].name + ' with ' + (sk(x.picks[0].skill) || 'your attack') + (x.from === x.to ? ' at ' + x.from : ' from ' + x.from + ' to ' + x.to)).join(', then ');
+  const hr = pace => perHour(expHour(pace, g.sec)).replace('/hr', '');
+  const skill = b.rows[0] ? ui.data.skills[b.rows[0].skill].name : 'cast', word = STRIP_WORD[b.stat];
+  const best = b.best ? E('p', { class: 'b-best' }, E('b', {}, 'Best step: '), '+' + b.best.add + ' ' + word + ' gets ' + b.best.name + ' in ' + castWord(b.best.target, skill) + ', ' + hr(b.best.pace) + ' an hour.')
+    : E('p', { class: 'b-best' }, 'Nothing within +' + BRACKET_TOP + ' ' + word + ' takes a cast off these yet. Leveling is your step.');
+  const pips = r => E('span', { class: 'b-pips', 'aria-hidden': 'true' }, ...Array.from({ length: r.solid + r.dim }, (_, i) => E('i', i >= r.solid ? { class: 'dim' } : {})));
+  const strip = r => E('div', { class: 'b-scale' }, E('span', {}, 'now'),
+    E('span', { class: 'b-squares', role: 'img', 'aria-label': r.strip.map((v, i) => '+' + i * 5 + ' ' + v + '%').join(', ') },
+      ...r.strip.map((v, i) => E('i', { style: '--v:' + v, ...(i === b.ring ? { class: 'mk' } : {}) }))),
+    E('span', {}, '+' + BRACKET_TOP + ' ' + word));
+  const mobRow = r => E('div', { class: 'b-ovrow b-brow k-row' }, mobPic(r.id),
+    E('div', { class: 'b-bbody' }, E('div', { class: 'b-ovt' }, E('b', { class: 'b-name' }, r.name)),
+      E('div', { class: 'small' }, pips(r), castWord(r.casts, skill) + ' now' + (r.other ? ', ' + r.other + ' now and then' : '')),
+      r.strip ? strip(r) : null, E('div', { class: 'small' }, bracketLine(r, b, skill, hr))),
+    E('div', { class: 'num b-hr' }, perHour(expHour(r.pace, g.sec))));
+  const trainBlock = E('div', { class: 'b-block' }, sec('Where to train now'), best,
+    E('p', { class: 'small' }, 'One dot is one ' + skill + ', a hollow one only sometimes needed. Each square is 5 more ' + word + ', brighter the more often the kill takes one fewer.'
+      + (b.ring !== null ? ' The ringed square is where the marked scrolls below take you.' : '')),
+    ...(b.rows.length ? b.rows.map(mobRow) : [E('p', { class: 'small' }, 'Nothing you can kill yet.')]), go('train', 'Every map on the Train tab'));
 
-  const levelsBlock = E('div', { class: 'b-block' }, sec(end > g.stats.level ? 'Your next ' + (end - g.stats.level) + ' levels' : 'From here'),
-    E('p', {}, stageText + '.' + (end > g.stats.level ? ' About ' + Math.max(1, hrs) + ' hours of grinding to ' + end + '.' : '')), go('train', 'The stages on the Train tab'));
-  // replaceChildren writes a null as the text "null", so a class without paths leaves this block out
-  const pathsBlock = g.paths ? E('div', { class: 'b-block' }, sec('Skill paths'), E('p', {}, roadLine(g.paths)), go('paths', 'Compare them on the Skill paths tab')) : null;
-  const trainBlock = E('div', { class: 'b-block' }, sec('Where to train'), ...(rows.length ? rows.map(row) : [E('p', { class: 'small' }, 'Nothing you can kill yet.')]), go('train', 'More spots on the Train tab'));
+  const route = b.route, lv = route.level, main = STAT_NAME[cls.mainStat], ap = g.ap.find(r => !r.now) || g.ap[0];
+  const plainRow = (title, num, line, on) => E('div', { class: 'b-ovrow k-row' + (on ? ' on' : '') },
+    E('div', {}, E('div', { class: 'b-ovt' }, ...title), E('div', { class: 'small' }, line)), E('div', { class: 'num b-hr' }, num));
+  const lands = l => b.best ? castWord(b.best.target, skill) + ' on ' + b.best.name + ' half the time ' + atLevel(l.half, g, l.end) + (l.half === null ? '' : ', every time ' + atLevel(l.every, g, l.end)) + '.' : '';
+  const levelRow = plainRow([E('b', {}, 'Just leveling')], 'free',
+    (ap ? 'Your ' + main + ' goes up ' + (5 - ap.req) + ' a level. ' : '') + lands(lv));
+  const tag = E('span', { class: 'k-tag' }, 'cheapest way');
+  const paid = route.rows.map(r => plainRow([E('b', {}, r.item + ', ' + plain(r.slots, 'slot') + ' left'), ...(r.marked ? [' ', tag.cloneNode(true)] : [])], money(r.cost),
+    r.slots + ' ' + r.tier + ' ' + r.family + (r.slots === 1 ? ' scroll, ' : ' scrolls, ') + gainText(r, r) + (r.sure ? ' for sure' : '') + '. ' + money(r.price) + ' each on Cozy.'
+    + (physical(cls) && r.per1 ? ' About ' + money(r.per1) + ' per 1% damage.' : '') + ' ' + sooner(r.sooner)));
+  const set = route.set && plainRow([E('b', {}, 'All the marked ones and leveling')], route.set.sooner > 0 ? plain(route.set.sooner, 'level') + ' sooner' : money(route.set.cost),
+    money(route.set.cost) + ' for all of them. ' + lands(route.set.levels), true);
+  const getBlock = E('div', { class: 'b-block' }, sec('How to get there'), levelRow, ...paid, ...(set ? [set] : []),
+    E('p', { class: 'small' }, route.rows.length ? "Your gear isn't read yet, so the scrolls go on the guide's usual items, clean. Every number here moves as your stat window is read." : g.scrolls.length ? 'No recent Cozy prices for the scrolls your gear takes.' : 'No damage scrolls for your gear yet.'));
 
-  const plan = g.questPlan, fromOpen = plan && plan.open[0], qrow = plan && (fromOpen || plan.soon[0]);
-  const qmore = qrow ? (fromOpen ? plan.open.length - 1 : plan.soon.length - 1) : 0;
-  const questBlock = qrow ? E('div', { class: 'b-block' }, sec('Best quest for you'), questRow(qrow),
-    go('quests', qmore > 0 ? qmore + ' more on the Quests tab' : 'The Quests tab')) : null;
+  const gearBlock = E('div', { class: 'b-block' }, sec('Next gear set: upgrade or wait'), E('p', { class: 'small' }, 'Hover your gear to see if the next set is worth it.'));
+  const a = g.ap[0], st = g.skills.steps.find(x => x.id), sk = g.skills;
+  const quiet = E('div', { class: 'b-block b-quiet' },
+    E('p', { class: 'small' }, E('b', {}, 'Next skill point: '), st ? ui.data.skills[st.id].name + ', from ' + st.from + ' up to ' + st.target + '.' : sk.spare ? plain(sk.spare, 'point') + ' spare by level ' + sk.until + '.' : 'All planned.'),
+    E('p', { class: 'small' }, E('b', {}, 'Next ability points: '), (a ? a.put : '5 ' + main) + (a && a.wear ? ', for a ' + a.wear.name + ' at ' + a.wear.level : '') + '.'));
 
   const pw = priceWhen(g.prices);
-  box.replaceChildren(
-    E('div', { class: 'b-now' }, ...overviewTiles(g, cls)),
-    E('div', { class: 'b-ovgo' }, go('points', 'Points tab'), go('gear', 'Gear tab'), go('scrolls', 'Scrolls tab')),
-    levelsBlock, ...(pathsBlock ? [pathsBlock] : []), trainBlock, ...(questBlock ? [questBlock] : []),
+  box.replaceChildren(trainBlock, getBlock, gearBlock, quiet,
+    E('div', { class: 'b-ovgo' }, go('train', 'Train tab'), ...(g.paths ? [go('paths', 'Skill paths tab')] : []), go('points', 'Points tab')),
     E('p', { class: 'small b-foot' }, 'EXP an hour: ' + tuneText(g.tune) + (pw ? ' Prices from Cozy Markets, ' + pw + '.' : '')));
   loadMobPics(); loadPics();
 }
@@ -2503,9 +2652,14 @@ function renderQuests(g, cls) {
   return plan;
 }
 
+// Closed since the bracket page (2026-12-06): their panels still draw and showTab still opens them, only the tab buttons
+// are hidden and a saved one isn't reopened.
+const CLOSED_TABS = new Set(['quests', 'gear', 'scrolls']);
 const TABS = [['overview', 'Overview'], ['train', 'Train'], ['quests', 'Quests'], ['paths', 'Skill paths'], ['points', 'Points'], ['gear', 'Gear'], ['scrolls', 'Scrolls'], ['mybuilds', 'My builds']];
 // The Points tab holds the stat table, so its plan lives in a box of its own that a redraw can replace without losing the typing.
 const panelBox = id => ui.root.querySelector(id === 'points' ? '#b-pointsplan' : '#' + id);
+// the tab the player left on, unless it has closed since
+const savedTab = () => { const t = ui.deps.store.get('bt.btab'); return CLOSED_TABS.has(t) ? 'overview' : t; };
 // persist false: a tab shown for a moment (the stat table, while a typed number is being turned down) isn't the tab the player chose
 function showTab(t, persist = true) {
   if (!TABS.some(([id]) => id === t)) t = 'overview';
@@ -2546,8 +2700,8 @@ function renderGuide() {
   out.hidden = false;
   if (ui.limited) {
     ui.limited = false;
-    for (const [id] of TABS) ui.root.querySelector('[data-tab="' + id + '"]').hidden = false;
-    showTab(ui.deps.store.get('bt.btab'));
+    for (const [id] of TABS) ui.root.querySelector('[data-tab="' + id + '"]').hidden = CLOSED_TABS.has(id);
+    showTab(savedTab());
   }
   { const runs = runsFor(g); applyTune(g, tuneFor(g), runs, mapClock(g)); }
   const guessed = [...new Set(g.assumed.map(k => ASSUMED_LABEL[k]))];
@@ -3026,7 +3180,7 @@ function mount(root, deps) {
     E('div', { id: 'b-guide', hidden: '' },
       E('section', { id: 'b-guidewin', class: 'k-win b-win' },
         E('div', { class: 'k-bar' }, E('div', { class: 'b-dtabs', role: 'tablist' }, TABS.map(([id, name]) =>
-          E('button', { type: 'button', role: 'tab', 'data-tab': id, 'aria-controls': id, onclick: () => showTab(id) }, name)))),
+          E('button', { type: 'button', role: 'tab', 'data-tab': id, 'aria-controls': id, onclick: () => showTab(id), ...(CLOSED_TABS.has(id) ? { hidden: '' } : {}) }, name)))),
         E('div', { class: 'k-pad b-gpad' },
           TABS.map(([id]) => E('section', { id, class: 'b-dpanel', role: 'tabpanel' },
             // the Points tab carries the stat table above its plan; My builds holds the saved characters, the save form and Community builds
@@ -3037,7 +3191,7 @@ function mount(root, deps) {
                 E('p', { class: 'small' }, "Other players' characters, their stats and where they train. Load one into the calculator to see its guide."),
                 renderFilters(), E('div', { id: 'b-list' })] : []))),
           E('p', { id: 'b-tickstatus', class: 'k-sr', role: 'status' }), estimatedNote())))));
-  showTab(ui.deps.store.get('bt.btab'));
+  showTab(savedTab());
   buildForm();
   renderGuide();
   refresh();
@@ -3057,7 +3211,7 @@ function mount(root, deps) {
 }
 const estimatedNote = () => E('p', { id: 'b-estimated', class: 'k-foot b-badge', hidden: '' }, E('b', {}, 'Estimated. '), "Damage for this weapon comes from meowdb's table and hasn't been checked against a real stat window yet.");
 
-window.Builds = { planSkills, skillsFor, skillsAt, slotOf, comparePaths, resetLine, roadBar, modelRoads, MODEL_ATTACKS, roadLine, ROADS, roadIds, roadState, recognize, ZERO_OK, REACH, HOLD, ROAD_KILLS, roadTarget, mainAttack, crowdHits, rankWith, attackModel, statsAt, planAP, pathClass, firstJobSkills, indieMagic, roadStats, tuneSeconds, expMinOf, EXP_TABLE, STEP_SEC, expHour, hoursTo, healRange, HEAL, standingText, KILL_GAP, CLASSES, BRANCHES, branchOf, weaponsFor, mastery, physRange, spellRange, weaponAttackFromMax, WEAPONS, CHECKED_WEAPONS, windowRange, levelScale, hitChance, defend, elemMult, makeRng, castsToKill,
+window.Builds = { bracket, planSkills, skillsFor, skillsAt, slotOf, comparePaths, resetLine, roadBar, modelRoads, MODEL_ATTACKS, roadLine, ROADS, roadIds, roadState, recognize, ZERO_OK, REACH, HOLD, ROAD_KILLS, roadTarget, mainAttack, crowdHits, rankWith, attackModel, statsAt, planAP, pathClass, firstJobSkills, indieMagic, roadStats, tuneSeconds, expMinOf, EXP_TABLE, STEP_SEC, expHour, hoursTo, healRange, HEAL, standingText, KILL_GAP, CLASSES, BRANCHES, branchOf, weaponsFor, mastery, physRange, spellRange, weaponAttackFromMax, WEAPONS, CHECKED_WEAPONS, windowRange, levelScale, hitChance, defend, elemMult, makeRng, castsToKill,
   validateStats, rankMobs, rankMaps, mapRuns, whereList, buildGuide, pointsPlan, mount, fill, refresh, signedOut, shrinkImage, take, classOf,
   dropGroups, findItems, droppers, meowMap, wearers, kindOf, gainRange, trusted, bestScroll, money, plural, mobFit };
 })();
