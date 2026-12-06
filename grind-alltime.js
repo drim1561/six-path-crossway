@@ -241,6 +241,10 @@ function build({ el, pics, mapName, mobName, sprites, mesos, claims, itemPic, it
   const nameIn = el('input', { type: 'text', class: 'g-at-ign', maxlength: '12', autocomplete: 'off', 'aria-label': 'Your character name', placeholder: 'Your character name' });   // joins the card only while it asks: Grind has nothing to type otherwise
   const claimBtn = el('button', { type: 'button', class: 'k-btn key sm g-at-claim', hidden: '' }, 'Claim it');
   const card = el('div', { class: 'g-at-card' }, cardName, stamps, line, pickRow, claimBtn, joke);
+  // the card lives on Home's Frequent Eater tab (2026-12-06), with the cards you filled under it; the Potion Shop keeps a pointer to it
+  const filledRows = el('div', { class: 'g-at-filled' }), filledH = el('h3', { class: 'g-at-filledh', hidden: '' }, "Cards you've filled");
+  const eater = el('section', { class: 'k-win g-at-eater' }, el('div', { class: 'k-pad' }, card, filledH, filledRows));
+  const pointer = el('button', { type: 'button', class: 'k-btn sm g-at-ptr' }, 'Your Frequent Eater card is on Home now');
 
   // Monsters felled is the middle view: one row in the pop-out's row pattern (a picture, a name with quiet lines under it, the number on the right)
   const statRow = () => {
@@ -251,7 +255,7 @@ function build({ el, pics, mapName, mobName, sprites, mesos, claims, itemPic, it
   const killsFace = statRow();
   const statsFace = el('div', { class: 'g-at-face', 'data-face': 'stats' }, el('div', { class: 'k-pad g-at-stat' }, killsFace.el));
   const faces = [
-    el('div', { class: 'g-at-face', 'data-face': 'tab' }, el('div', { class: 'k-pad g-at-tab' }, el('div', { class: 'g-at-recw' }, receipt), card)),
+    el('div', { class: 'g-at-face', 'data-face': 'tab' }, el('div', { class: 'k-pad g-at-tab' }, el('div', { class: 'g-at-recw' }, receipt), el('div', { class: 'g-at-ptrw' }, pointer))),
     statsFace,
     el('div', { class: 'g-at-face', 'data-face': 'orchard' }, stage),
   ];
@@ -330,9 +334,10 @@ function build({ el, pics, mapName, mobName, sprites, mesos, claims, itemPic, it
   function drawCard(L, rows) {
     lastL = L; lastRows = rows || [];
     const lemon = L.lemon.used, meat = L.meat.used, eaten = lemon + meat + L.other.drinks, signed = !!(C.on && C.signedIn());
-    const key = JSON.stringify([lemon, meat, eaten, C.on, signed, lastRows.map(r => [r.card_no, r.reward, r.created_at]), pick, busy, oops, asking]);
+    const key = JSON.stringify([lemon, meat, eaten, C.on, signed, lastRows.map(r => [r.card_no, r.reward, r.ign, r.created_at, r.status, r.handled_at]), pick, busy, oops, asking]);
     if (key === cardDrew) return;
     cardDrew = key;
+    drawFilled();
     const filled = C.on ? lastRows.length : Math.floor(eaten / CARD_EATS), S = cardOf(eaten, filled);
     const last = C.on && lastRows.length ? lastRows.reduce((a, r) => r.card_no > a.card_no ? r : a) : null;
     // the claimed card stays up until the next one has a stamp. A total that fell under its claim (only the newest runs load) shows the next card, empty
@@ -363,6 +368,19 @@ function build({ el, pics, mapName, mobName, sprites, mesos, claims, itemPic, it
       : S.state === 'claimed' ? found + '. ' + when
       : PER + 'A full card gets you ' + REWARD_N + ' Lemons or Meat from ' + REWARD_FROM + ', in game. Beta only.';
     joke.hidden = !joke.textContent;
+  }
+  // Cards you've filled: newest first, the reward's picture in a ring, and where the claim stands (eater-claims-status.sql)
+  function drawFilled() {
+    const rows = C.on ? lastRows.slice().sort((a, b) => b.card_no - a.card_no) : [];
+    filledH.hidden = !rows.length;
+    filledRows.replaceChildren(...rows.map(r => {
+      const what = prize(r.reward) + (r.ign ? ' for ' + r.ign : '') + ', filled ' + day(Date.parse(r.created_at));
+      const paid = r.status === 'paid', no = r.status === 'rejected';
+      return el('div', { class: 'hc-row' }, el('span', { class: 'k-ring' }, pics[r.reward] ? el('img', { src: pics[r.reward], alt: '' }) : null),
+        el('b', {}, 'Card no. ' + r.card_no),
+        el('span', { class: 'hc-st' + (paid ? ' ok' : '') }, paid ? 'Paid' + (r.handled_at ? ' ' + day(Date.parse(r.handled_at)) : '') : no ? 'Not approved' : 'Waiting on Rimmah'),
+        el('span', { class: 'hc-q' }, (no ? 'Message Rimmah on Discord. ' : '') + what));
+    }));
   }
   const redraw = () => { if (lastL) drawCard(lastL, lastRows); };
   for (const k in picks) picks[k].addEventListener('click', () => { pick = k; redraw(); });
@@ -413,7 +431,7 @@ function build({ el, pics, mapName, mobName, sprites, mesos, claims, itemPic, it
     if (on) show(0);
     if (lastLife) drawTab(lastLife);
   }
-  return { el: root, update, setHome };
+  return { el: root, update, setHome, card: eater, pointer, pics };
 }
 
 window.GrindAllTime = { SWAP_MS, REWARD_FROM, STAMP, CARD, CARD_EATS, CLAIM_CAP, CLAIM_SLACK_MIN, tiers, treeWords, pigWords, stampKinds, cardOf, trailOf, podiumOf, checkedEaten, looksOff, build };

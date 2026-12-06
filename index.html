@@ -843,6 +843,23 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 /* Home (Rimmah, 2026-11-24): the page the app opens on, one column as wide as Grind's, the kit's one gap between its blocks, an empty block takes none */
 #home-root { max-width: 720px; width: calc(100% - 2 * var(--gap)); margin: 28px auto 40px; display: grid; gap: var(--gap); font-weight: 400; }
 #home-root [hidden] { display: none !important; }
+/* Home's sub tabs (2026-12-06): plain buttons under the name, lime for the one that's on, no hash */
+#home-tabs { display: flex; flex-wrap: wrap; gap: var(--gap); }
+#home-tabs .k-btn[aria-pressed="true"] { --face: var(--lime); --face-hi: var(--lime-hi); --face-lo: var(--lime-lo); color: var(--lime-ink); }
+#home-root > .home-p { display: grid; gap: var(--gap); }
+/* the Frequent Eater tab: the card centered in its window, then the cards you filled in the row pattern (Claims uses the same rows) */
+.g-at-eater .g-at-card { display: grid; justify-items: center; gap: 6px; text-align: center; color: var(--ink); }
+.g-at-eater .g-at-card h3 { font-size: var(--tt-l); }
+.g-at-eater .g-at-stamps { grid-template-columns: repeat(10, 44px); }
+.g-at-filledh, #home-p-claims h3 { margin: 14px 0 0; font: 400 var(--tt-s) var(--font-title); color: var(--ink); }
+.hc-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; column-gap: var(--gap); align-items: center; padding: 8px 0; border-bottom: 1px solid var(--at-line); text-align: left; }
+.hc-row:last-child { border-bottom: 0; }
+.hc-row > .k-ring { grid-row: span 2; width: 36px; height: 36px; background-size: 36px 36px; display: grid; place-items: center; }
+.hc-row > .k-ring img { width: auto; height: 22px; image-rendering: pixelated; }
+.hc-row > b { font: 700 var(--fs-md) var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc-row > .hc-st { font: 700 var(--fs-md) var(--font-body); text-align: right; white-space: nowrap; }
+.hc-row > .hc-st.ok { color: var(--lime); }
+.hc-row > .hc-q { grid-column: 2 / 4; font: 400 var(--fs-sm) var(--font-body); color: var(--muted); }
 #home-name { margin: 0; font: 400 var(--tt-m) var(--font-title); }
 #home-welcome { margin: 0; color: var(--muted); }
 #home-boxes { padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
@@ -867,10 +884,9 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #view-home .g-at-bill td { font-size: var(--n-m); }
 #view-home .g-at-bill td:first-child { font-size: var(--fs-lg); white-space: normal; }
 #view-home .g-at-bill img { height: 28px; }
-#view-home .g-at-card h3 { font-size: var(--tt-l); }
 /* the receipt takes the whole column and the card goes under it, its ten stamps in a row: side by side the bigger bill ran off the paper */
 #view-home .g-at-tab { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-#view-home .g-at-tab .g-at-card { padding-block: 6px 7px; border-left: 0; border-top: 1px solid var(--at-line); }
+#view-home .g-at-tab .g-at-ptrw { padding-block: 6px 7px; border-left: 0; border-top: 1px solid var(--at-line); }
 #view-home .g-at-stamps { grid-template-columns: repeat(10, 44px); }
 @container (max-width: 540px) { #view-home .g-at-stamps { grid-template-columns: repeat(5, 44px); } }
 #view-grind [hidden] { display: none !important; }
@@ -1117,7 +1133,16 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 .g-at-li[hidden] { display: none; }
 .g-at-li > span { flex: none; }
 .g-at-li b { min-width: 0; overflow: hidden; font-weight: 700; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
-.g-at-tab .g-at-card { display: grid; align-content: center; justify-items: center; gap: 6px; min-width: 0; padding: 4px 12px; text-align: center; color: var(--ink); border-left: 1px solid var(--at-line); }
+/* Claims (Rimmah only): the same rows, a red Looks off tag, Paid as the amber main button */
+#home-cl-chips { display: flex; flex-wrap: wrap; gap: var(--gap); }
+#home-cl-chips .k-btn[aria-pressed="true"] { --face: var(--lime); --face-hi: var(--lime-hi); --face-lo: var(--lime-lo); color: var(--lime-ink); }
+#home-cl-say { margin: 0; color: var(--muted); }
+.hc-tag { margin-left: 8px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--bad); color: var(--page); font: 600 var(--fs-sm) var(--font-body); vertical-align: 1px; white-space: nowrap; }
+.hc-row > .hc-q.no { color: var(--ink); }
+.hc-row > .hc-act { grid-column: 2 / 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 6px; }
+.g-at-ptrw { display: grid; place-items: center; min-width: 0; padding: 4px 12px; text-align: center; }
+.g-at-tab .g-at-ptrw { border-left: 1px solid var(--at-line); }
+.g-at-ptrw .g-at-ptr { max-width: 100%; height: auto; white-space: normal; padding-block: 4px; }   /* its long line wraps in a narrow column */
 .g-at-card h3 { margin: 0; font: 400 var(--tt-m)/1.2 var(--font-title); color: var(--ink); }
 .g-at-stamps { display: grid; grid-template-columns: repeat(5, 44px); gap: 4px 8px; }
 .g-at-stamps .g-at-stamp { width: 44px; height: 44px; background-size: 44px 44px; }
@@ -1153,7 +1178,7 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 @container (max-width: 600px) {
   .g-at-stage, .g-at-tab { grid-template-columns: minmax(0, 1fr); }
   .g-at-tab { grid-template-rows: auto 1fr; }
-  .g-at-tab .g-at-card { padding-block: 6px 7px; border-left: 0; border-top: 1px solid var(--at-line); }
+  .g-at-tab .g-at-ptrw { padding-block: 6px 7px; border-left: 0; border-top: 1px solid var(--at-line); }
 }
 /* a phone: each sign over its picture, smaller trees to keep the window short, and a tighter bill */
 @container (max-width: 520px) {
@@ -2880,6 +2905,12 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
 <main id="view-home" role="tabpanel" aria-labelledby="tab-home" hidden>
   <div id="home-root">
     <h2 id="home-name" hidden></h2>
+    <div id="home-tabs" role="group" aria-label="What Home shows" hidden>
+      <button id="home-t-record" type="button" class="k-btn sm" data-tab="record" aria-pressed="true">Your record</button>
+      <button id="home-t-eater" type="button" class="k-btn sm" data-tab="eater" aria-pressed="false" hidden>Frequent Eater</button>
+      <button id="home-t-claims" type="button" class="k-btn sm" data-tab="claims" aria-pressed="false" hidden>Claims</button>
+    </div>
+    <div id="home-p-record" class="home-p">
     <div id="home-record"></div>
     <p id="home-welcome" hidden>Your record starts with your first run.</p>
     <section id="home-board" class="k-win" aria-labelledby="home-board-h" hidden>
@@ -2901,6 +2932,16 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
       <button id="home-go-grind" type="button" class="k-btn key">Grind</button>
       <button id="home-go-recipes" type="button" class="k-btn">Recipes</button>
       <button id="home-go-boxes" type="button" class="k-btn">NX Crates</button>
+    </div>
+    </div>
+    <div id="home-p-eater" class="home-p" hidden></div>
+    <div id="home-p-claims" class="home-p" hidden>
+      <div id="home-cl-chips" role="group" aria-label="Which claims">
+        <button type="button" class="k-btn sm" data-cl="open" aria-pressed="true">Open</button>
+        <button type="button" class="k-btn sm" data-cl="all" aria-pressed="false">All</button>
+      </div>
+      <div id="home-cl-rows"></div>
+      <p id="home-cl-say" class="muted" hidden></p>
     </div>
   </div>
 </main>
@@ -3184,7 +3225,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-05k',
+  version: '2026-12-06a',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -3416,7 +3457,7 @@ function makeSupabaseApi(cfg) {
     return { getSession: async () => null, token: async () => null, onAuth() {}, signIn: down, signOut: down, list: down, subscribe: () => () => {},
       post: down, remove: down, hide: down, unhide: down, block: down, isAdmin: async () => false,
       listBuilds: down, saveBuild: down, deleteBuild: down, uploadShot: down, removeShot: down, shotUrl: () => '', hideBuild: down,
-      listGrind: down, getGrind: down, saveGrind: down, deleteGrind: down, listClaims: down, claimCard: down, board: down, boardName: down, setBoardName: down, clearBoardName: down,
+      listGrind: down, getGrind: down, saveGrind: down, deleteGrind: down, listClaims: down, claimCard: down, claimsAdmin: async () => [], handleClaim: down, board: down, boardName: down, setBoardName: down, clearBoardName: down,
       listQuestDone: down, addQuestDone: down, removeQuestDone: down,
       listPriceReports: down, addPriceReport: down, deletePriceReport: down, listPriceHistory: down, savePriceHistory: down };
   }
@@ -3589,15 +3630,22 @@ function makeSupabaseApi(cfg) {
     // The Frequent Eater card (supabase/eater-claims.sql): the player's own claims. The database counts the eating itself and says no in
     // its own words (a raise is code P0001), which the card shows as they are
     async listClaims() {
-      const { data, error } = await sb.from('eater_claims').select('card_no,reward,ign,created_at').order('card_no');
+      const { data, error } = await sb.from('eater_claims').select('card_no,reward,ign,created_at,status,handled_at').order('card_no');
       if (error) throw new Error(error.message);
       return data;
     },
     async claimCard(row) {
-      const { data, error } = await sb.from('eater_claims').insert({ card_no: row.card_no, reward: row.reward, ign: row.ign }).select('card_no,reward,ign,created_at').single();
+      const { data, error } = await sb.from('eater_claims').insert({ card_no: row.card_no, reward: row.reward, ign: row.ign }).select('card_no,reward,ign,created_at,status,handled_at').single();
       if (error) throw Object.assign(new Error(error.message), { db: error.code === 'P0001' });
       return data;
     },
+    // Rimmah's Claims tab (supabase/eater-claims-status.sql): every claim with the Discord name, and Paid, Rejected or back to open.
+    // Both functions refuse anyone who isn't is_admin(); hiding the tab is only tidiness
+    async claimsAdmin() {
+      const { data, error } = await sb.rpc('eater_claims_admin');
+      if (error) throw new Error(error.message); return data || [];
+    },
+    async handleClaim(uid, no, status) { check(await sb.rpc('eater_claim_handle', { uid, no, new_status: status })); },
     // Home's board (supabase/eater-board.sql): the top 10 by the checked total plus your own row. Places, names, counts, never a user id
     async board() {
       const { data, error } = await sb.rpc('eater_board');
@@ -3906,6 +3954,8 @@ async function setSession(s) {
   state.session = s;
   state.admin = s ? await api.isAdmin().catch(() => false) : false;
   if (s) comeBack();
+  if (viewNow() === 'home') paintHomeTabs();   // Claims comes and goes with the admin
+  if (!state.admin || viewNow() === 'home') loadClaims();   // signed out on any tab: the claims leave the page
   try { if (s && sessionStorage.getItem('bt.signing')) { sessionStorage.removeItem('bt.signing'); window.track('sign_in_done', {}); } } catch { /* fine */ }
   renderAuth();
   if (TIMER_ON) render();
@@ -4157,15 +4207,79 @@ async function saveBoardName() {
   catch (e) { boardSays("That didn't save (" + e.message + ')'); }
   finally { $('home-board-save').disabled = false; }
 }
+// Home's sub tabs: Your record (the default), Frequent Eater (the card, once Grind has built it) and Claims (Rimmah only; the database
+// is what keeps others out). The tabs show only when there's more than one
+let homeTab = 'record';
+function paintHomeTabs() {
+  const g = reporters.grind, has = { record: true, eater: !!(g && g.allTime && g.allTime.card), claims: !!state.admin };
+  if (!has[homeTab]) homeTab = 'record';
+  for (const t in has) {
+    $('home-t-' + t).hidden = !has[t];
+    $('home-t-' + t).setAttribute('aria-pressed', String(t === homeTab));
+    $('home-p-' + t).hidden = t !== homeTab;
+  }
+  $('home-tabs').hidden = !has.eater && !has.claims;
+}
+function setHomeTab(t) { homeTab = t; paintHomeTabs(); if (t === 'claims') loadClaims(); }
+// Claims: every claim from eater_claims_admin (newest first, 200 at most) with the #claims post's numbers; Paid, Reject and Undo
+// go through eater_claim_handle. Open first; the tab says how many are waiting
+let claimRows = null, claimsAsked = 0, claimsShow = 'open', claimBusy = false;
+async function loadClaims() {
+  const mine = ++claimsAsked;   // also drops an answer still on its way when Rimmah signs out
+  if (!state.admin) { claimRows = null; paintClaims(); return; }
+  try { const rows = await api.claimsAdmin(); if (mine === claimsAsked) { claimRows = rows; paintClaims(); } }
+  catch (e) { if (mine === claimsAsked) claimsSay("Claims didn't load (" + e.message + ')'); }
+}
+function claimsSay(t) { $('home-cl-say').textContent = t; $('home-cl-say').hidden = !t; }
+function paintClaims() {
+  const all = claimRows || [], open = all.filter(c => c.status === 'open').length;
+  $('home-t-claims').textContent = 'Claims' + (open ? ' · ' + open : '');
+  for (const b of $('home-cl-chips').children) b.setAttribute('aria-pressed', String(b.dataset.cl === claimsShow));
+  const rows = claimsShow === 'open' ? all.filter(c => c.status === 'open') : all;
+  const AT = window.GrindAllTime, pics = (reporters.grind && reporters.grind.allTime && reporters.grind.allTime.pics) || {};
+  const n = v => v == null ? '?' : Math.round(v).toLocaleString('en-US');
+  const day = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const btn = (label, status, key) => el('button', { type: 'button', class: 'k-btn sm' + (key ? ' key' : ''), 'data-status': status }, label);
+  $('home-cl-rows').replaceChildren(...rows.map(c => {
+    // the same two reasons as the #claims post (functions/api/claim.js)
+    const speedy = AT && c.per_hour >= 0.8 * AT.CLAIM_CAP * 60, lumpy = c.top3 > c.eaten / 2;
+    const handled = c.status !== 'open', when = new Date(c.created_at);
+    const row = el('div', { class: 'hc-row' }, el('span', { class: 'k-ring' }, pics[c.reward] ? el('img', { src: pics[c.reward], alt: '' }) : null),
+      el('b', {}, c.ign + ', card no. ' + c.card_no, speedy || lumpy ? el('span', { class: 'hc-tag' }, 'Looks off') : null),
+      el('span', { class: 'hc-st' + (c.status === 'paid' ? ' ok' : '') }, !handled ? n(c.eaten) + ' eaten' : (c.status === 'paid' ? 'Paid ' : 'Rejected ') + day(c.handled_at)),
+      el('span', { class: 'hc-q', title: c.discord_id ? 'Discord id ' + c.discord_id : '' }, [handled ? n(c.eaten) + ' eaten' : null, 'Discord ' + (c.discord_name || 'unknown'),
+        'wants 100 ' + (c.reward === 'meat' ? 'Meat' : 'Lemons'), (c.hours == null ? '?' : (+c.hours).toFixed(1)) + ' hours', n(c.runs) + ' runs', n(c.per_hour) + ' an hour',
+        day(c.created_at) + ', ' + when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · ')),
+      speedy || lumpy ? el('span', { class: 'hc-q no' }, speedy ? 'Drinking close to the speed limit' : 'Most of it came from three runs') : null,
+      el('span', { class: 'hc-act' }, ...(handled ? [btn('Undo', 'open')] : [btn('Paid', 'paid', true), btn('Reject', 'rejected')])));
+    row.dataset.uid = c.user_id; row.dataset.no = c.card_no;
+    return row;
+  }));
+  claimsSay(rows.length ? '' : claimsShow === 'open' ? 'No open claims.' : 'No claims yet.');
+}
+$('home-cl-chips').addEventListener('click', e => { const b = e.target.closest('[data-cl]'); if (b) { claimsShow = b.dataset.cl; paintClaims(); } });
+$('home-cl-rows').addEventListener('click', async e => {
+  const b = e.target.closest('[data-status]'), row = b && b.closest('.hc-row');
+  if (!row || claimBusy) return;
+  claimBusy = true; b.disabled = true;
+  try { await api.handleClaim(row.dataset.uid, Number(row.dataset.no), b.dataset.status); await loadClaims(); }
+  catch (err) { claimsSay("That didn't save (" + err.message + ')'); b.disabled = false; }
+  finally { claimBusy = false; }
+});
+// the Potion Shop's pointer, from Grind or from Home's own record
+function toEaterCard() { homeTab = 'eater'; if (viewNow() === 'home') paintHomeTabs(); else location.hash = '#home'; }
+$('home-tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setHomeTab(b.dataset.tab); });
 async function showHome() {
-  paintBoard();
+  paintBoard(); paintHomeTabs();
   try { await loadGrind(); } catch { paintBoxes(); return; }   // Grind didn't load: Home still has its doors and boxes row
   const g = reporters.grind, w = g && g.allTime;
   if (!w || viewNow() !== 'home') return;
   $('home-record').append(w.el);
   if (w.setHome) w.setHome(true);   // on Home it opens on the Potion Shop, holds still and names five potions
+  if (w.card && !w.card.parentNode) $('home-p-eater').append(w.card);   // the card's home since 2026-12-06; it never goes back
   if (!homeWatch) { homeWatch = new MutationObserver(paintHome); homeWatch.observe(w.el, { attributes: true, attributeFilter: ['hidden'] }); }
-  paintHome(); paintBoxes();
+  paintHome(); paintBoxes(); paintHomeTabs();
+  if (state.admin) loadClaims();   // the tab's count of open claims
   if (g.listed) g.listed.catch(() => {}).then(() => { homeListed = true; paintHome(); });
 }
 // builds.js and its game data only load the first time someone opens the Builds tab, so the timer stays quick.
@@ -4307,6 +4421,8 @@ function loadGrind() {
       // the flag on the pop out: the small report form, its pictures taken now
       report: (close, done) => loadFlag().then(() => window.Flag.quick({ api, el, config: CONFIG, view: 'grind', reporter: reporters.grind, game: window.Reader && window.Reader.grab ? window.Reader.grab() : null, gameAt: null, session: state.session, onDone: sent => { done(sent); close(); } })), appDownload: CONFIG.appDownload,
       claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl });
+    const at = reporters.grind.allTime;
+    if (at && at.pointer) at.pointer.addEventListener('click', toEaterCard);
   }).catch(() => {
     grindLoading = null; window.track('load_failed', { what: 'grind' });
     $('grind-root').replaceChildren(el('p', { class: 'empty' }, "The grind tracker didn't load. Try reloading the page."));

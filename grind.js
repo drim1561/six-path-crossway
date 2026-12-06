@@ -2747,7 +2747,7 @@ function mount(root, deps) {
   // the player signed in or out somewhere else on the page (the header's button): the runs listed are theirs, so list again
   // Home (index.html) borrows the All time window while it shows: allTime.home is the fold's pad it goes back to; who is the claim name
   allTimeWin = alltime.el; showDetail();
-  reporter.allTime = { el: alltime.el, home: alltime.el.parentNode, setHome: alltime.setHome };   // setHome: holds still on Home, five potions named
+  reporter.allTime = { el: alltime.el, home: alltime.el.parentNode, setHome: alltime.setHome, card: alltime.card, pointer: alltime.pointer, pics: alltime.pics };   // card: Home's Frequent Eater tab mounts it   // setHome: holds still on Home, five potions named
   reporter.who = () => claims.ign();
   reporter.pop = pop;
   // a run or share is on: the update line's small print says the run carries on after Reload (update-line.js)

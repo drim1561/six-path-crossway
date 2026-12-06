@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-05k",
-  "note": "Grind: a screen opened from More keeps its title without the fold arrow",
+  "version": "2026-12-06a",
+  "note": "Frequent Eater claims show on Home, with your paid status on each card",
   "past": [
+    {
+      "version": "2026-12-05k",
+      "note": "Grind: a screen opened from More keeps its title without the fold arrow"
+    },
     {
       "version": "2026-12-05j",
       "note": "In a party, Your share opens a Party page with your share over the run"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-05b",
       "note": "No more false \"ran out\" for a buff that is still on"
-    },
-    {
-      "version": "2026-12-05a",
-      "note": "Your Path reads blurry digits at 2x, and waits while you type a report"
     }
   ]
 }
