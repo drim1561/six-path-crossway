@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-06a",
-  "note": "Frequent Eater claims show on Home, with your paid status on each card",
+  "version": "2026-12-06b",
+  "note": "NX Crates now comes before Your Path, and Recipes has the clean glass look",
   "past": [
+    {
+      "version": "2026-12-06a",
+      "note": "Frequent Eater claims show on Home, with your paid status on each card"
+    },
     {
       "version": "2026-12-05k",
       "note": "Grind: a screen opened from More keeps its title without the fold arrow"
