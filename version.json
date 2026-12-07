@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-07d",
-  "note": "NX Crates pop out lists everything in the crate, and the first crate you open now counts",
+  "version": "2026-12-07e",
+  "note": "Your Path gear reading: the share waits for your gear, and more tooltips read right",
   "past": [
+    {
+      "version": "2026-12-07d",
+      "note": "NX Crates pop out lists everything in the crate, and the first crate you open now counts"
+    },
     {
       "version": "2026-12-07c",
       "note": "Quickslot potions are counted again past 1,000,000 EXP, and with counts over 999 side by side"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-05j",
       "note": "In a party, Your share opens a Party page with your share over the run"
-    },
-    {
-      "version": "2026-12-05i",
-      "note": "Every page has the clean glass look now: flat buttons, clearer windows, one font"
     }
   ]
 }

@@ -2881,7 +2881,8 @@ function gearState() {
   if (!c || c.owed === null) return 'part';
   return c.seen === c.owed ? 'done' : c.seen > c.owed || ui.form.gearDone ? 'changed' : 'part';
 }
-const GEAR_WAIT = 15000, GEAR_MISS = 2000;
+const GEAR_WAIT = 15000, GEAR_MISS = 2000, GEAR_OPEN = 10000;
+const PAUSED = 'Paused while the Something off? box is open. Close it and the reading goes on.';
 // One shared frame: the hovered tooltip, when the Equipment window is open on its Equip tab. A read that passes the
 // item's checks fills its slot; a tooltip that stays unread for two seconds says so
 function readGear(img) {
@@ -2890,10 +2891,14 @@ function readGear(img) {
   if (!gearCanvas) gearCanvas = document.createElement('canvas');
   if (gearCanvas.width !== img.w || gearCanvas.height !== img.h) { gearCanvas.width = img.w; gearCanvas.height = img.h; }
   gearCanvas.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(img.data, img.w, img.h), 0, 0);
-  const r = window.MapleScreen.readTip(gearCanvas, { ids: wearable(cls, lv >= 1 ? lv : 200) }), now = Date.now(), G = rd.gear;
-  if (r.ok || r.at) G.tipAt = now;
+  // shields are looked for too, only to say they're left out (the plan has no shield slot yet)
+  const top = lv >= 1 ? lv : 200, shields = DATA.gear.filter(g => g.slot === 'Shield' && fits(g, cls) && g.level <= top).map(g => g.id);
+  const r = window.MapleScreen.readTip(gearCanvas, { ids: wearable(cls, top).concat(shields) }), now = Date.now(), G = rd.gear;
+  // the Equipment window is up (on any tab, with or without a tooltip): the share waits for the gear
+  if (r.reason !== 'no equipment window' && r.reason !== 'no pictures') G.tipAt = now;
   const w = r.ok ? wornFrom(r) : null;
-  if (w) {
+  if (r.ok && r.ids.every(id => shields.includes(id))) { G.miss = null; G.msg = "That's a shield. Shields aren't in the plan yet, so it's left out."; }
+  else if (w) {
     G.miss = null; G.msg = '';
     if (JSON.stringify((ui.form.gear || {})[w.slot]) !== JSON.stringify(w)) {
       ui.form.gear = keepWorn(ui.form.gear, w);
@@ -2907,8 +2912,9 @@ function readGear(img) {
     G.msg = now - G.miss.since >= GEAR_MISS ? "Couldn't read that one, try hovering it over a darker spot." : '';
   } else { G.miss = null; G.msg = ''; }
 }
-// the share goes on while gear is being hovered (a tooltip in the last 15 seconds) and it doesn't add up yet
-const gearBusy = () => gearReady && rd.gear.tipAt && Date.now() - rd.gear.tipAt < GEAR_WAIT && gearState() !== 'done';
+// the share goes on while the Equipment window is up (seen in the last 15 seconds) and the gear doesn't add up yet
+// (or, once the stats and skills are all in, for 10 seconds so there's time to open it)
+const gearBusy = () => { const G = rd.gear, now = Date.now(); return gearReady && gearState() !== 'done' && ((G.tipAt && now - G.tipAt < GEAR_WAIT) || (G.readAt && now - G.readAt < GEAR_OPEN)); };
 // The Gear strip in the reader panel: a ring a slot, lit with the item and its slots left once read, and a foot that says
 // how much of the stat window's gear points are in. Tucked to its foot line with the panel
 function renderGear() {
@@ -2930,8 +2936,9 @@ const CHECK = [['stat', 'Stats'], ['detail', 'Detail'], ['t1', '1st job skills']
 // A reading session (one share, or pastes until the next share). Keys are 'luk' or 's4100000'.
 // got: read and filled; bad: the last read of a key, when the form turned it down (key to value); asked: keys on the
 // "please type" line; typed: asked keys the player then typed in; tiers: the job and row count each skill tab showed last.
-// gear: when a worn item's tooltip was last seen (tipAt), the tooltip that won't read (miss) and its line (msg)
-const newSession = () => ({ got: new Set(), bad: new Map(), asked: new Set(), typed: new Set(), stat: false, detail: false, tiers: {}, last: null, status: '', gear: { tipAt: 0, miss: null, msg: '' } });
+// gear: when the Equipment window was last seen (tipAt), when the stats and skills were all in (readAt), the tooltip
+// that won't read (miss) and its line (msg)
+const newSession = () => ({ got: new Set(), bad: new Map(), asked: new Set(), typed: new Set(), stat: false, detail: false, tiers: {}, last: null, status: '', gear: { tipAt: 0, readAt: 0, miss: null, msg: '' } });
 let rd = newSession();
 const formValue = k => /^s\d+$/.test(k) ? ui.form.s[k.slice(1)] : ui.form.v[k];
 // read, or typed in by the player after the panel asked for it (and not left empty)
@@ -2999,7 +3006,9 @@ function onImage(img, { from }) {
   ui.lastPic = { img, at: Date.now() };
   const share = from === 'share';
   // a read holds the page for about a third of a second, so typing in the Something off? box lagged: wait while it's open
-  if (share && document.getElementById('flag-panel')) return {};
+  // and say so, or the share looks dead (Rimmah, 2026-12-07: "the stats and skills aren't picking up", typed into that box)
+  if (share && document.getElementById('flag-panel')) { if (rd.status !== PAUSED) { rd.was = rd.status; rd.status = PAUSED; renderReader(); } return {}; }
+  if (rd.status === PAUSED) { rd.status = rd.was || ''; if (rd.gear.readAt) rd.gear.readAt = Date.now(); }
   const r = window.Reader.readAll(img);
   // While sharing, the same frame comes in twice a second: leave out what was read, typed, or turned down at this value,
   // so the form is only rebuilt when something new turns up.
@@ -3023,8 +3032,12 @@ function onImage(img, { from }) {
   }
   rd.last = { from, error: r.error, unreadTab: !ids.length && r.unknownRows > 0 };
   if (share) try { readGear(img); } catch (e) { setTimeout(() => { throw e; }); }
-  const done = allDone() && !(share && gearBusy());
+  // stats and skills first: the share stays on a little longer for the gear (it used to stop before any was hovered)
+  const all = allDone();
+  if (share && all && !rd.gear.readAt) rd.gear.readAt = Date.now();
+  const done = all && !(share && gearBusy());
   if (done && !share) rd.status = 'All read. Check the marked boxes, then save.';
+  if (share && all && !done) rd.status = 'Stats and skills are in. For your gear, open your Equipment window and hover each item. It stops by itself when the gear adds up or the window is closed.';
   renderReader();
   // everything is read: tuck the panel away to its status line once the share has had its say
   if (done) setTimeout(() => tuckReader(true));

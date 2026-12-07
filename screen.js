@@ -1859,28 +1859,44 @@ function tipDot(src, q, s, i) {
 // the lines under a square, read with the font at px: [{ key, n }] for the kept ones plus the fit, or null with why
 function tipLines(src, q, s, px) {
   const pad = Math.ceil(4 * s), slack = Math.ceil(s), H = Math.ceil(px * 1.5) + 2 * pad, x0 = Math.round(q.x + (TIPL.text - 3) * s), W = Math.round((TIP.w - TIP.inset - TIPL.text) * s);
-  const { w: FW, h: FH } = sizeOf(src), names = Object.keys(TIP_LABELS), out = [];
+  const { w: FW, h: FH } = sizeOf(src), names = Object.keys(TIP_LABELS), out = [], seen = new Set();
   let lock = null, sum = 0, n = 0;
   for (let i = 0; i < 16; i++) {
     const yc = q.y + (TIPL.y + TIPL.pitch * i) * s;
     if (yc >= FH) break;
     // the line's orange dot, or the lines are over
     if (!tipDot(src, q, s, i)) break;
-    const img = region(src, x0, yc - H / 2, Math.min(W, FW - x0), H), cream = tipInk(img, creamInk);
+    const img = region(src, x0, yc - H / 2, Math.min(W, FW - x0), H), cream = tipInk(img, (r, g, b) => Math.max(creamInk(r, g, b), whiteSoft(r, g, b)));
     // the label: Type on the first line, found anywhere near, places the words for every line after it
-    let top = { v: -1 }, next = -1;
+    let top = { v: -1 }, next = -1, second = null;
     const xs = lock ? [lock.x] : Array.from({ length: Math.ceil(6 * s) + 1 }, (_, k) => k);
     const ys = lock ? [-1, 0, 1].map(k => lock.y + k) : Array.from({ length: 2 * pad + 1 }, (_, k) => k);
     for (const name of i ? names : ['Type']) {
       let b = { v: -1 };
       for (const y of ys) for (const x of xs) { const r = tipRun(cream, name + ':', px, false, x, y, lock ? slack : 0); if (r.v > b.v) b = { v: r.v, end: r.end, x, y, name }; }
-      if (b.v > top.v) { next = top.v; top = b; } else if (b.v > next) next = b.v;
+      // Type is placed with its letters held still, then fitted like every other label, each letter free by a pixel or two
+      // (held still it fits 0.73 on a clean frame and under 0.6 on a recording's blur)
+      if (!lock && b.v > 0) b.v = Math.max(b.v, tipRun(cream, name + ':', px, false, b.x, b.y, slack).v);
+      if (b.v > top.v) { next = top.v; second = top; top = b; } else if (b.v > next) { next = b.v; second = b; }
+    }
+    // twins (Magic Attack and Magic Def., Weapon Attack and Weapon Def.) share their first word, which carries most of the
+    // fit: the two again on the words they differ in, from where the first word ends (a blurred Magic Attack read as
+    // Magic Def. and the item lost its magic attack, 2026-12-07)
+    const w1 = top.name && top.name.split(' '), w2 = second && second.name && second.name.split(' ');
+    if (w1 && w2 && w1.length === 2 && w2.length === 2 && w1[0] === w2[0] && top.v >= LABEL_SURE) {
+      const from = tipRun(cream, w1[0] + ' ', px, false, top.x, top.y, slack).end;
+      const a = tipRun(cream, w1[1] + ':', px, false, from, top.y, slack), b = tipRun(cream, w2[1] + ':', px, false, from, top.y, slack);
+      if (Math.abs(a.v - b.v) < 0.1) break;
+      if (b.v > a.v) top = { v: top.v, end: b.end, x: top.x, y: top.y, name: second.name }; else top.end = a.end;
+      next = top.v - 0.1;
     }
     // no label fits: the tooltip's foot (a map's orange behind it) or a covered line. Either way the lines stop here, and
     // readTip wants Remaining Enhancements, the last line, among them
     if (top.v < LABEL_SURE || top.v - next < 0.05) { if (!i) return { why: 'a line unread', line: i, fit: +top.v.toFixed(2), name: top.name }; break; }
     if (!lock) lock = { x: top.x, y: top.y };
-    sum += top.v; n++;
+    // no label comes twice
+    if (seen.has(top.name)) return { why: 'a line unread', line: i, name: top.name, twice: true };
+    seen.add(top.name); sum += top.v; n++;
     const key = TIP_LABELS[top.name];
     if (!key) continue;
     // the total: bold white glyphs one after another from where the label and its space end
@@ -1892,19 +1908,23 @@ function tipLines(src, q, s, px) {
       if (ink < 0.04 * (z - a) * cell.h) break;
       // the best glyph wherever it sits within the slack, then the others in that same place: every digit is as wide as
       // the next, so a bold 1 can't slide onto the stem of a 4
-      const set = k || key === 'slots' ? '0123456789' : '+';
+      // the first glyph may sit further left than the label's end says (a long label's letters each round a little)
+      const set = k || key === 'slots' ? '0123456789' : '+', far = k ? slack : 2 * slack;
       let g = { v: -1 }, g2 = -1;
       for (const ch of set) {
         const t = tipWord(ch, px, true);
-        for (let dx = -slack; dx <= slack; dx++) { const v = tipFit(white, t, Math.round(cx) + dx, top.y); if (v > g.v) g = { v, ch, dx, adv: t.adv }; }
+        for (let dx = -far; dx <= slack; dx++) { const v = tipFit(white, t, Math.round(cx) + dx, top.y); if (v > g.v) g = { v, ch, dx, adv: t.adv }; }
       }
       for (const ch of set) if (ch !== g.ch) g2 = Math.max(g2, tipFit(white, tipWord(ch, px, true), Math.round(cx) + g.dx, top.y));
+      // after a digit, a spot no digit comes near is the bracket that follows the total (a recording smears its cream to
+      // white): the number is over. Anything nearer a digit than that still drops the read
+      if (/[0-9]$/.test(text) && g.v < 0.6) break;
       if (g.v < DIGIT_SURE || g.v - g2 < DIGIT_LEAD) return { why: 'a number unread', line: i, name: top.name, fit: +g.v.toFixed(2), next: +g2.toFixed(2), got: text + g.ch };
       // and a second opinion: no other glyph may leave less ink over than this one does (a 1 fits a small 4's stem well
       // and still leaves its bar over)
       const left = (ch, dx) => { const o = tipOver(white, tipWord(ch, px, true), Math.round(cx) + dx, top.y); return o.extra + o.gone; };
       const mine = left(g.ch, g.dx);
-      for (const ch of set) if (ch !== g.ch) for (let dx = -slack; dx <= slack; dx++) if (left(ch, dx) < mine) return { why: 'a number unread', line: i, name: top.name, got: text + g.ch, or: ch };
+      for (const ch of set) if (ch !== g.ch) for (let dx = -far; dx <= slack; dx++) if (left(ch, dx) < mine) return { why: 'a number unread', line: i, name: top.name, got: text + g.ch, or: ch };
       text += g.ch; low = Math.min(low, g.v); lead = Math.min(lead, g.v - g2); cx = Math.round(cx) + g.dx + g.adv;
     }
     const num = /^\+?(\d{1,3})$/.exec(text);
