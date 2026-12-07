@@ -2202,6 +2202,15 @@ a.cozy:hover { border-color: var(--muted); }
 .bx-guest .bx-pop-h { flex: 1 1 0; margin: 0; min-width: 0; font: 400 var(--fs-lg) var(--font-title); color: var(--ink); }
 .bx-guest .bx-pop-line { margin: 0; font-weight: 700; color: var(--lime); }
 .bx-guest .bx-pop-rows { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-flow: column wrap; align-content: flex-start; column-gap: 24px; }
+.bx-guest .bx-pop-rows:has(~ .bx-odds) { flex: 1 0 150px; }
+.bx-guest .bx-odds { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-top: 12px; border-top: 1px solid var(--at-line); }
+.bx-guest .bx-odds-r { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: start; gap: 12px; }
+.bx-guest .bx-odds-r > span { font: 600 var(--fs-sm) var(--font-num); line-height: 28px; color: var(--num); }
+.bx-guest .bx-odds-r > div { display: flex; flex-wrap: wrap; gap: 2px; }
+.bx-guest .bx-odds img, .bx-guest .bx-odds i { width: 24px; height: 24px; object-fit: contain; padding: 1px; border: 1px solid transparent; border-radius: var(--r-sign); }
+.bx-guest .bx-odds .on { border-color: var(--lime); background: color-mix(in srgb, var(--lime) 25%, transparent); }
+/* a short window (Grind's Bar layout) keeps its pulls and foot, with no room for the list */
+@media (max-height: 360px) { .bx-guest .bx-odds { display: none; } .bx-guest .bx-pop-rows:has(~ .bx-odds) { flex: 1 1 0; } }
 .bx-guest .bx-pop-r { width: 100%; box-sizing: border-box; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0 0; margin-top: 12px; border-top: 1px solid var(--at-line); }
 .bx-guest .bx-pop-r:first-child { padding-top: 0; margin-top: 0; border-top: 0; }
 .bx-guest .bx-pop-r img { image-rendering: pixelated; }
@@ -3249,7 +3258,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-07c',
+  version: '2026-12-07d',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

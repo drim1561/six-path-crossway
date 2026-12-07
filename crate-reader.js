@@ -213,6 +213,7 @@
 
       var pics = Matcher();
       var win = null, lastWide = -1e9, turn = 0, lastGood = [], itemsCall = 0;
+      var misses = 0;   // looks everywhere that found no window since the share started
       var armed = false, counted = false, zero = 0, lastFp = null, lastN = 0, tries = 0, unread = 0;
       var full = null, fullG = null;
 
@@ -326,6 +327,9 @@
           lastWide = now;
           var w = find(src, W, H);
           if (w) { w.W = W; w.H = H; win = w; r = region(); seen = !!r; }
+          // three misses try every stretch guess: the window really wasn't up, so items found up later are a new open.
+          // The window shows idle for under 2 s before the first click, which these looks often miss
+          else if (!win && ++misses >= 3) armed = true;
         }
         if (!win) return out;
         // a look that doesn't see the window (dragged, covered, the flash) says nothing about the frames
@@ -361,7 +365,7 @@
           var call = ++itemsCall;
           return decodeAll(list).then(function (l) { if (call === itemsCall) pics.set(l); });
         },
-        reset: function () { win = null; lastWide = -1e9; armed = false; counted = false; zero = 0; lastFp = null; lastN = 0; tries = 0; unread = 0; lastGood = []; },
+        reset: function () { win = null; lastWide = -1e9; misses = 0; armed = false; counted = false; zero = 0; lastFp = null; lastN = 0; tries = 0; unread = 0; lastGood = []; },
         // for tests and tuning
         window: function () { return win ? { x: win.x, y: win.y, s: win.s, e: win.e } : null; },
         probe: function (src, W, H, scan) {

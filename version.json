@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-07c",
-  "note": "Quickslot potions are counted again past 1,000,000 EXP, and with counts over 999 side by side",
+  "version": "2026-12-07d",
+  "note": "NX Crates pop out lists everything in the crate, and the first crate you open now counts",
   "past": [
+    {
+      "version": "2026-12-07c",
+      "note": "Quickslot potions are counted again past 1,000,000 EXP, and with counts over 999 side by side"
+    },
     {
       "version": "2026-12-07b",
       "note": "Snowier pig window, and the white snow bar is gone from the pop out and sign"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-05i",
       "note": "Every page has the clean glass look now: flat buttons, clearer windows, one font"
-    },
-    {
-      "version": "2026-12-05h",
-      "note": "The Slimes left the forest floor"
     }
   ]
 }

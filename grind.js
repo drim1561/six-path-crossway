@@ -2309,7 +2309,7 @@ function mount(root, deps) {
   // the window lent to NX Crates (one pop-out, 2026-11-26; index.html hands it to BoxOdds.mount as o.pop): its rows are a
   // guest in this window while crates are opened. can: this browser or app has a window to pop out. open(el), inside the
   // click on the site: with Grind sharing, Grind's own window if none is up (el waits for show); with no Grind share, the
-  // window for el alone at 340 by 420, the panel never showing. show(el) puts the guest up in the window that's open
+  // window for el alone at 340 by 640, the panel never showing. show(el) puts the guest up in the window that's open
   // (false without one), hide() gives the window back to the panel, close() shuts it. grinding(): Grind is reading the game. onGone(cb):
   // the window closed. None of these start, stop or save a Grind run
   const popGone = [];
@@ -2317,7 +2317,7 @@ function mount(root, deps) {
     can: app ? !appOld : !!window.documentPictureInPicture,
     open: g => {
       if (st.sharing) return overlay.win() ? Promise.resolve(true) : popOut().then(() => !!overlay.win());
-      return overlay.open({ el: g, width: 340, height: 420 }).then(() => { showPop(); return true; }, () => false);
+      return overlay.open({ el: g, width: 340, height: 640 }).then(() => { showPop(); return true; }, () => false);
     },
     isOpen: () => !!overlay.win(),
     show: g => overlay.showGuest(g), hide: () => overlay.hideGuest(), close: () => overlay.close(),

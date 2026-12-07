@@ -35,6 +35,21 @@
       '<p class="bx-pop-line" role="status">' + esc(st ? window.MyDeco.statusText(st) : on ? 'Open your bag on the Deco tab.' : 'Share the game to start.') + '</p>' +
       (n ? '<p class="bx-pop-wait">' + n + (n === 1 ? ' item' : ' items') + ' so far</p>' : '');
   }
+  // everything the crate holds, rarest first, a row of pictures per chance; what this round pulled is lit
+  function oddsView(c, list) {
+    var got = {}, by = {};
+    (list || []).forEach(function (p) { got[p.itemId] = true; });
+    (c ? c.items : []).forEach(function (i) { if (i.rate != null) (by[i.rate] = by[i.rate] || []).push(i); });
+    var rates = Object.keys(by).sort(function (a, b) { return a - b; });
+    return rates.length ? '<div class="bx-odds">' + rates.map(function (r) {
+      return '<div class="bx-odds-r"><span>' + esc(r) + '%</span><div>' + by[r].map(function (i) {
+        var pr = priceOf(i), say = esc(i.name + (pr.price != null ? ', ' + priceText(pr.price, pr.est) : ''));
+        var on = got[i.id] ? ' class="on"' : '';
+        return i.icon ? '<img src="' + i.icon + '" alt="' + say + '" title="' + say + '" width="24" height="24"' + on + '>' : '<i title="' + say + '"' + on + '></i>';
+      }).join('') + '</div></div>';
+    }).join('') + '</div>' : '';
+  }
+
   function popView(pulls, c, missed, over, close, pick) {
     var byId = {};
     (c ? c.items : []).forEach(function (i) { byId[i.id] = i; });
@@ -53,6 +68,7 @@
     }).join('') + '</div>';
     if (missed && !over) html += '<p class="bx-pop-miss">Couldn\'t read ' + missed + '. Tap ' + (missed === 1 ? 'it' : 'them') + ' on the site.</p>';
     if (rows) html += pickRow(costChoices(c, list.length), pick, '<div class="bx-pop-cost"><span>Cost</span>', '</div>');
+    html += oddsView(c, list);
     if (list.length) {
       var t = roundTotal(list, byId, false), n = list.length;
       html += '<p class="bx-pop-foot"><span>' + n + (n === 1 ? ' crate' : ' crates') + '</span><span>worth <b>' + esc(mes(t.total)) + '</b></span></p>';
