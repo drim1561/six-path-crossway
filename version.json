@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-07e",
-  "note": "Your Path gear reading: the share waits for your gear, and more tooltips read right",
+  "version": "2026-12-07f",
+  "note": "Grind pop out in a party: it now says when your party is surging or slowing",
   "past": [
+    {
+      "version": "2026-12-07e",
+      "note": "Your Path gear reading: the share waits for your gear, and more tooltips read right"
+    },
     {
       "version": "2026-12-07d",
       "note": "NX Crates pop out lists everything in the crate, and the first crate you open now counts"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-05k",
       "note": "Grind: a screen opened from More keeps its title without the fold arrow"
-    },
-    {
-      "version": "2026-12-05j",
-      "note": "In a party, Your share opens a Party page with your share over the run"
     }
   ]
 }

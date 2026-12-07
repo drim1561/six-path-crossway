@@ -1904,6 +1904,23 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip:is([data-layout="tile"], [data-layout="column"]) .g-party { grid-column: 1 / -1; justify-self: stretch; min-width: 0; white-space: normal; contain: inline-size; }
 .g-strip[data-layout="bar"] .g-party { grid-row: 2; font-size: 1em; font-weight: 500; }
 .g-strip[data-layout="bar"] :is(.g-chip:not(:has(> .g-d:empty)), .g-us:not([hidden])) ~ .g-party::before { content: '· '; }
+/* Party power (spec 2026-12-07-party-power): a tab on the Tile's right side, level with EXP an hour, only in a party; the panel
+   keeps its width free on its right (grind.js gives the overlay side()). Surging lime with a glow, slowing amber, steady quiet.
+   The Bar has one line under EXP an hour instead, nothing when steady */
+.g-ptab { display: none; --tone: var(--muted); --edge: var(--g-line); }
+.g-strip[data-layout="tile"].g-tabbed { margin-right: 8.25em; }
+.g-strip[data-layout="tile"] .g-ptab:not([hidden]) { position: absolute; left: 100%; top: 2.75em; width: 8.25em; box-sizing: border-box; display: grid; gap: .125em; padding: .625em .75em;
+  background-color: color-mix(in srgb, var(--glass) calc(var(--g-see, 1) * 100%), transparent); border: 1px solid var(--edge); border-left: 0; border-radius: var(--r-win); border-top-left-radius: 0; border-bottom-left-radius: 0; line-height: 1.25; }
+.g-ptab.surge { --tone: var(--lime); --edge: var(--lime); box-shadow: 0 0 1.375em color-mix(in srgb, var(--lime) 40%, transparent); }
+.g-ptab.slow { --tone: var(--accent); --edge: var(--accent); }
+.g-ptl { font-size: .75em; color: var(--muted); }
+.g-pts { display: flex; align-items: center; gap: .375em; font-size: .875em; font-weight: 600; color: var(--tone); }
+.g-pts > i { width: .6em; height: 2px; background: currentColor; flex: none; }
+.g-ptn { font-family: var(--font-num); font-weight: 700; color: var(--tone); }
+.g-ptab.steady .g-ptn { color: var(--ink); }
+.g-pline { display: none; }
+.g-strip[data-layout="bar"] .g-pline:not([hidden]) { grid-row: 3; grid-column: 1 / -1; display: inline-flex; align-items: center; gap: .25em; font-weight: 600; white-space: nowrap; }
+.g-pline.surge { color: var(--lime); } .g-pline.slow { color: var(--accent); }
 .g-strip:is([data-layout="tile"], [data-layout="column"]):has(> .g-l3:not([hidden])) .g-party,
 .g-strip[data-ended="1"][data-layout] .g-party { display: none; }
 .g-strip[data-layout="column"] .g-k.g-k-kills { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
@@ -3258,7 +3275,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-07e',
+  version: '2026-12-07f',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

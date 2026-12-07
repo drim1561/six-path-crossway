@@ -214,9 +214,9 @@ function killsPerMin(expHr, avgExp) {
   return { perMin, every: 60 / perMin };
 }
 function fmtKills(perMin) { return perMin < 10 ? (Math.round(perMin * 10) / 10).toFixed(1) : String(Math.round(perMin)); }
-// the mushroom's one line, in order: out, a buff ran out, a buff ends soon, low, level up inside 5 minutes. A saved session says
-// nothing. buff is { kind: 'out' | 'soon', name } (GrindSession.buffNow with the game name), or null
-function shroomLine(tiles, saved, hrsToLevel, buff) {
+// the mushroom's one line, in order: out, a buff ran out, a buff ends soon, low, level up inside 5 minutes, the party just
+// turned to surging (surge, Party power). A saved session says nothing. buff is { kind: 'out' | 'soon', name } (GrindSession.buffNow with the game name), or null
+function shroomLine(tiles, saved, hrsToLevel, buff, surge) {
   if (saved) return null;
   const list = (tiles || []).filter(Boolean);
   const out = list.find(t => t.cd ? t.cd.left <= 0 : t.count === 0);
@@ -225,6 +225,7 @@ function shroomLine(tiles, saved, hrsToLevel, buff) {
   const low = list.find(t => potionTile(t, 0, false).low);
   if (low) { const n = low.cd ? low.cd.left : low.count; return fmt(n) + ' ' + (n === 1 ? low.name : plural(low.name)) + ' left. Repot!'; }
   if (hrsToLevel != null && hrsToLevel * 60 < 5) return 'Level up in ' + Math.max(1, Math.ceil(hrsToLevel * 60)) + ' min!';
+  if (surge) return 'Your party is surging!';
   return null;
 }
 // the session clock: active time, ticking between reads, still in a pause (GrindSession's maxGapMs)
@@ -606,7 +607,9 @@ function mount(root, deps) {
           SP.expUs = el('span', { class: 'g-us', hidden: '' }, SP.expUn = el('span', {})),
           // "62% from party" (partyLine), only in a party
           // with the party's share over the run as a quiet line after it, Tile only (clean glass ship 2)
-          SP.expParty = el('span', { class: 'g-party', hidden: '' }, SP.expPartyT = el('span', {}), SP.pspark = el('span', { class: 'g-pspark', hidden: '' }, lineSvg('0 0 60 14', P => { SP.psparkP = P; }))))),
+          SP.expParty = el('span', { class: 'g-party', hidden: '' }, SP.expPartyT = el('span', {}), SP.pspark = el('span', { class: 'g-pspark', hidden: '' }, lineSvg('0 0 60 14', P => { SP.psparkP = P; }))),
+          // Party power on the Bar (spec 2026-12-07-party-power): "▲ Party surging +50K", nothing when steady. Bar only
+          SP.pline = el('span', { class: 'g-pline', hidden: '' }))),
       // closed (2026-11-26): EXP an hour with its line, Level in, Mesos an hour, the bottles. The ▾ button opens the rest:
       // Profit and Mesos per 1% over its three parts, then Kills a minute (the 5m 10m run switch and Start fresh left)
       kTile('lv', 'Level in'), kTile('profit', 'Mesos/hr'),
@@ -623,7 +626,11 @@ function mount(root, deps) {
     SP.upd = el('p', { class: 'g-upd', role: 'status', hidden: '' }),
     // the Orange Mushroom in the room above the panel's top left (clipped at the glass's top edge) with its bubble: they come out with the one line worth saying (shroomLine) and never size the window
     el('span', { class: 'g-omc', 'aria-hidden': 'true' }, el('span', { class: 'g-hop' }, SP.shroom = el('i', { class: 'g-om' }))),
-    SP.bubble = el('div', { class: 'g-bub', role: 'status' }));
+    SP.bubble = el('div', { class: 'g-bub', role: 'status' }),
+    // Party power's tab on the Tile's right side, level with EXP an hour, only in a party (renderPower). Tile only: the window is
+    // its width wider (the overlay's side())
+    SP.ptab = el('div', { class: 'g-ptab', role: 'status', hidden: '' }, SP.ptabL = el('span', { class: 'g-ptl' }), SP.ptabS = el('span', { class: 'g-pts' }),
+      SP.ptabN = el('span', { class: 'g-ptn' }), SP.ptabU = el('span', { class: 'g-ptl' })));
   if (!ROOMY) strip.classList.add('g-noroom');
   // Mesos an hour (2026-11-27, Rimmah: more useful than per 1%, which moved behind ▾): the session card's Profit an hour
   // (GrindSession.profitOf, so the two always agree), green when it pays and red when it costs, a dot until the counted
@@ -688,6 +695,7 @@ function mount(root, deps) {
   // it comes and goes
   const overlay = window.GrindOverlay.create({ strip, home: root, app, title: app ? 'Six Path Overlay pop-out' : 'Grind', setTitle: 'Six Path Overlay settings',
     width: () => Math.round((WIDTHS[strip.dataset.layout] || WIDTHS[layout])[potCount() === 2 ? 2 : 1] * scale / 100), room: ROOM,
+    side: () => SP.ptab.getClientRects().length ? SP.ptab.getBoundingClientRect().width : 0,
     font: () => FONT * scale / 100,
     wide: () => { const was = strip.dataset.open; strip.dataset.open = '1'; return () => { strip.dataset.open = was; }; },
     hide: () => [SP.l3, SP.upd, strip.dataset.layout === 'column' && SP.lamp], alert: () => SP.l3,
@@ -2124,6 +2132,7 @@ function mount(root, deps) {
     show(SP.pspark, drawn);
     if (drawn) attr(SP.psparkP, 'd', GS().smoothPath(ps.pts, 60, 14, 0, ps.top).d);
     hoverText(SP.expParty, drawn ? "The party's share of your EXP over this run, a point a minute" : '');
+    renderPower(ended ? null : partyPowerOf(s, saved));
     // the EXP line: a point a minute (the last 5 minutes each, like the number), the last one the number itself. Two points or none
     const pts = s && !saved ? GS().expHrLine(s) : [];
     if (pts.length && p.value != null) pts[pts.length - 1] = p.value;
@@ -2172,7 +2181,7 @@ function mount(root, deps) {
     // the mushroom comes out with the one line worth saying (out, a buff ran out or ends soon, low, a level up inside 5 minutes; nothing for a saved
     // run) and ducks back when it's no longer true. Its words stay while it ducks, so the bubble never empties on its way out
     const bn = !saved && s && GS().buffNow(s, now), buff = bn ? { kind: bn.kind, name: bn.id && (st.buffNames || {})[bn.id] } : null;
-    const line = shroomLine(SP.tiles, saved, st.sharing ? SP.hrs : null, buff);   // a level up is only near while EXP is being read
+    const line = shroomLine(SP.tiles, saved, st.sharing ? SP.hrs : null, buff, !saved && powerWas === 'surge' && now - (st.surgeAt || 0) < SURGE_SAY);   // a level up is only near while EXP is being read
     if (line) put(SP.bubble, line);
     if (strip.classList.contains('g-out') !== !!line) strip.classList.toggle('g-out', !!line);
     // no map known: the spot stays empty, and how long runs on its own
@@ -2238,6 +2247,44 @@ function mount(root, deps) {
     }
     return sharesMemo.v;
   }
+  // Party power (spec 2026-12-07-party-power): the party's EXP of the last 5 minutes against your usual here
+  // (GrindSession.partyPower), live only and while the frames catch every line. Worked out again only when a minute is added
+  let powerMemo = { s: null, n: -1, v: null };
+  function partyPowerOf(s, saved) {
+    if (!s || saved || !PARTYKILLS || st.pickupSlow) return null;
+    // leaving the party or the map mid-minute counts too
+    const n = s.minutes.length + '|' + s.partyNow + '|' + mapOfNow(s);
+    if (powerMemo.s !== s || powerMemo.n !== n) powerMemo = { s, n, v: GS().partyPower(s, keptMinutesHere(s)) };
+    return powerMemo.v;
+  }
+  // the Tile's tab and the Bar's line, redrawn only when what they say changes; the window fits when the tab comes or goes.
+  // Turning to Surging (from anything else) has the mushroom say so for SURGE_SAY ms while it stays Surging (renderClocks)
+  const SURGE_SAY = 10000;
+  let powerKey = '', powerWas = null;
+  function renderPower(pw) {
+    if (pw && pw.state === 'surge' && powerWas !== 'surge') st.surgeAt = Date.now();
+    powerWas = pw ? pw.state : null;
+    const key = pw ? pw.state + '|' + sgnK(pw.delta) : '';
+    if (key === powerKey) return;
+    const tabWas = !!powerKey; powerKey = key;
+    show(SP.ptab, !!pw); strip.classList.toggle('g-tabbed', !!pw);
+    const lit = pw && pw.state !== 'steady', num = pw ? sgnK(pw.delta) : '';
+    show(SP.pline, !!lit);
+    if (pw) {
+      put(SP.ptabL, 'Party'); attr(SP.ptab, 'class', 'g-ptab ' + pw.state);
+      arrowed(SP.ptabS, pw.state === 'surge' ? '▲Surging' : pw.state === 'slow' ? '▼Slowing' : 'Steady');
+      if (!lit) SP.ptabS.prepend(el('i', { 'aria-hidden': 'true' }));
+      put(SP.ptabN, num); put(SP.ptabU, 'an hour ' + (pw.delta < 0 ? 'under' : 'over') + ' your usual here');
+      attr(SP.ptab, 'aria-label', 'Party ' + (pw.state === 'surge' ? 'surging' : pw.state === 'slow' ? 'slowing' : 'steady') + ', ' + num + ' EXP an hour ' + (pw.delta < 0 ? 'under' : 'over') + ' your usual here');
+    }
+    if (lit) { arrowed(SP.pline, (pw.state === 'surge' ? '▲Party surging ' : '▼Party slowing ') + num); attr(SP.pline, 'class', 'g-pline ' + pw.state); }
+    if (tabWas !== !!pw) overlay.fit();
+  }
+  // the minutes of your runs kept on this device on this map, this one left out (compareParty, partyPower)
+  function keptMinutesHere(s) {
+    const map = mapOfNow(s);
+    return mineKept().filter(r => map != null && r.map_id === map && r.id !== s.id && r.minutes).map(r => GS().fromRow(r).minutes);
+  }
   // the Party page: the share over the run (a point a minute, each in the hover), your own kills and the party's an hour, where
   // you stand against an even split, kills you finished (live only, a saved run keeps no kills) and this map solo against partied
   // on: partyLine as for a saved run, so a short drop in frame speed (pickupSlow) never snaps the page shut
@@ -2278,7 +2325,7 @@ function mount(root, deps) {
   // average EXP a minute solo against partied on this map, from this session and the sessions kept on this device
   function compareParty(s) {
     const map = mapOfNow(s), pools = { 1: [], more: {} };
-    const minutesOf = [s.minutes].concat(mineKept().filter(r => map != null && r.map_id === map && r.id !== s.id && r.minutes).map(r => GS().fromRow(r).minutes));
+    const minutesOf = [s.minutes].concat(keptMinutesHere(s));
     for (const list of minutesOf) for (const m of list) {
       if (!(m.exp > 0) || !m.party) continue;
       // the bonus lines can't tell 4 from 6, so 4 and up are one pool, 4 or more

@@ -1,6 +1,6 @@
 // The window the Grind panel lives in. On the site it is a Document Picture-in-Picture window; in the Windows app (app: the
 // bridge) a window of its own the shell makes frameless and transparent, opened with window.open.
-// window.GrindOverlay = { create({ strip, home, app, title, setTitle, width, room, font, wide, hide, alert, onClose, onSettingsClose, passing }) }
+// window.GrindOverlay = { create({ strip, home, app, title, setTitle, width, room, side, font, wide, hide, alert, onClose, onSettingsClose, passing }) }
 //   -> { open(guest), win(), resize(w, h), fit(), close(), showSettings(el), hideSettings(), swapSettings(el), settingsOpen(), solid(),
 //        showGuest(el), hideGuest(), guest() }
 // A guest (NX Crates' rows, 2026-11-26) is an element that takes the window over in place of the panel: showGuest(el) puts
@@ -36,6 +36,9 @@ const PRESS_ROOM = 250;
 const call = (app, name, ...a) => new Promise(res => res(app[name](...a)));
 function create(o) {
   const strip = o.strip, room = Math.max(0, Math.round(o.room || 0));
+  // side(): px the panel's right side needs beyond the panel (Party power's tab, 2026-12-07): the window is that much wider,
+  // the font is still fitted to width() alone, and the page's CSS keeps that much free on the panel's right
+  const side = () => Math.max(0, Math.ceil(o.side ? o.side() : 0));
   let pipWin = null;
   // Settings while it's open (grind-settings.js), and in the app the window Settings has to itself
   let setEl = null, setWin = null;
@@ -115,7 +118,7 @@ function create(o) {
   // the site's pop-out short of its size (waiting for a press, or dragged smaller): the panel takes a smaller font until it
   // fits what the window has across (its longest lines, the hide() parts left out) and down, rather than being cut off
   function squeeze() {
-    const W = pipWin.innerWidth, H = pipWin.innerHeight - room - (under() ? setEl.offsetHeight : 0);
+    const W = pipWin.innerWidth - side(), H = pipWin.innerHeight - room - (under() ? setEl.offsetHeight : 0);
     const out = (o.hide ? o.hide() : []).filter(Boolean), was = out.map(e => e.hidden);
     const across = () => {
       strip.style.width = 'max-content'; out.forEach(e => { e.hidden = true; });
@@ -139,11 +142,12 @@ function create(o) {
     let s = null;
     strip.hidden = false;
     st.position = 'absolute'; st.left = '-10000px'; st.top = '0'; st.visibility = 'hidden';
-    try { if (strip.getClientRects().length) s = measure(); } catch (e) { s = null; }
+    // outer() while the panel is still laid out, so side() can measure what hangs off it
+    try { if (strip.getClientRects().length) { s = measure(); s = s[1] > 0 ? outer(s[0], s[1]) : null; } } catch (e) { s = null; }
     [st.position, st.left, st.top, st.visibility] = pos;
     strip.hidden = keep; st.fontSize = ''; st.minHeight = '';
     const W = Math.round(o.width ? o.width() : 300);
-    return s && s[1] > 0 ? outer(s[0], s[1]) : [W, Math.round(W * 1.6) + room];
+    return s || [W, Math.round(W * 1.6) + room];
   }
   // g (optional): a guest to open for, { el, width, height }. A window that's up with a guest in it, or asked for one, is
   // kept (on the site a second ask would close the first window, and tell the guest's owner it was closed)
@@ -340,6 +344,7 @@ function create(o) {
   // the window for a panel of w × h: the room above it, and on the site with Settings under it, at least Settings' width and
   // Settings' height measured at the width the window will have (its sections sit side by side when there's room)
   function outer(w, h) {
+    w += side();
     if (!under()) return [w, h + room];
     const W = Math.max(w, SET_W);
     setEl.style.width = W + 'px';

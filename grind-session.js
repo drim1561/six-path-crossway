@@ -1041,6 +1041,25 @@ function partyByMinute(s) {
   return s.minutes.map((m, i) => own[i] == null || !(m.exp > 0) ? null : Math.max(0, 1 - own[i] / m.exp));
 }
 
+// Party power (spec 2026-12-07-party-power): is the party bringing more EXP than usual here right now? The party's EXP of
+// a minute is its bar EXP less your own (ownByMinute), in minutes partied, with a line read and EXP. Now is the last 5
+// finished minutes (the running one is left out); usual is your kept party minutes on this map (keptMinutes, a list of
+// minute lists), or this run's own minutes before those 5. The state is the difference over your usual EXP an hour
+const POWER = { window: 5, need: 3, usualNeed: 10, ownNeed: 5, edge: 0.15 };
+function partyPower(s, keptMinutes) {
+  const ms = s.minutes || [], last = ms[ms.length - 1];
+  if (!last || !((last.party || s.partyNow || 0) > 1)) return null;
+  const own = ownByMinute(s), pt = (m, o) => m.party > 1 && o != null && m.exp > 0 ? { exp: m.exp, p: Math.max(0, m.exp - o) } : null;
+  const pts = ms.slice(0, -1).map((m, i) => pt(m, own[i])).filter(Boolean), now = pts.slice(-POWER.window);
+  if (now.length < POWER.need) return null;
+  const kept = [].concat(...(keptMinutes || [])).map(m => pt(m, m.own)).filter(Boolean), earlier = pts.slice(0, -POWER.window);
+  const base = kept.length >= POWER.usualNeed ? kept : earlier.length >= POWER.ownNeed ? earlier : null;
+  if (!base) return null;
+  const hr = (xs, k) => xs.reduce((a, x) => a + x[k], 0) / xs.length * 60;
+  const n = hr(now, 'p'), u = hr(base, 'p'), r = (n - u) / hr(base, 'exp');
+  return { state: r >= POWER.edge ? 'surge' : r <= -POWER.edge ? 'slow' : 'steady', delta: n - u, now: n, usual: u };
+}
+
 // ---- buff lines: the buff row in the game's top right corner (MapleScreen.readBuffs), for the mushroom ----
 // Each buff is followed by its picture, never its place (the row closes up when one ends, a new one joins on the left).
 // It ends soon from 15 seconds left: the yellow number reads 15 or less, or the icon is all grey with no number (its last
@@ -1631,5 +1650,5 @@ function smoothPath(ys, w, h, lo, hi) {
   }
   return { d, end: P[P.length - 1], y };
 }
-window.GrindSession = { CFG, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, expHrLine, smoothPath };
+window.GrindSession = { CFG, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, expHrLine, smoothPath };
 })();
