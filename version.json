@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-07a",
-  "note": "Your Path reads your worn gear: hover an item in game and its stats fill in",
+  "version": "2026-12-07b",
+  "note": "Snowier pig window, and the white snow bar is gone from the pop out and sign",
   "past": [
+    {
+      "version": "2026-12-07a",
+      "note": "Your Path reads your worn gear: hover an item in game and its stats fill in"
+    },
     {
       "version": "2026-12-06d",
       "note": "Potion Shop Mesos now counts what you ate at its price"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-05g",
       "note": "The Grind pop-out has a new clean glass look, with an EXP an hour line"
-    },
-    {
-      "version": "2026-12-05f",
-      "note": "EXP an hour shows after 10 seconds of kills and settles over a couple of minutes"
     }
   ]
 }

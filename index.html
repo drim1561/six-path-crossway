@@ -235,8 +235,8 @@ html.december .xmas-tree { bottom: 18px; left: calc(var(--hpad) - 78px); width: 
 html.december .xmas-snow { inset: 0; background: radial-gradient(2px 2px at 20px 30px, var(--snow), transparent 60%), radial-gradient(3px 3px at 90px 70px, color-mix(in srgb, var(--snow) 80%, transparent), transparent 60%),
   radial-gradient(2px 2px at 150px 10px, color-mix(in srgb, var(--snow) 70%, transparent), transparent 60%), radial-gradient(3px 3px at 210px 95px, var(--snow), transparent 60%); background-size: 240px 120px; animation: xmas-fall 9s linear infinite; }
 @keyframes xmas-fall { to { background-position: 30px 120px; } }
-/* snow on the site sign and on the page you're on */
-html.december .logo .xmas-cap, html.december .tabs button[aria-selected="true"]::before { content: ""; position: absolute; z-index: 3; left: 6px; right: 6px; top: -5px; height: 9px; border-radius: var(--r-snow); background: linear-gradient(var(--snow), var(--snow-lo)); box-shadow: inset 0 -2px 0 var(--snow-e); }
+/* snow on the page you're on */
+html.december .tabs button[aria-selected="true"]::before { content: ""; position: absolute; z-index: 3; left: 6px; right: 6px; top: -5px; height: 9px; border-radius: var(--r-snow); background: linear-gradient(var(--snow), var(--snow-lo)); box-shadow: inset 0 -2px 0 var(--snow-e); }
 html.december .tabs button[aria-selected="true"]::before { left: 4px; right: 4px; top: -4px; height: 7px; }
 /* the elf stands in the gap before How it works, where the snail used to walk */
 html.december #tab-how .xmas-elf { z-index: 3; bottom: -14px; right: calc(100% + 18px); width: 33px; height: 48px; background-image: url(sprites/xmas/elf.png); }
@@ -268,11 +268,11 @@ html.december .how-mock { position: relative; }
 html.december .how-mock::after { top: -9px; }
 /* snow falls in the little window where the mobs run: the one place it moves, that window already animates */
 html.december .how-stage::after { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(2px 2px at 20px 30px, var(--snow), transparent 60%), radial-gradient(3px 3px at 90px 70px, color-mix(in srgb, var(--snow) 80%, transparent), transparent 60%), radial-gradient(2px 2px at 150px 10px, color-mix(in srgb, var(--snow) 70%, transparent), transparent 60%), radial-gradient(3px 3px at 210px 95px, var(--snow), transparent 60%); background-size: 240px 120px; animation: xmas-fall 9s linear infinite; }
-/* the pop-out and the app's overlay: a snow cap along the top of the glass and a few still flakes behind the words (moving ones repaint over the game all the time), fading with the fader */
+/* the pop-out and the app's overlay: a few still flakes behind the words (moving ones repaint over the game all the time), fading with the fader */
 html.december .g-strip { --flake: color-mix(in srgb, var(--snow) calc(var(--g-see, 1) * 60%), transparent); }
-html.december .g-strip::after { background-image: linear-gradient(var(--snow), var(--snow-lo) 70%, var(--snow-e)), radial-gradient(2px 2px at 20px 30px, var(--flake), transparent 70%), radial-gradient(2px 2px at 110px 70px, var(--flake), transparent 70%),
+html.december .g-strip::after { background-image: radial-gradient(2px 2px at 20px 30px, var(--flake), transparent 70%), radial-gradient(2px 2px at 110px 70px, var(--flake), transparent 70%),
   radial-gradient(3px 3px at 170px 12px, var(--flake), transparent 70%), radial-gradient(2px 2px at 60px 95px, var(--flake), transparent 70%);
-  background-size: 100% 6px, 200px 110px, 200px 110px, 200px 110px, 200px 110px; background-repeat: no-repeat, repeat, repeat, repeat, repeat; }
+  background-size: 200px 110px, 200px 110px, 200px 110px, 200px 110px; background-repeat: repeat; }
 @media (prefers-reduced-motion: reduce) { html.december .xmas-snow, html.december .how-stage::after { animation: none; } }
 /* Frosted Cabin (spec docs/superpowers/specs/2026-12-02-frosted-cabin-design.md, Dec 1 to Jan 1): frosted glass windows in place of the bark and a cleaner Grind column, on the site
    and in the app. The top dock (look B, spec 2026-12-03-top-dock-design.md): one slim glass row of picture and word in the top bar in place of the word tabs, which stay hidden
@@ -299,6 +299,9 @@ html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) .k-win { border: 1
 html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) .k-win::before { content: none; }
 html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) .k-win::after { top: -8px; }   /* the snow cap sits on the 1px edge now, not the 15px bark */
 html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #ga-win .ga-line { border: 1px solid var(--ice-e); background: var(--ice); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+/* the mob window: snow underfoot like the top ledge, in the same ice glass as the line under it */
+html.december .g-ground::before { height: 27px; background-image: url(sprites/xmas/snow.png); }
+html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-ground { border: 1px solid var(--ice-e); background: var(--ice); }
 /* Grind: no dotted trail and dots, the three steps as numbered dots on a frosted card, Count my loot as a soft gold pill */
 html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-trail { border-left: 0; padding-left: 0; margin-left: 0; }
 html.december body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-stop::before { content: none; }
@@ -2852,7 +2855,7 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
 <div id="testing" class="testing"><p data-path-off="Trail under construction. Grind is in testing, nothing is fully launched. See something odd?">Trail under construction. Grind and Your Path are in testing, nothing is fully launched. See something odd?</p><button id="testing-report" class="k-btn sm" type="button">Report a problem</button></div>
 <div id="update-line" class="upd" role="status" hidden><p><i class="upd-dot" aria-hidden="true"></i><span id="upd-t"></span></p><button id="upd-reload" class="k-btn sm key" type="button">Reload</button><p id="upd-small" class="upd-small" hidden></p></div>
 <header class="topbar" id="topbar"><i class="xmas xmas-snow" aria-hidden="true"></i><i class="xmas xmas-tree" aria-hidden="true"></i><div class="in">
-  <h1 class="logo"><i class="xmas xmas-cap" aria-hidden="true"></i>Six Path <b>Crossway</b></h1>
+  <h1 class="logo">Six Path <b>Crossway</b></h1>
   <nav class="tabs" role="tablist" aria-label="Pages">
     <button id="tab-home" type="button" role="tab" aria-controls="view-home" aria-selected="false">Home</button>
     <button id="tab-grind" type="button" role="tab" aria-controls="view-grind" aria-selected="false">Grind</button>
@@ -3246,7 +3249,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-07a',
+  version: '2026-12-07b',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
