@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-06c",
-  "note": "Your Path now shows where to train and how many casts a kill takes, with the next gear step",
+  "version": "2026-12-06d",
+  "note": "Potion Shop Mesos now counts what you ate at its price",
   "past": [
+    {
+      "version": "2026-12-06c",
+      "note": "Your Path now shows where to train and how many casts a kill takes, with the next gear step"
+    },
     {
       "version": "2026-12-06b",
       "note": "NX Crates now comes before Your Path, and Recipes has the clean glass look"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-05e",
       "note": "App: Drops here and What you picked up stay up with no map picked"
-    },
-    {
-      "version": "2026-12-05d",
-      "note": "EXP an hour now shows after 1 minute of kills instead of 2"
     }
   ]
 }

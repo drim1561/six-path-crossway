@@ -265,7 +265,7 @@ const RATE_MIN = 1;    // and under this much grinding a saved run has no EXP an
 const dayKey = ms => { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 function lifetime(rows, o) {
   const L = { sessions: rows.length, mins: 0, exp: 0, deaths: 0, levelFrom: null, levelTo: null, mesos: null, profit: null,
-    lemon: { used: 0, cost: 0, pct: 0, bought: 0, spent: 0 }, meat: { used: 0, cost: 0, pct: 0, bought: 0, spent: 0 }, other: { used: 0, cost: 0, bought: 0, spent: 0, drinks: 0 }, maps: [], thirst: null, first: null,
+    lemon: { used: 0, cost: 0, pct: 0, bought: 0 }, meat: { used: 0, cost: 0, pct: 0, bought: 0 }, other: { used: 0, cost: 0, bought: 0, drinks: 0 }, maps: [], thirst: null, first: null,
     best: { expHr: null, longest: null, lemons: null, cheap1: null }, days: 0, streak: 0, daysList: [] };
   // Monsters felled (an estimate: a run's EXP over what one monster on its map gives on average, weighted by spawn count), Potions per
   // level (potions drunk over the levels' worth of EXP, runs of BEST_MIN or more) and Maps visited
@@ -284,12 +284,12 @@ function lifetime(rows, o) {
     for (const p of r.potions || []) {
       const c = p.used * (p.price || 0), g = o.lemon.includes(p.id) ? L.lemon : o.meat.includes(p.id) ? L.meat : L.other;
       g.used += p.used; g.cost += c; cost += c;
-      g.bought += p.bought || 0; g.spent += (p.bought || 0) * (p.price || 0);   // only what a run saw bought: the All time tab's receipt
+      g.bought += p.bought || 0;   // only what a run saw bought: the All time tab's receipt
       if (g === L.lemon) lemons += p.used; else if (g === L.meat) meat += p.used;
       else if (+p.id >= 2000000 && +p.id < 2030000) {   // any other potion or food stamps the Frequent Eater card too, and gets its own row on the receipt
         L.other.drinks += p.used || 0;
-        const k = otherBy[p.id] || (otherBy[p.id] = { id: +p.id, name: '', used: 0, bought: 0, spent: 0 });
-        k.used += p.used || 0; k.bought += p.bought || 0; k.spent += (p.bought || 0) * (p.price || 0); if (!k.name && p.name) k.name = p.name;
+        const k = otherBy[p.id] || (otherBy[p.id] = { id: +p.id, name: '', used: 0, bought: 0, cost: 0 });
+        k.used += p.used || 0; k.bought += p.bought || 0; k.cost += c || 0; if (!k.name && p.name) k.name = p.name;
       }
       const kd = kinds[g === L.lemon ? 'lemon' : g === L.meat ? 'meat' : 'other']; kd[0] += p.used || 0; kd[1] += c || 0;
     }

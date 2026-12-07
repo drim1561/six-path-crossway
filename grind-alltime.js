@@ -308,19 +308,19 @@ function build({ el, pics, mapName, mobName, sprites, mesos, claims, itemPic, it
   function drawTab(L) {
     const lemon = L.lemon, meat = L.meat, other = L.other, thirst = L.thirst, best = L.best && L.best.lemons;
     const kinds = other.kinds || [], named = kinds.length > otherRows + 1 ? otherRows : kinds.length;
-    const key = JSON.stringify([lemon.used, lemon.bought, lemon.spent, meat.used, meat.bought, meat.spent, other.drinks, kinds, otherRows, L.first, thirst, best && best.v]);
+    const key = JSON.stringify([lemon.used, lemon.bought, lemon.cost, meat.used, meat.bought, meat.cost, other.drinks, kinds, otherRows, L.first, thirst, best && best.v]);
     if (key === tabDrew) return;
     tabDrew = key;
     since.textContent = (L.first != null ? 'since ' + day(L.first) + ' · ' : '') + 'only what your runs saw';
-    const row = (pic, name, g) => el('tr', {}, el('td', {}, pic ? el('img', { src: pic, alt: '' }) : null, name), el('td', {}, fmt(g.bought)), el('td', {}, fmt(g.used)), el('td', {}, fmt(g.spent)));
+    const row = (pic, name, g) => el('tr', {}, el('td', {}, pic ? el('img', { src: pic, alt: '' }) : null, name), el('td', {}, fmt(g.bought)), el('td', {}, fmt(g.used)), el('td', {}, fmt(g.cost)));   // Mesos: what was eaten at its price, the same as a run's potion cost
     // everything else that stamps the card: a row each by name, the most eaten first, then one "and N more" row for the rest
-    const sum = ks => ks.reduce((a, k) => ({ used: a.used + k.used, bought: a.bought + k.bought, spent: a.spent + k.spent }), { used: 0, bought: 0, spent: 0 });
+    const sum = ks => ks.reduce((a, k) => ({ used: a.used + k.used, bought: a.bought + k.bought, cost: a.cost + k.cost }), { used: 0, bought: 0, cost: 0 });
     const shown = kinds.slice(0, named), more = kinds.slice(named), all = sum(kinds);
     const nameOf = k => (itemName && itemName(k.id)) || k.name || 'Potion';
-    const spent = lemon.spent + meat.spent + all.spent;
+    const cost = lemon.cost + meat.cost + all.cost;
     bill.replaceChildren(row(pics.lemon, 'Lemons', lemon), row(pics.meat, 'Meat', meat),
       ...shown.map(k => row(itemPic && itemPic(k.id), nameOf(k), k)), ...(more.length ? [row(null, 'and ' + more.length + ' more', sum(more))] : []),
-      el('tr', { class: 'tot' }, el('td', {}, 'Total'), el('td', {}, fmt(lemon.bought + meat.bought + all.bought)), el('td', {}, fmt(lemon.used + meat.used + all.used)), el('td', {}, spent ? fmt(spent) : 'On the house')));
+      el('tr', { class: 'tot' }, el('td', {}, 'Total'), el('td', {}, fmt(lemon.bought + meat.bought + all.bought)), el('td', {}, fmt(lemon.used + meat.used + all.used)), el('td', {}, cost ? fmt(cost) : 'On the house')));
     spot.el.hidden = !thirst;
     if (thirst) spot.v.textContent = spot.v.title = mapName(thirst.id) + ' · ' + fmt(thirst.n) + (thirst.n === 1 ? ' Lemon' : ' Lemons');   // the title: a long map name ends in dots on a narrow receipt
     sitting.el.hidden = !best;
