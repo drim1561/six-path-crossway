@@ -211,6 +211,8 @@ function expGlyphs(src, line) {
     if (edge - c.x1 > gapMax && leftG.length) break;
     leftG.push(glyphOf(c, 'exp')); edge = c.x0;
   }
+  // where the bracket is now and whether a number stands before it, for atX (the line is found once and kept)
+  line.ox = img.x + open.x0; line.bare = !leftG.length;
   const all = leftG.reverse().concat(glyphs).sort((a, b) => a.box.x0 - b.box.x0);
   for (const g of all) g.sure = sureGlyph(g);
   return { ok: true, glyphs: all };
@@ -327,7 +329,9 @@ function coarseBest(img, set, keys, x0, x1, y0, y1) {
 // patches relative to the EXP line, in base (1366x768) pixels. They were measured from line.x, which sits 150 screen
 // pixels left of the green bracket, so on Rimmah's 1.82 frames 150 / 1.82 base pixels. atX keeps that spot in base
 // pixels at any stretch: at kev's 1.33 the fixed 150 put every patch about 30 screen pixels too far left
-const BRACKET = 150 / 1.82, atX = (line, s) => (line.ox != null ? line.ox : line.x + 150) - BRACKET * s;
+// Past 1,000,000 EXP the number is gone and "[67.10%]" starts where it did, BARE base pixels further left (Lok's 3440x1440,
+// 2026-12-06: every count keyed one slot right, the fourth dropped). expGlyphs sets line.bare and keeps line.ox on the bracket
+const BRACKET = 150 / 1.82, BARE = 33.7, atX = (line, s) => (line.ox != null ? line.ox : line.x + 150) - (BRACKET - (line.bare ? BARE : 0)) * s;
 const levelArea = (line, s) => ({ x: atX(line, s) - 470 * s, y: line.y - 20 * s, w: 210 * s, h: 60 * s + line.h });
 const slotArea = (line, s) => ({ x: atX(line, s) + 190 * s, y: line.y - 128 * s, w: 220 * s, h: 106 * s });
 // ROUGH only picks spots worth checking (a 6 over the White Potion's bright bottle scores under 0.55 against an 8);
@@ -579,7 +583,9 @@ function readCounts(src, line, m) {
       const l = n[n.length - 1], r = best(img, set, SLOT_KEYS, l.x + l.t.w - 2, l.x + l.t.w + 2, l.y - 1, l.y + 1);
       if (r.score < NEXT) { after = r.score; break; } n.push(r);
     }
-    if (after >= TRAIL) return null;
+    // four digits fill the slot, so nothing can follow: what scores there is the next slot's edge (1542, 1468 and 1036
+    // side by side scored 0.63 to 0.68 after their last digit and all three were dropped)
+    if (after >= TRAIL && n.length < 4) return null;
     for (let k = 0; k < 5; k++) {
       const f = n[0]; let lb = { score: -1 };
       for (const d of SLOT_KEYS) { const t = set[d], c = best(img, set, [d], f.x - t.w - 2, f.x - t.w + 2, f.y - 1, f.y + 1); if (c.score > lb.score) lb = c; }
