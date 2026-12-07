@@ -1284,7 +1284,7 @@ function bracket(s, cls, scrolls, ap) {
   // levels sooner, every time against every time, else half against half
   const gap = l => level.every !== null && l.every !== null ? level.every - l.every : level.half !== null && l.half !== null ? level.half - l.half : null;
   // one row a slot: planScrolls' cheapest family per 1% damage on it (two families on one pair of gloves can't both go on)
-  const paid = scrolls.filter((c, i) => c.deal && !scrolls.slice(0, i).some(x => x.deal && x.slot === c.slot)).map(c => ({ item: c.item, itemId: c.itemId, slots: c.slots, family: c.family, stat: c.stat, tier: c.deal.tier,
+  const paid = scrolls.filter((c, i) => c.deal && !scrolls.slice(0, i).some(x => x.deal && x.slot === c.slot)).map(c => ({ item: c.item, itemId: c.itemId, read: c.read, slots: c.slots, family: c.family, stat: c.stat, tier: c.deal.tier,
     price: c.deal.price, cost: c.deal.cost, sure: c.deal.rate === 100, lo: c.deal.lo, hi: c.deal.hi, expect: c.deal.expect, per1: c.deal.per1,
     gain: { [c.stat]: c.deal.expect }, dmg: c.deal.dmg }));
   for (const r of paid) { r.levels = levelsWith(r.gain); r.sooner = gap(r.levels); r.marked = false; }
@@ -1308,13 +1308,17 @@ function bracket(s, cls, scrolls, ap) {
 // Scroll families that raise this class's damage, one card per slot you have an item in: Lesser, Intermediate and
 // Greater side by side with what filling the item's slots should get you (odds x gain), its damage and EXP an hour at
 // your spot, and with a Cozy price, the cost and the cost of each 1% of damage.
-function planScrolls(s, cls, gear, spot) {
-  const atk = physical(cls) ? 'wat' : 'mad';
-  const useful = physical(cls) ? [atk, cls.mainStat, 'crt'] : [atk, cls.mainStat];
-  const out = [];
+// worn (readTip's gear, keepWorn's map): a read slot plans on the real item and its slots left (read: true), an unread
+// one on the guide's usual item, clean
+function planScrolls(s, cls, gear, spot, worn) {
+  const useful = usefulStats(cls), out = [];
   for (const f of DATA.scrolls) {
     if (!useful.includes(f.stat) || !f.tiers) continue;
-    const g = gear.find(x => x.slot === f.slot), cur = g && g.rows.filter(r => r.level <= s.level).pop();
+    const armor = ARMOR.includes(f.slot), w = !worn ? null : armor ? worn[f.slot] : worn.Weapon && worn.Weapon.kind === f.slot ? worn.Weapon : null;
+    // another kind of weapon in hand, or an overall on where the guide plans a top (and the other way): not this family
+    if (worn && !w && (armor ? (f.slot === 'Overall' ? worn.Top || worn.Bottom : (f.slot === 'Top' || f.slot === 'Bottom') && worn.Overall) : worn.Weapon)) continue;
+    const g = gear.find(x => x.slot === f.slot);
+    const cur = w ? { name: w.name, id: w.id, slots: w.slots, cozy: (DATA.gear.find(x => x.id === w.id) || {}).cozy } : g && g.rows.filter(r => r.level <= s.level).pop();
     if (!cur || !cur.slots) continue;
     const tiers = f.tiers.map(t => {
       const expect = Math.round(cur.slots * t.rate / 100 * t.gain * 10) / 10, dmg = gainPct(s, cls, { [f.stat]: expect });
@@ -1327,10 +1331,52 @@ function planScrolls(s, cls, gear, spot) {
     const good = tiers.filter(t => t.trusted && t.per1 !== null);
     const deal = good.length ? good.reduce((a, b) => b.per1 < a.per1 ? b : a) : null;
     const show = deal || tiers.reduce((a, b) => b.dmg > a.dmg ? b : a);
-    out.push({ slot: f.slot, family: f.family, stat: f.stat, slots: cur.slots, item: cur.name, itemId: cur.id, itemCozy: cur.cozy || null, tiers, deal, show,
+    out.push({ slot: f.slot, family: f.family, stat: f.stat, slots: cur.slots, item: cur.name, itemId: cur.id, itemCozy: cur.cozy || null, read: !!w, tiers, deal, show,
       best: deal ? deal.per1 : null, top: Math.max(...tiers.map(t => t.dmg)) });
   }
   return out.sort((a, b) => (a.best === null) - (b.best === null) || (a.best - b.best) || b.top - a.top);
+}
+
+/* ---------- Worn gear, read from hovered tooltips (screen.js readTip, spec 2026-12-06 path brackets gear) ---------- */
+
+// the stats a scroll is worth buying for
+const usefulStats = cls => physical(cls) ? ['wat', cls.mainStat, 'crt'] : ['mad', cls.mainStat];
+// how far under its clean number a dropped item's total can sit
+const TIP_SWING = { str: 3, dex: 3, int: 3, luk: 3, wat: 6, mad: 6 };
+const STATS4 = ['str', 'dex', 'int', 'luk'];
+// A tooltip read checked against the one item it names: { slot, kind, id, name, slots, v } to keep, or null when two
+// items share the picture or a number can't be that item's (a blank beats a wrong number). slot is the armor slot or
+// 'Weapon', kind the weapon's type
+function wornFrom(read) {
+  const items = ((read && read.ids) || []).map(id => DATA.gear.find(g => g.id === id)).filter(Boolean);
+  if (items.length !== 1 || items[0].slot === 'Shield') return null;
+  const g = items[0], v = read.vals || {};
+  if (!Number.isInteger(read.slots) || read.slots < 0 || read.slots > g.slots) return null;
+  for (const k in TIP_SWING) if ((v[k] || 0) < (g.inc[k] || 0) - TIP_SWING[k]) return null;
+  return { slot: ARMOR.includes(g.slot) ? g.slot : 'Weapon', kind: g.slot, id: g.id, name: g.name, slots: read.slots, v: { ...v } };
+}
+// worn with one more item on: a new hover takes its slot, and an overall takes the top's and bottom's (and back)
+function keepWorn(worn, w) {
+  const out = { ...(worn || {}), [w.slot]: w };
+  if (w.slot === 'Overall') { delete out.Top; delete out.Bottom; }
+  if (w.slot === 'Top' || w.slot === 'Bottom') delete out.Overall;
+  return out;
+}
+// The items a class could have on at a level (readTip's list to look through)
+const wearable = (cls, level) => DATA.gear.filter(g => g.slot !== 'Shield' && fits(g, cls) && g.level <= level).map(g => g.id);
+// The strip's slots: the weapon, then every armor slot a useful scroll goes on, then whatever else was read
+function wornSlots(cls, worn) {
+  const scroll = ARMOR.filter(a => DATA.scrolls.some(f => f.slot === a && f.tiers && usefulStats(cls).includes(f.stat)));
+  const has = k => worn && worn[k], out = ['Weapon', ...scroll.filter(a => !(a === 'Overall' ? has('Top') || has('Bottom') : (a === 'Top' || a === 'Bottom') && has('Overall')))];
+  return out.concat(Object.keys(worn || {}).filter(k => !out.includes(k)));
+}
+// How much of the gear is in, from the stat window alone: its four stats hold 25 points at level 1 and 5 more a level,
+// so anything over that is gear (buffs too, which is why this is a hint and never a gate). { owed, seen }, owed null
+// before the four stats are known (assumed: the ones validateStats filled in with a guess)
+function wornCount(s, worn, assumed) {
+  const seen = Object.values(worn || {}).reduce((n, w) => n + STATS4.reduce((a, k) => a + (w.v[k] || 0), 0), 0);
+  const known = s && STATS4.every(k => Number.isFinite(s[k]) && !(assumed || []).includes(k)) && Number.isFinite(s.level);
+  return { seen, owed: known ? Math.max(0, STATS4.reduce((a, k) => a + s[k], 0) - (25 + 5 * (s.level - 1) - (s.apLeft || 0))) : null };
 }
 
 // The most likely outcomes of `slots` tries at rate% (each gaining `gain`), taken from likeliest down until they cover 85%.
@@ -1408,7 +1454,7 @@ function buildGuide(raw, clsId, data, roads) {
   if (sp !== s && cls.family === 'spell') sp.magic += indieMagic(sp.skills) - indieMagic(s.skills);
   const gear = planGear(s, cls), skills = planSkills(sp, planCls), slot = slotOf(s, cls), rank = rankWith(s, cls, data), ap = planAP(s, cls), spot = spotModel(s, cls, rank);
   const stages = forecast(sp, planCls, ap);
-  const scrolls = planScrolls(s, cls, gear, spot);
+  const worn = (raw && raw.worn) || null, scrolls = planScrolls(s, cls, gear, spot, worn);
   const held = cls.family === 'phys' && DATA.gear.find(x => x.id === s.weapon);
   const weapon = physical(cls) ? { id: held ? held.id : null, slot, name: held ? held.name : null, wat: held ? held.inc.wat || 0 : null, W: am.W } : null;
   for (const r of rank) r.expHour = expHour(r.pace);
@@ -1418,7 +1464,7 @@ function buildGuide(raw, clsId, data, roads) {
     paths, overview: overviewSpots(s, cls, rank), ranked: rank, train: rank.slice(0, 10), here: rank[0] || null, tryNext: worthTry(rank, s.level, rank[0] && rank[0].id), stages,
     stageHours: stageHours(s, stages),
     skills, ap, gear, next: planNext(s, cls, P, skills, physical(cls) ? am.W : bestWeapon(slot, s.level, 'mad')),
-    scrolls, bracket: bracket(s, cls, scrolls, ap), standing: standing(s, cls, spot), worth: worthTable(s, cls, spot), prices: data.prices || null }, s, cls, data);
+    scrolls, worn, wornCount: wornCount(s, worn, v.assumed), bracket: bracket(s, cls, scrolls, ap), standing: standing(s, cls, spot), worth: worthTable(s, cls, spot), prices: data.prices || null }, s, cls, data);
 }
 // g.maps, ranked the first time it is asked for: a guide is built far more often (every forecast, every test) than the
 // Train page is opened, and ranking every map costs about as much as the rest of the guide.
@@ -1661,7 +1707,8 @@ const fmt = n => Math.round(n).toLocaleString('en-US');
 function loadForm() {
   try {
     const f = JSON.parse(ui.deps.store.get('bt.calc'));
-    if (f && CLASSES[f.cls]) { ui.form = { cls: f.cls, v: f.v || {}, s: f.s || {}, ...(FROM.includes(f.from) ? { from: f.from } : {}), ...(f.edited === true ? { edited: true } : {}) }; ui.firstVisit = false; }
+    if (f && CLASSES[f.cls]) { ui.form = { cls: f.cls, v: f.v || {}, s: f.s || {}, ...(FROM.includes(f.from) ? { from: f.from } : {}), ...(f.edited === true ? { edited: true } : {}),
+      ...(f.gear && typeof f.gear === 'object' && !Array.isArray(f.gear) ? { gear: Object.fromEntries(Object.entries(f.gear).filter(([, w]) => w && Number.isInteger(w.id) && Number.isInteger(w.slots) && w.v && typeof w.v === 'object')), ...(f.gearDone === true ? { gearDone: true } : {}) } : {}) }; ui.firstVisit = false; }
   } catch { /* nothing saved yet */ }
 }
 // The Skill paths switch and pick, per class on the device (bt.roads): { reach: { cls: n }, pick: { cls: roadId } }.
@@ -1678,7 +1725,8 @@ function setRoad(kind, clsId, v) { if (window.track && kind === 'pick') window.t
 // The player changed the form by hand after it was loaded or read.
 const edited = () => { if (ui.form.from) ui.form.edited = true; };
 const saveForm = () => ui.deps.store.set('bt.calc', JSON.stringify(ui.form));
-const rawStats = () => ({ ...ui.form.v, skills: { ...ui.form.s } });
+// gear: the worn items read from their tooltips (keepWorn's map), kept with the character; gearDone once they added up
+const rawStats = () => ({ ...ui.form.v, skills: { ...ui.form.s }, ...(ui.form.gear ? { worn: ui.form.gear } : {}) });
 
 // The Points tab's stat table and skill rows (everything but the level, which sits on the character card) and the card's name and level.
 function buildForm() {
@@ -1765,6 +1813,7 @@ const toggle = (id, key) => setOpen(id, ui.root.querySelector('#' + id).hidden, 
 function pickClass(id) {
   if (!CLASSES[id]) return;
   if (window.track && ui.form.cls !== id) window.track('class_picked', { cls: id });
+  if (ui.form.cls !== id) { delete ui.form.gear; delete ui.form.gearDone; }
   ui.form.cls = id;
   const w = ui.form.v.weapon && ui.data.gear.find(x => x.id === Number(ui.form.v.weapon));
   if (w && !(CLASSES[id].weapons || []).includes(w.slot)) { delete ui.form.v.weapon; delete ui.form.v.wat; }
@@ -1915,12 +1964,14 @@ function renderOverview(g, cls) {
     (ap ? 'Your ' + main + ' goes up ' + (5 - ap.req) + ' a level. ' : '') + lands(lv));
   const tag = E('span', { class: 'k-tag' }, 'cheapest way');
   const paid = route.rows.map(r => plainRow([E('b', {}, r.item + ', ' + plain(r.slots, 'slot') + ' left'), ...(r.marked ? [' ', tag.cloneNode(true)] : [])], money(r.cost),
-    r.slots + ' ' + r.tier + ' ' + r.family + (r.slots === 1 ? ' scroll, ' : ' scrolls, ') + gainText(r, r) + (r.sure ? ' for sure' : '') + '. ' + money(r.price) + ' each on Cozy.'
+    (r.read ? '' : 'Guessing a clean ' + r.item + '. ') + r.slots + ' ' + r.tier + ' ' + r.family + (r.slots === 1 ? ' scroll, ' : ' scrolls, ') + gainText(r, r) + (r.sure ? ' for sure' : '') + '. ' + money(r.price) + ' each on Cozy.'
     + (physical(cls) && r.per1 ? ' About ' + money(r.per1) + ' per 1% damage.' : '') + ' ' + sooner(r.sooner)));
   const set = route.set && plainRow([E('b', {}, 'All the marked ones and leveling')], route.set.sooner > 0 ? plain(route.set.sooner, 'level') + ' sooner' : money(route.set.cost),
     money(route.set.cost) + ' for all of them. ' + lands(route.set.levels), true);
   const getBlock = E('div', { class: 'b-block' }, sec('How to get there'), levelRow, ...paid, ...(set ? [set] : []),
-    E('p', { class: 'small' }, route.rows.length ? "Your gear isn't read yet, so the scrolls go on the guide's usual items, clean. Every number here moves as your stat window is read." : g.scrolls.length ? 'No recent Cozy prices for the scrolls your gear takes.' : 'No damage scrolls for your gear yet.'));
+    E('p', { class: 'small' }, route.rows.length ? (route.rows.every(r => r.read) ? 'These are your own items, read from their tooltips.'
+      : (route.rows.some(r => r.read) ? 'The guessed ones are the usual item for that slot, clean.' : "Your gear isn't read yet, so the scrolls go on the usual items, clean.") + ' Press Read from game, open your Equipment window and hover each item to use your own.')
+      + ' Every number here moves as your stat window is read.' : g.worn && !g.scrolls.length ? 'No slots left on the gear you hovered.' : g.scrolls.length ? 'No recent Cozy prices for the scrolls your gear takes.' : 'No damage scrolls for your gear yet.'));
 
   const gearBlock = E('div', { class: 'b-block' }, sec('Next gear set: upgrade or wait'), E('p', { class: 'small' }, 'Hover your gear to see if the next set is worth it.'));
   const a = g.ap[0], st = g.skills.steps.find(x => x.id), sk = g.skills;
@@ -2681,6 +2732,7 @@ function goStats() {
 function renderGuide() {
   const cls = CLASSES[ui.form.cls], msg = ui.root.querySelector('#b-msg'), out = ui.root.querySelector('#b-guide');
   const g = buildGuide(rawStats(), ui.form.cls, ui.data, roadsFor(ui.form.cls));
+  ui.wornCount = g.ok ? g.wornCount : null;
   msg.className = '';
   if (!g.ok) {
     // no guide yet (a beginner, no level, a number turned down): the window stays up with just the two tabs that still work, the stat
@@ -2769,7 +2821,7 @@ function readOk(keys, vals) {
 // skill level above its max is skipped. Boxes the form doesn't show are kept for when the class changes. Filled boxes are marked.
 function take({ cls, values = {}, skills = {} } = {}) {
   const filled = [], skipped = [];
-  if (CLASSES[cls] && cls !== ui.form.cls) ui.form.cls = cls;
+  if (CLASSES[cls] && cls !== ui.form.cls) { ui.form.cls = cls; delete ui.form.gear; delete ui.form.gearDone; }
   const c = CLASSES[ui.form.cls], shown = formKeys(c), vals = {};
   for (const [k, x] of Object.entries(values)) if (LABEL[k] && !blank(x)) vals[k] = x;
   if ('atkMin' in vals || 'atkMax' in vals) {
@@ -2806,11 +2858,80 @@ function loadReader() {
   return readerLoading;
 }
 
+/* Worn gear from hovered tooltips (screen.js readTip): only on this share, never in a Grind session. screen.js, its
+   pictures and the item sheet load when a share starts; until then, and if they fail, the stat reader works as before */
+let gearLoading = null, gearReady = false, gearCanvas = null;
+function loadGear() {
+  if (gearLoading) return gearLoading;
+  const script = window.MapleScreen ? Promise.resolve() : new Promise((resolve, reject) => {
+    document.head.append(E('script', { src: 'screen.js', onload: resolve, onerror: () => reject(new Error('screen.js')) }));
+  });
+  const json = f => fetch('data/' + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
+  const png = new Promise((resolve, reject) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = () => reject(new Error('loot-icons.png')); im.src = 'data/loot-icons.png'; });
+  gearLoading = Promise.all([script, json('grind-pictures.json'), json('loot-icons.json'), png])
+    .then(([, pics, index, sheet]) => window.MapleScreen.load(pics).then(() => { window.MapleScreen.loadLoot(sheet, index); gearReady = true; }));
+  gearLoading.catch(() => { gearLoading = null; });
+  return gearLoading;
+}
+// where the gear stands against the stat window's own count: '' nothing read, 'part', 'done', or 'changed' (more seen
+// than the window has, or it added up once and no longer does)
+function gearState() {
+  const worn = ui.form.gear, c = ui.wornCount;
+  if (!worn || !Object.keys(worn).length) return '';
+  if (!c || c.owed === null) return 'part';
+  return c.seen === c.owed ? 'done' : c.seen > c.owed || ui.form.gearDone ? 'changed' : 'part';
+}
+const GEAR_WAIT = 15000, GEAR_MISS = 2000;
+// One shared frame: the hovered tooltip, when the Equipment window is open on its Equip tab. A read that passes the
+// item's checks fills its slot; a tooltip that stays unread for two seconds says so
+function readGear(img) {
+  const cls = CLASSES[ui.form.cls], lv = Number(ui.form.v.level);
+  if (!gearReady || !cls || !DATA) return;
+  if (!gearCanvas) gearCanvas = document.createElement('canvas');
+  if (gearCanvas.width !== img.w || gearCanvas.height !== img.h) { gearCanvas.width = img.w; gearCanvas.height = img.h; }
+  gearCanvas.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(img.data, img.w, img.h), 0, 0);
+  const r = window.MapleScreen.readTip(gearCanvas, { ids: wearable(cls, lv >= 1 ? lv : 200) }), now = Date.now(), G = rd.gear;
+  if (r.ok || r.at) G.tipAt = now;
+  const w = r.ok ? wornFrom(r) : null;
+  if (w) {
+    G.miss = null; G.msg = '';
+    if (JSON.stringify((ui.form.gear || {})[w.slot]) !== JSON.stringify(w)) {
+      ui.form.gear = keepWorn(ui.form.gear, w);
+      saveForm(); renderGuide();
+      const st = gearState();
+      if (st === 'done' && !ui.form.gearDone) { ui.form.gearDone = true; saveForm(); }
+      if (window.track) window.track('gear_read', { cls: ui.form.cls, slot: w.slot, state: st });
+    }
+  } else if (r.at) {
+    if (!G.miss || Math.abs(G.miss.x - r.at.x) > 3 || Math.abs(G.miss.y - r.at.y) > 3) G.miss = { x: r.at.x, y: r.at.y, since: now };
+    G.msg = now - G.miss.since >= GEAR_MISS ? "Couldn't read that one, try hovering it over a darker spot." : '';
+  } else { G.miss = null; G.msg = ''; }
+}
+// the share goes on while gear is being hovered (a tooltip in the last 15 seconds) and it doesn't add up yet
+const gearBusy = () => gearReady && rd.gear.tipAt && Date.now() - rd.gear.tipAt < GEAR_WAIT && gearState() !== 'done';
+// The Gear strip in the reader panel: a ring a slot, lit with the item and its slots left once read, and a foot that says
+// how much of the stat window's gear points are in. Tucked to its foot line with the panel
+function renderGear() {
+  const box = ui.root.querySelector('#r-gear'), cls = CLASSES[ui.form.cls];
+  if (!box || !cls || !DATA) return;
+  const worn = ui.form.gear || {}, st = gearState(), c = ui.wornCount, sharing = ui.capture && ui.capture.sharing();
+  const cell = k => { const w = worn[k]; return E('div', { class: 'b-gcell' + (w ? ' on' : '') }, w ? itemPic(w.id) : E('span', { class: 'k-ring', 'aria-hidden': 'true' }),
+    E('div', { class: 'small' }, E('b', {}, w ? w.name : k), E('div', {}, w ? plain(w.slots, 'slot') + ' left' : 'not seen'))); };
+  const foot = rd.gear.msg || (st === 'done' ? 'All your gear is in.' : st === 'changed' ? 'Your gear changed, hover what you swapped.'
+    : st === 'part' && c && c.owed !== null ? c.seen + ' of your ' + c.owed + ' stat points from gear seen, hover the rest.'
+    : 'For your own gear, open your Equipment window while sharing and hover each item.');
+  box.hidden = ui.tucked && !st;
+  box.replaceChildren(E('h4', { class: 'b-sec' }, 'Gear'), E('div', { class: 'b-grings', ...(ui.tucked || (st === 'done' && !sharing) ? { hidden: '' } : {}) }, ...wornSlots(cls, worn).map(cell)),
+    E('p', { class: 'small' + (rd.gear.msg ? ' b-gmiss' : ''), id: 'r-gearfoot' }, foot));
+  loadPics();
+}
+
 const CHECK = [['stat', 'Stats'], ['detail', 'Detail'], ['t1', '1st job skills'], ['t2', '2nd job skills']];
 // A reading session (one share, or pastes until the next share). Keys are 'luk' or 's4100000'.
 // got: read and filled; bad: the last read of a key, when the form turned it down (key to value); asked: keys on the
 // "please type" line; typed: asked keys the player then typed in; tiers: the job and row count each skill tab showed last.
-const newSession = () => ({ got: new Set(), bad: new Map(), asked: new Set(), typed: new Set(), stat: false, detail: false, tiers: {}, last: null, status: '' });
+// gear: when a worn item's tooltip was last seen (tipAt), the tooltip that won't read (miss) and its line (msg)
+const newSession = () => ({ got: new Set(), bad: new Map(), asked: new Set(), typed: new Set(), stat: false, detail: false, tiers: {}, last: null, status: '', gear: { tipAt: 0, miss: null, msg: '' } });
 let rd = newSession();
 const formValue = k => /^s\d+$/.test(k) ? ui.form.s[k.slice(1)] : ui.form.v[k];
 // read, or typed in by the player after the panel asked for it (and not left empty)
@@ -2869,6 +2990,7 @@ function renderReader() {
   else if (last && last.unreadTab) lines.push("Couldn't read that skill tab. Move the mouse off it and try again.");
   ui.root.querySelector('#r-msg').replaceChildren(...lines.map(t => E('p', {}, t)));
   ui.root.querySelector('#r-status').textContent = rd.status;
+  renderGear();
 }
 
 // One picture or shared frame: read it, put what's new into the form, and tick the checklist.
@@ -2900,7 +3022,8 @@ function onImage(img, { from }) {
     if (t) rd.tiers[t] = { job, rows: ids.filter(id => jobOf(id) === job).length + r.unknownRows };
   }
   rd.last = { from, error: r.error, unreadTab: !ids.length && r.unknownRows > 0 };
-  const done = allDone();
+  if (share) try { readGear(img); } catch (e) { setTimeout(() => { throw e; }); }
+  const done = allDone() && !(share && gearBusy());
   if (done && !share) rd.status = 'All read. Check the marked boxes, then save.';
   renderReader();
   // everything is read: tuck the panel away to its status line once the share has had its say
@@ -2912,6 +3035,7 @@ function onImage(img, { from }) {
 function tuckReader(tuck) {
   const panel = ui.root.querySelector('#b-reader');
   for (const sel of ['.r-area', '#r-check', '#r-msg', '#b-readnote']) { const e = panel.querySelector(sel); if (e) e.hidden = tuck; }
+  ui.tucked = tuck; renderGear();
   const btn = ui.root.querySelector('#b-readbtn');
   btn.hidden = !tuck; btn.disabled = false;
 }
@@ -2931,15 +3055,15 @@ function openReader() {
   panel.hidden = false; showTab('points');
   btn.disabled = true; note.textContent = 'Loading the reader...';
   loadReader().then(() => {
-    btn.hidden = true; note.textContent = "Open your Character Stat window with DETAIL, then your Skill window, and click through your 1st and 2nd job tabs. Every box it fills is marked so you can check it. Reading happens on your computer, and your game pictures stay there unless you send one with a Something off? report.";
+    btn.hidden = true; note.textContent = "Open your Character Stat window with DETAIL, then your Skill window, and click through your 1st and 2nd job tabs. Every box it fills is marked so you can check it. For your gear, open your Equipment window while sharing and hover each item. Reading happens on your computer, and your game pictures stay there unless you send one with a Something off? report.";
     const area = E('div', { class: 'r-area' });
-    panel.append(area, E('ul', { id: 'r-check' }), E('p', { id: 'r-status' }), E('div', { id: 'r-msg' }));
+    panel.append(area, E('ul', { id: 'r-check' }), E('p', { id: 'r-status' }), E('div', { id: 'r-msg' }), E('div', { id: 'r-gear', class: 'b-gstrip' }));
     ui.capture = window.Reader.capture(area, { el: (t, a, ...k) => E(t, t === 'button' ? { ...a, class: 'k-btn sm' } : a, ...k), onImage,
       // the Windows app shares only a window it picked just before (its shim refuses the rest), so find the game first, as Grind does
       beforeStart: window.sixPathApp && typeof window.sixPathApp.findGame === 'function' ? findGameForReader : null,
       say: t => { rd.status = t; renderReader(); },
       onState: (state, why) => {
-        if (state === 'sharing') { rd = newSession(); rd.status = 'Watching your game window. It stops by itself once everything is read.'; }
+        if (state === 'sharing') { rd = newSession(); rd.status = 'Watching your game window. It stops by itself once everything is read.'; loadGear().catch(() => {}); }
         else rd.status = { done: 'All read. Check the marked boxes, then save.', time: 'Stopped sharing after 2 minutes. Press Share the game window to try again.',
           stop: 'Stopped sharing.', ended: 'Stopped sharing.', hidden: 'Stopped sharing because you left the Builds tab.' }[why] || '';
         renderReader();
@@ -3213,5 +3337,5 @@ const estimatedNote = () => E('p', { id: 'b-estimated', class: 'k-foot b-badge',
 
 window.Builds = { bracket, planSkills, skillsFor, skillsAt, slotOf, comparePaths, resetLine, roadBar, modelRoads, MODEL_ATTACKS, roadLine, ROADS, roadIds, roadState, recognize, ZERO_OK, REACH, HOLD, ROAD_KILLS, roadTarget, mainAttack, crowdHits, rankWith, attackModel, statsAt, planAP, pathClass, firstJobSkills, indieMagic, roadStats, tuneSeconds, expMinOf, EXP_TABLE, STEP_SEC, expHour, hoursTo, healRange, HEAL, standingText, KILL_GAP, CLASSES, BRANCHES, branchOf, weaponsFor, mastery, physRange, spellRange, weaponAttackFromMax, WEAPONS, CHECKED_WEAPONS, windowRange, levelScale, hitChance, defend, elemMult, makeRng, castsToKill,
   validateStats, rankMobs, rankMaps, mapRuns, whereList, buildGuide, pointsPlan, mount, fill, refresh, signedOut, shrinkImage, take, classOf,
-  dropGroups, findItems, droppers, meowMap, wearers, kindOf, gainRange, trusted, bestScroll, money, plural, mobFit };
+  dropGroups, findItems, droppers, meowMap, wearers, kindOf, gainRange, trusted, bestScroll, money, plural, mobFit, wornFrom, keepWorn, wearable, wornSlots, wornCount };
 })();

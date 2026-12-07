@@ -1157,7 +1157,10 @@ function loadLoot(sheet, index) {
     const t = { cell: k, w: c.w, h: c.h, d, idx, all: packed(d, c.w, idx, BAG_CUT), some: packed(d, c.w, idx.filter((_, j) => j % 7 === 0), BAG_CUT), hist: hist(d, idx.map(i => i * 4)).h };
     for (const tab of tabs[k]) sets[tab].push(t);
   });
-  loot = { sets };
+  // for readTip: an item's picture by its cell, as something drawImage takes
+  const byCell = new Map(sets.Equip.map(t => [t.cell, t])), pics = new Map();
+  const pic = k => { if (!pics.has(k)) { const t = byCell.get(k), g = ctx2d(t.w, t.h); g.putImageData(new ImageData(t.d, t.w, t.h), 0, 0); pics.set(k, g.canvas); } return pics.get(k); };
+  loot = { sets, byCell, pic, cellOf: id => (index.items[id] || [])[3] };
   bagCache = { key: '', slots: {} };
 }
 // The scrollbar right of the slots, in the window's base pixels: the track runs down x 196 between the arrows and the
@@ -1635,8 +1638,9 @@ function tipSquares(img, s) {
   }
   return out;
 }
-// the best place for a ring's picture on a square: mean colour difference over its listed pixels, the pointer's left out
-function ringOn(img, q, t, pt) {
+// the best place for a ring's picture on a square: mean colour difference over its listed pixels, the pointer's left out.
+// rough: only the quick look, with every rough-th pixel (readTip's first pass over hundreds of pictures)
+function ringOn(img, q, t, pt, rough) {
   const W = img.w, D = img.data, sq = Math.round(TIP.sq * img.s), qx = q.x - img.x, qy = q.y - img.y;
   const at = (dx, dy, step) => {
     let sum = 0, n = 0, m = 0;
@@ -1652,9 +1656,9 @@ function ringOn(img, q, t, pt) {
   // a rough look every 3 px with a few of the pixels, then every place near the best with all of them
   let best = { e: Infinity, dx: 0, dy: 0 };
   for (let dy = -3; dy <= sq - t.h + 3; dy += 3) for (let dx = -3; dx <= sq - t.w + 3; dx += 3) {
-    const e = at(dx, dy, 4); if (e < best.e) best = { e, dx, dy };
+    const e = at(dx, dy, rough || 4); if (e < best.e) best = { e, dx, dy };
   }
-  if (best.e === Infinity) return Infinity;
+  if (best.e === Infinity || rough) return best.e;
   let e = Infinity;
   for (let dy = best.dy - 2; dy <= best.dy + 2; dy++) for (let dx = best.dx - 2; dx <= best.dx + 2; dx++) e = Math.min(e, at(dx, dy, 1));
   return e;
@@ -1746,6 +1750,233 @@ function readRingTip(src, bag, rings) {
   if (m.cut) return { ok: true, id: m.top.id, e: m.top.e, say: null, why: 'cut off', tips };
   const u = underName(img, m, s, pt);
   return Object.assign({ ok: true, id: m.top.id, e: +m.top.e.toFixed(1), tips }, u);
+}
+
+/* ---------- a worn item's tooltip (Your Path's gear, docs/superpowers/specs/2026-12-06-path-brackets-gear-design.md) ---------- */
+// Under the square and the job bar every line starts at an orange dot: the first 111 base px under the square's top, the
+// next ones 16 apart, the words 6 right of the square's left. The words aren't a stretched picture: the game draws them
+// in Arial at the window's own size (12.5 px a base px), labels in cream and the total in bold white, then the clean
+// number and the + in brackets, which aren't read. So the labels and digits are drawn here in the same font and slid
+// over the line, cream ink for a label and white ink for a total. Without Arial nothing fits and nothing is read.
+// Measured on Rimmah's 2026-12-06 crops and the 2026-10-30 frames, all at stretch 2
+const TIPL = { dot: 1.25, y: 111.25, pitch: 16, text: 6, px: 12.4 };
+// every line an equip's tooltip can start with, and the ones kept. A line that fits none of them drops the whole read
+const TIP_LABELS = { 'Type': null, 'STR': 'str', 'DEX': 'dex', 'INT': 'int', 'LUK': 'luk', 'MaxHP': null, 'MaxMP': null, 'Attack Speed': null, 'Weapon Attack': 'wat', 'Magic Attack': 'mad',
+  'Weapon Def.': null, 'Magic Def.': null, 'Accuracy': null, 'Evasion': null, 'Speed': null, 'Jump': null, 'Critical Rate': null, 'Critical Damage': null, 'Remaining Enhancements': 'slots' };
+// LABEL_SURE, DIGIT_SURE: the fit a label and a bold digit need (blurred ink against blurred ink); TIP_SURE, TIP_LEAD: the
+// item picture's colour difference and how much further the next picture must be. From tests/tip-reader.test.js, DUMP=1
+const LABEL_SURE = 0.6, DIGIT_SURE = 0.7, DIGIT_LEAD = 0.03, TIP_SURE = 30, TIP_LEAD = 1.3;
+// how much of a pixel is the label's cream (248, 232, 200) or the total's white, 0 to 1: the letters' soft edges count
+// for their share, so a thin stroke isn't lost at a small size
+const ramp = v => v <= 0 ? 0 : v >= 1 ? 1 : v;
+const creamInk = (r, g, b) => r - b > 18 && r - b < 110 && r >= g && g > b ? ramp((r - 150) / 80) : 0;
+const whiteSoft = (r, g, b) => Math.abs(r - b) < 25 ? ramp((Math.min(r, g, b) - 140) / 90) : 0;
+const blur3 = (m, w, h) => {
+  const o = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let v = 0, n = 0;
+    for (let j = Math.max(0, y - 1); j <= Math.min(h - 1, y + 1); j++) for (let i = Math.max(0, x - 1); i <= Math.min(w - 1, x + 1); i++) { v += m[j * w + i]; n++; }
+    o[y * w + x] = v / n;
+  }
+  return o;
+};
+let tipWords = new Map(), lastTip = null;
+// a word drawn in the tooltip's font as blurred ink, its left edge 2 in and its baseline at .base
+function tipWord(text, px, bold) {
+  const key = (bold ? 'b' : 'r') + px.toFixed(2) + text;
+  let t = tipWords.get(key);
+  if (t) return t;
+  if (tipWords.size > 600) tipWords = new Map();
+  const font = (bold ? 'bold ' : '') + px + 'px Arial', a = ctx2d(1, 1); a.font = font;
+  const adv = a.measureText(text).width, w = Math.ceil(adv) + 4, h = Math.ceil(px * 1.5), base = Math.round(px * 1.1), g = ctx2d(w, h);
+  g.font = font; g.fillStyle = '#fff'; g.fillText(text, 2, base);
+  const d = g.getImageData(0, 0, w, h).data, m = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) m[i] = d[i * 4 + 3] / 255;
+  let ink = 0; for (let i = 0; i < w * h; i++) ink += m[i];
+  t = { w, h, base, adv, ink, raw: m, m: blur3(m, w, h) };
+  tipWords.set(key, t);
+  return t;
+}
+// how well a word fits a band of ink with its top left at x, y (-1 when it hangs out of the band)
+function tipFit(band, t, x, y) {
+  if (x < 0 || y < 0 || x + t.w > band.w || y + t.h > band.h) return -1;
+  let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0; const n = t.w * t.h;
+  for (let j = 0; j < t.h; j++) for (let i = 0, k = (y + j) * band.w + x, q = j * t.w; i < t.w; i++, k++, q++) {
+    const A = band.m[k], B = t.m[q]; sa += A; sb += B; saa += A * A; sbb += B * B; sab += A * B;
+  }
+  const v = (saa - sa * sa / n) * (sbb - sb * sb / n);
+  return v > 1e-9 ? (sab - sa * sb / n) / Math.sqrt(v) : -1;
+}
+// what a glyph leaves over at x, y: the share of the band's ink there that the glyph doesn't cover, and the share of the
+// glyph's ink the band doesn't have (a bold 1 on a 4 leaves the 4's bar and slope over). A pixel either side forgiven
+function tipOver(band, t, x, y) {
+  if (x < 0 || y < 0 || x + t.w > band.w || y + t.h > band.h) return { extra: 1, gone: 1 };
+  let extra = 0, ink = 0, gone = 0, own = 0;
+  for (let j = 0; j < t.h; j++) for (let i = 0, k = (y + j) * band.w + x, q = j * t.w; i < t.w; i++, k++, q++) {
+    const A = band.raw[k], B = t.raw[q];
+    ink += A; own += B;
+    if (A > 0.5 && t.m[q] < 0.1) extra += A;
+    if (B > 0.5 && band.m[k] < 0.1) gone += B;
+  }
+  return { extra: ink ? extra / ink : 0, gone: own ? gone / own : 1 };
+}
+const tipInk = (img, test) => {
+  const m = new Float32Array(img.w * img.h), d = img.data;
+  for (let i = 0; i < m.length; i++) m[i] = test(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+  return { w: img.w, h: img.h, raw: m, m: blur3(m, img.w, img.h) };
+};
+// a run of letters fitted one after another from x: each may sit a pixel or two off where the font alone would put it
+// (the game places letters by the small font's whole pixel widths, then draws them at the window's size).
+// { v: the letters' mean fit by their ink, end: where the run ends }
+function tipRun(band, text, px, bold, x, y, slack) {
+  let cx = x, sum = 0, wt = 0;
+  for (const ch of text) {
+    const t = tipWord(ch, px, bold);
+    if (ch === ' ') { cx += t.adv; continue; }
+    let b = -1, bx = 0;
+    for (let dx = -slack; dx <= slack; dx++) { const v = tipFit(band, t, Math.round(cx) + dx, y); if (v > b) { b = v; bx = dx; } }
+    sum += Math.max(0, b) * t.ink; wt += t.ink; cx = Math.round(cx) + bx + t.adv;
+  }
+  return { v: wt ? sum / wt : -1, end: cx };
+}
+// line i's orange dot under a square: a small orange cross with none around it (an orange map behind the tooltip's foot
+// is not a line). The first line's dot is also what tells a tooltip's square from a light patch of a window
+function tipDot(src, q, s, i) {
+  const yc = q.y + (TIPL.y + TIPL.pitch * i) * s, dot = region(src, q.x + (TIPL.dot - 4.5) * s, yc - 4.5 * s, 9 * s, 9 * s), a = Math.round(2 * s), z = Math.round(7 * s);
+  let org = 0, around = 0;
+  for (let y = 0; y < dot.h; y++) for (let x = 0; x < dot.w; x++) {
+    const k = (y * dot.w + x) * 4; if (!(dot.data[k] > 150 && dot.data[k] - dot.data[k + 2] > 80)) continue;
+    if (x >= a && x < z && y >= a && y < z) org++; else around++;
+  }
+  return org >= 0.08 * (z - a) * (z - a) && around <= org;
+}
+// the lines under a square, read with the font at px: [{ key, n }] for the kept ones plus the fit, or null with why
+function tipLines(src, q, s, px) {
+  const pad = Math.ceil(4 * s), slack = Math.ceil(s), H = Math.ceil(px * 1.5) + 2 * pad, x0 = Math.round(q.x + (TIPL.text - 3) * s), W = Math.round((TIP.w - TIP.inset - TIPL.text) * s);
+  const { w: FW, h: FH } = sizeOf(src), names = Object.keys(TIP_LABELS), out = [];
+  let lock = null, sum = 0, n = 0;
+  for (let i = 0; i < 16; i++) {
+    const yc = q.y + (TIPL.y + TIPL.pitch * i) * s;
+    if (yc >= FH) break;
+    // the line's orange dot, or the lines are over
+    if (!tipDot(src, q, s, i)) break;
+    const img = region(src, x0, yc - H / 2, Math.min(W, FW - x0), H), cream = tipInk(img, creamInk);
+    // the label: Type on the first line, found anywhere near, places the words for every line after it
+    let top = { v: -1 }, next = -1;
+    const xs = lock ? [lock.x] : Array.from({ length: Math.ceil(6 * s) + 1 }, (_, k) => k);
+    const ys = lock ? [-1, 0, 1].map(k => lock.y + k) : Array.from({ length: 2 * pad + 1 }, (_, k) => k);
+    for (const name of i ? names : ['Type']) {
+      let b = { v: -1 };
+      for (const y of ys) for (const x of xs) { const r = tipRun(cream, name + ':', px, false, x, y, lock ? slack : 0); if (r.v > b.v) b = { v: r.v, end: r.end, x, y, name }; }
+      if (b.v > top.v) { next = top.v; top = b; } else if (b.v > next) next = b.v;
+    }
+    // no label fits: the tooltip's foot (a map's orange behind it) or a covered line. Either way the lines stop here, and
+    // readTip wants Remaining Enhancements, the last line, among them
+    if (top.v < LABEL_SURE || top.v - next < 0.05) { if (!i) return { why: 'a line unread', line: i, fit: +top.v.toFixed(2), name: top.name }; break; }
+    if (!lock) lock = { x: top.x, y: top.y };
+    sum += top.v; n++;
+    const key = TIP_LABELS[top.name];
+    if (!key) continue;
+    // the total: bold white glyphs one after another from where the label and its space end
+    const white = tipInk(img, whiteSoft), cell = tipWord('0', px, true);
+    let cx = top.end + tipWord(' ', px, false).adv, text = '', low = 1, lead = 1;
+    for (let k = 0; k < 5; k++) {
+      let ink = 0; const a = Math.round(cx) + 2, z = Math.min(white.w, a + Math.round(cell.adv));
+      for (let y = top.y; y < Math.min(white.h, top.y + cell.h); y++) for (let x = a; x < z; x++) ink += white.raw[y * white.w + x];
+      if (ink < 0.04 * (z - a) * cell.h) break;
+      // the best glyph wherever it sits within the slack, then the others in that same place: every digit is as wide as
+      // the next, so a bold 1 can't slide onto the stem of a 4
+      const set = k || key === 'slots' ? '0123456789' : '+';
+      let g = { v: -1 }, g2 = -1;
+      for (const ch of set) {
+        const t = tipWord(ch, px, true);
+        for (let dx = -slack; dx <= slack; dx++) { const v = tipFit(white, t, Math.round(cx) + dx, top.y); if (v > g.v) g = { v, ch, dx, adv: t.adv }; }
+      }
+      for (const ch of set) if (ch !== g.ch) g2 = Math.max(g2, tipFit(white, tipWord(ch, px, true), Math.round(cx) + g.dx, top.y));
+      if (g.v < DIGIT_SURE || g.v - g2 < DIGIT_LEAD) return { why: 'a number unread', line: i, name: top.name, fit: +g.v.toFixed(2), next: +g2.toFixed(2), got: text + g.ch };
+      // and a second opinion: no other glyph may leave less ink over than this one does (a 1 fits a small 4's stem well
+      // and still leaves its bar over)
+      const left = (ch, dx) => { const o = tipOver(white, tipWord(ch, px, true), Math.round(cx) + dx, top.y); return o.extra + o.gone; };
+      const mine = left(g.ch, g.dx);
+      for (const ch of set) if (ch !== g.ch) for (let dx = -slack; dx <= slack; dx++) if (left(ch, dx) < mine) return { why: 'a number unread', line: i, name: top.name, got: text + g.ch, or: ch };
+      text += g.ch; low = Math.min(low, g.v); lead = Math.min(lead, g.v - g2); cx = Math.round(cx) + g.dx + g.adv;
+    }
+    const num = /^\+?(\d{1,3})$/.exec(text);
+    if (!num) return { why: 'a number unread', line: i, name: top.name, got: text };
+    out.push({ key, n: +num[1], fit: +low.toFixed(2), lead: +lead.toFixed(2), label: +top.v.toFixed(2), over: +(top.v - next).toFixed(2) });
+  }
+  return n ? { lines: out, fit: sum / n, count: n } : { why: 'no lines' };
+}
+// readTip(src, { ids, s }): the hovered tooltip of an item you have on. ids are the items it could be (their pictures come
+// from loadLoot's sheet). With no s the Equipment window must be open on its Equip tab with the tooltip's corner on it,
+// so a hover in the bag never counts; s (a crop, the tests) reads any tooltip in the picture at that stretch.
+// { ok, ids (the items that share the winning picture), slots, vals: { int, luk, str, dex, wat, mad }, at: { x, y }, s }
+// or { ok: false, reason, at } (at: a tooltip was there but couldn't be read)
+function readTip(src, o) {
+  if (!loot || !o || !o.ids || !o.ids.length) return { ok: false, reason: 'no pictures' };
+  const { w: FW, h: FH } = sizeOf(src);
+  let s = o.s, img;
+  if (s) img = region(src, 0, 0, FW, FH);
+  else {
+    if (!raw.equip) return { ok: false, reason: 'no pictures' };
+    const win = findWorn(src);
+    if (!win) return { ok: false, reason: 'no equipment window' };
+    if (wornTab(src, win) !== 'Equip') return { ok: false, reason: 'not the Equip tab' };
+    s = win.s;
+    // the tooltip opens at the pointer, so its square starts on the window, a little right and a few lines down
+    const x = Math.max(0, Math.round(win.x)), y = Math.max(0, Math.round(win.y));
+    img = region(src, x, y, Math.min(FW - x, (raw.equip.width + TIP.inset + TIP.sq + 2) * s), Math.min(FH - y, (raw.equip.height + 3 * TIP.line + TIP.sq + 2) * s));
+    const sq = tipSquares(img, s).filter(q => tipDot(src, q, s, 0) && q.x - TIP.inset * s <= win.x + raw.equip.width * s && q.y - 3 * TIP.line * s <= win.y + raw.equip.height * s);
+    img.sqs = sq;
+  }
+  const sqs = img.sqs || tipSquares(img, s).filter(q => tipDot(src, q, s, 0));
+  if (sqs.length !== 1) return { ok: false, reason: sqs.length ? 'two tooltips' : 'no tooltip' };
+  const q = sqs[0], at = { x: q.x, y: q.y };
+  if (q.cut) return { ok: false, reason: 'cut off', at };
+  // the square's own width is the tooltip's stretch (the window's title measures a hair off it)
+  let len = 0; const row = (q.y - img.y + 2) * img.w + (q.x - img.x);
+  while (q.x - img.x + len < img.w && sqLight(img.data[(row + len) * 4], img.data[(row + len) * 4 + 1], img.data[(row + len) * 4 + 2])) len++;
+  if (Math.abs(len / TIP.sq / s - 1) < 0.06) s = len / TIP.sq;
+  img.s = s;
+  // the same tooltip in the same place as the last look (every 8th pixel from its square to its right edge): the same answer
+  const box = region(src, q.x, q.y, (TIP.w - TIP.inset) * s, (TIPL.y + 10 * TIPL.pitch) * s); let key = q.x + ',' + q.y + ',' + o.ids.length;
+  { let h = 0; for (let i = 0; i < box.data.length; i += 32) h = (h * 31 + box.data[i] + box.data[i + 1] * 3 + box.data[i + 2] * 7) | 0; key += ',' + h; }
+  if (lastTip && lastTip.key === key) return lastTip.r;
+  const done = r => { lastTip = { key, r }; return r; };
+  // which item: every picture it could be on the square, one clear winner
+  const cells = new Map();
+  for (const id of o.ids) { const c = loot.cellOf(id); if (c != null && loot.byCell.has(c)) cells.set(c, (cells.get(c) || []).concat(id)); }
+  const pic = c => ringPic({ id: 'tip' + c, img: loot.pic(c) }, s);
+  // a quick look at every picture, then a full one at the dozen nearest
+  const scores = [...cells.keys()].map(c => ({ c, e: ringOn(img, q, pic(c), null, 12) })).sort((a, b) => a.e - b.e).slice(0, 12)
+    .map(x => ({ c: x.c, e: ringOn(img, q, pic(x.c), null) })).sort((a, b) => a.e - b.e);
+  let top = scores[0], e2 = scores[1] ? scores[1].e : Infinity;
+  // a near twin (the same robe in another colour shares most of its pixels): the two again on the pixels they differ in
+  if (top && top.e <= TIP_SURE && e2 < top.e * TIP_LEAD) {
+    const [a, b] = scores.map(x => pic(x.c));
+    const few = a.w === b.w && a.h === b.h ? a.few.filter(i => Math.abs(a.d[i * 4] - b.d[i * 4]) + Math.abs(a.d[i * 4 + 1] - b.d[i * 4 + 1]) + Math.abs(a.d[i * 4 + 2] - b.d[i * 4 + 2]) > 60 && b.d[i * 4 + 3] > 220) : [];
+    if (few.length >= 20) {
+      const ea = ringOn(img, q, { w: a.w, h: a.h, d: a.d, few }, null), eb = ringOn(img, q, { w: b.w, h: b.h, d: b.d, few }, null);
+      if (eb < ea) top = scores[1];
+      top = { c: top.c, e: Math.min(ea, eb) }; e2 = Math.max(ea, eb);
+    }
+  }
+  if (!top || top.e > TIP_SURE || e2 < top.e * TIP_LEAD) return done({ ok: false, reason: 'no item', at, e: top && +top.e.toFixed(1), next: +e2.toFixed(1) });
+  // the lines, with the font a touch either side of its usual size: the best fitting size reads them, and two sizes that
+  // read different numbers read nothing
+  let read = null, why = null;
+  for (const k of [1, 0.985, 1.015]) {
+    const px = TIPL.px * s * k, r = tipLines(src, q, s, px);
+    if (r.lines && (!r.lines.length || r.lines[r.lines.length - 1].key !== 'slots')) { why = why || { why: 'no slots line' }; continue; }
+    if (!r.lines) { why = why || r; continue; }
+    r.px = px; r.say = r.lines.map(l => l.key + l.n).join();
+    if (read && read.say !== r.say) return done({ ok: false, reason: 'two readings', at, a: read.say, b: r.say });
+    if (!read || r.fit > read.fit) read = r;
+  }
+  if (!read) return done(Object.assign({ ok: false, reason: why.why, at }, why));
+  const vals = {}; let slots = null;
+  for (const l of read.lines) if (l.key === 'slots') slots = l.n; else vals[l.key] = l.n;
+  return done({ ok: true, ids: cells.get(top.c), e: +top.e.toFixed(1), next: +e2.toFixed(1), slots, vals, at, s, px: read.px, fit: +read.fit.toFixed(2), lines: read.lines });
 }
 
 /* ---------- the NPC shop window: your meso total while you buy and sell ---------- */
@@ -2216,5 +2447,5 @@ function readMap(src, frameH, opts) {
 function mapHome(spot) { if (arguments.length) mapSpot = spot || null; return mapSpot; }
 
 window.MapleScreen = { expSeeds: s => (s ? (EXP_SEEDS = s) : EXP_SEEDS), loadMaps, readMap, mapHome, load, sizeOf, findExpLine, greenProbe, readExp, expGlyphs, measure, readLevel, readCounts, slotBar, readIcon, readParty, levelArea, slotArea, partyArea,
-  findMesoBox, mesoHome, mesoGlyphs, readMesos, invGeometry, readInventory, loadLoot, readBag, readWorn, wornHome, readRingTip, readScroll, readShop, shopHome, loadBuffs, readBuffs, gameRect };
+  findMesoBox, mesoHome, mesoGlyphs, readMesos, invGeometry, readInventory, loadLoot, readBag, readWorn, wornHome, readRingTip, readTip, readScroll, readShop, shopHome, loadBuffs, readBuffs, gameRect };
 })();

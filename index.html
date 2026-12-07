@@ -443,6 +443,14 @@ body.g-pip .credit, body.g-ov .credit, body.g-setwin .credit { display: none; }
 #r-check li.done { color: var(--ink); }
 #r-check li.done::before { content: '\2714'; color: var(--up-fg); }
 #r-status { margin: 0; font: 700 var(--fs-sm) var(--font-body); }
+/* the Gear strip under the reader: a ring a slot, lime once its tooltip is read */
+.b-gstrip { display: grid; gap: var(--gap); }
+.b-gstrip .b-sec { margin: 0; }
+.b-grings { display: flex; flex-wrap: wrap; gap: var(--gap); }
+.b-gcell { display: flex; align-items: center; gap: 8px; min-width: 150px; color: var(--muted); }
+.b-gcell.on { color: var(--ink); }
+.b-gcell.on .k-ring { box-shadow: 0 0 0 2px var(--lime); }
+.b-gmiss { color: var(--bad); font-weight: 700; }
 #r-status:empty, #r-msg:empty { display: none; }
 #r-msg { display: grid; gap: 2px; font: 700 var(--fs-sm) var(--font-body); color: var(--bad); }
 /* the guide window: its tabs are the same pills as the top, the chosen one lime */
@@ -3238,7 +3246,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-06d',
+  version: '2026-12-07a',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

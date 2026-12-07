@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-06d",
-  "note": "Potion Shop Mesos now counts what you ate at its price",
+  "version": "2026-12-07a",
+  "note": "Your Path reads your worn gear: hover an item in game and its stats fill in",
   "past": [
+    {
+      "version": "2026-12-06d",
+      "note": "Potion Shop Mesos now counts what you ate at its price"
+    },
     {
       "version": "2026-12-06c",
       "note": "Your Path now shows where to train and how many casts a kill takes, with the next gear step"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-05f",
       "note": "EXP an hour shows after 10 seconds of kills and settles over a couple of minutes"
-    },
-    {
-      "version": "2026-12-05e",
-      "note": "App: Drops here and What you picked up stay up with no map picked"
     }
   ]
 }
