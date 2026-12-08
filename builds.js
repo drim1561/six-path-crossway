@@ -1191,7 +1191,7 @@ function standing(s, cls, spot) {
 // How to get there: leveling on the AP plan, then the scrolls (planScrolls' rows), each with the levels where the best step
 // lands half the time and every time, and the cheapest rows that reach it together marked.
 const BRACKET_N = 500, SQUARES = 13, SQUARE = 5, SURE = 0.98, LEVELS_AHEAD = 20;
-function bracket(s, cls, scrolls, ap) {
+function bracket(s, cls, scrolls, ap, swaps = []) {
   const stat = physical(cls) ? 'wat' : 'mad', alt = cls.mainStat, seed = hash(JSON.stringify(s)), memo = new Map(), lvMemo = new Map();
   const statsFor = lv => lv === s.level ? s : lvMemo.get(lv) || (lvMemo.set(lv, statsAt(s, cls, lv, ap)), lvMemo.get(lv));
   // one monster at a level with a gain: the kills per cast count and the pace (dice pinned to your stats now)
@@ -1284,14 +1284,16 @@ function bracket(s, cls, scrolls, ap) {
   // levels sooner, every time against every time, else half against half
   const gap = l => level.every !== null && l.every !== null ? level.every - l.every : level.half !== null && l.half !== null ? level.half - l.half : null;
   // one row a slot: planScrolls' cheapest family per 1% damage on it (two families on one pair of gloves can't both go on)
-  const paid = scrolls.filter((c, i) => c.deal && !scrolls.slice(0, i).some(x => x.deal && x.slot === c.slot)).map(c => ({ item: c.item, itemId: c.itemId, read: c.read, slots: c.slots, family: c.family, stat: c.stat, tier: c.deal.tier,
+  // and the swaps (swapRows), all in order of mesos per 1% damage
+  const paid = scrolls.filter((c, i) => c.deal && !scrolls.slice(0, i).some(x => x.deal && x.slot === c.slot)).map(c => ({ slot: c.slot, item: c.item, itemId: c.itemId, read: c.read, slots: c.slots, family: c.family, stat: c.stat, tier: c.deal.tier,
     price: c.deal.price, cost: c.deal.cost, sure: c.deal.rate === 100, lo: c.deal.lo, hi: c.deal.hi, expect: c.deal.expect, per1: c.deal.per1,
-    gain: { [c.stat]: c.deal.expect }, dmg: c.deal.dmg }));
+    gain: { [c.stat]: c.deal.expect }, dmg: c.deal.dmg })).concat(swaps).sort((a, b) => a.per1 - b.per1);
   for (const r of paid) { r.levels = levelsWith(r.gain); r.sooner = gap(r.levels); r.marked = false; }
   // marked: of the rows that get you there sooner, the cheapest (per 1% damage, planScrolls' order) until they reach the
   // best step together, else all of them
   const need = bestStep ? gainPct(s, cls, { [stat]: bestStep.add }) : Infinity;
-  for (const r of paid.filter(x => x.sooner > 0)) { r.marked = true; if (gainPct(s, cls, sum(paid.filter(x => x.marked))) >= need) break; }
+  // (a swap and a scroll on the same slot can't both go on, so one a slot)
+  for (const r of paid.filter(x => x.sooner > 0)) { if (paid.some(x => x.marked && x.slot === r.slot)) continue; r.marked = true; if (gainPct(s, cls, sum(paid.filter(x => x.marked))) >= need) break; }
   const marked = paid.filter(r => r.marked), set = marked.length > 1 ? { cost: marked.reduce((a, r) => a + r.cost, 0), levels: levelsWith(sum(marked)) } : null;
   if (set) set.sooner = gap(set.levels);
   // the ringed square: where the marked rows put you, as the same damage in the strip's stat
@@ -1379,6 +1381,86 @@ function wornCount(s, worn, assumed) {
   return { seen, owed: known ? Math.max(0, STATS4.reduce((a, k) => a + s[k], 0) - (25 + 5 * (s.level - 1) - (s.apLeft || 0))) : null };
 }
 
+/* ---------- Upgrade or wait (step 3, 2026-12-08): swaps and the next gear set from the read totals ---------- */
+
+// the stats on an item that raise this class's damage, as a gain map (v: a read item's totals or a clean item's inc)
+const usefulOf = (cls, v) => Object.fromEntries(usefulStats(cls).filter(k => v[k]).map(k => [k, v[k]]));
+const diff = (a, b) => { const d = { ...a }; for (const k in b) d[k] = (d[k] || 0) - b[k]; for (const k in d) if (!d[k]) delete d[k]; return d; };
+// The gear a worn slot can hold: the same weapon type, or the same armor slot, that the class can wear
+const sameSlot = (cls, w) => DATA.gear.filter(g => g.slot === w.kind && fits(g, cls) && g.id !== w.id);
+// a read item as a planning row: { slot, kind, id, name, level, slots, v }
+const wornItems = worn => Object.values(worn || {}).map(w => ({ ...w, kind: w.kind || w.slot, level: (DATA.gear.find(g => g.id === w.id) || {}).level || 0 }));
+// what stops you wearing g today: a stat short, or the level
+const needsOf = (s, g) => STATS4.filter(k => g.req[k] > (s[k] || 0)).map(k => ({ k, need: g.req[k], have: s[k] || 0 }))
+  .concat(g.level > s.level ? [{ k: 'level', need: g.level, have: s.level }] : []);
+// The cheapest sure thing scroll (100%) for a slot kind that raises a useful stat, with a trusted price: { stat, gain, price }
+function sureScroll(s, cls, kind) {
+  let best = null;
+  for (const f of DATA.scrolls) {
+    if (f.slot !== kind || !f.tiers || !usefulStats(cls).includes(f.stat)) continue;
+    const t = f.tiers.find(x => x.rate === 100 && trusted(x));
+    if (!t) continue;
+    const dmg = gainPct(s, cls, { [f.stat]: t.gain });
+    if (dmg > 0 && (!best || t.price / dmg < best.price / best.dmg)) best = { stat: f.stat, gain: t.gain, price: t.price, dmg };
+  }
+  return best;
+}
+// Swap rows for How to get there: per read slot, the item you can wear now (level and stats) with a trusted Cozy price
+// that buys the most damage per meso over what you wear, clean. Same shape as a scroll row, with swap, from and gain.
+function swapRows(s, cls, worn) {
+  const out = [];
+  for (const w of wornItems(worn)) {
+    const have = usefulOf(cls, w.v);
+    let best = null;
+    for (const g of sameSlot(cls, w)) {
+      if (needsOf(s, g).length || !trusted(g)) continue;
+      const gain = diff(usefulOf(cls, g.inc), have), dmg = gainPct(s, cls, gain);
+      if (dmg > 0 && (!best || g.price / dmg < best.per1)) best = { swap: true, slot: w.kind, from: w.name, item: g.name, itemId: g.id, read: true, slots: g.slots,
+        cost: g.price, price: g.price, sales: g.sales, gain, dmg, per1: Math.round(g.price / dmg) };
+    }
+    if (best) out.push(best);
+  }
+  return out;
+}
+// Next gear set, upgrade or wait: a row per read slot with the best item for the class in the next ten levels of gear
+// above what you wear (any you could wear or not), its change clean, what it needs, and the bar: your item finished with
+// sure thing scrolls (fin), plus one (beats), plus the points moved to wear it (beatsPaid: short stats come out of your
+// main stat). A row is worth it when the next item finished beats yours finished, after those points, and the meso it
+// costs over finishing yours buys each 1% damage for no more than per1Bar (How to get there's cheapest row). null
+// before any gear is read.
+function nextSet(s, cls, worn, per1Bar) {
+  const items = wornItems(worn);
+  if (!items.length) return null;
+  const main = cls.mainStat, rows = [];
+  for (const w of items) {
+    const pool = sameSlot(cls, w).filter(g => g.level > w.level && gainPct(s, cls, usefulOf(cls, g.inc)) > 0);
+    if (!pool.length) continue;
+    const lo = Math.min(...pool.map(g => g.level));
+    const next = pool.filter(g => g.level < lo + 10).reduce((a, g) => { const d = gainPct(s, cls, usefulOf(cls, g.inc)) - gainPct(s, cls, usefulOf(cls, a.inc)); return d > 0 || !d && g.level < a.level ? g : a; });
+    const have = usefulOf(cls, w.v), change = diff(usefulOf(cls, next.inc), have), sure = sureScroll(s, cls, w.kind);
+    // the stat the bar is told in: the sure scroll's, else the one worth most on the next item (one it can reach)
+    const big = k => gainPct(s, cls, { [k]: next.inc[k] || 0 });
+    const key = sure ? sure.stat : usefulStats(cls).reduce((a, k) => big(k) > big(a) ? k : a);
+    const needs = needsOf(s, next), short = needs.filter(n => n.k !== 'level' && n.k !== main).reduce((a, n) => Math.max(a, n.need - n.have), 0);
+    const add = n => sure ? n * sure.gain : 0, fin = (have[key] || 0) + add(w.slots), ends = (next.inc[key] || 0) + add(next.slots);
+    // the points moved, as the same damage in the key stat
+    const lost = short ? -gainPct(s, cls, { [main]: -short }) : 0;
+    let paid = 0;
+    while (paid < 200 && lost > 0 && gainPct(s, cls, { [key]: paid }) < lost) paid++;
+    const finDmg = gainPct(s, cls, sure ? { [sure.stat]: add(w.slots) } : {}), finCost = sure ? w.slots * sure.price : 0;
+    const endDmg = gainPct(s, cls, { ...change, [key]: (change[key] || 0) + add(next.slots) }) - lost;
+    const cost = trusted(next) ? next.price + (sure ? next.slots * sure.price : 0) : null;
+    const per1 = cost !== null && endDmg > finDmg ? Math.round((cost - finCost) / (endDmg - finDmg)) : null;
+    rows.push({ slot: w.slot, wearing: { id: w.id, name: w.name, level: w.level, slots: w.slots, v: w.v },
+      next: { id: next.id, name: next.name, level: next.level, slots: next.slots, inc: next.inc, price: trusted(next) ? next.price : null, sales: next.sales, cozy: next.cozy || null },
+      change, clean: gainPct(s, cls, change), needs, key, fin, ends, beats: fin + 1, beatsPaid: fin + 1 + paid, sure, cost, per1, worth: per1 !== null && per1 <= per1Bar });
+  }
+  const worth = rows.filter(r => r.worth).sort((a, b) => a.per1 - b.per1);
+  // the row that comes closest: the one whose finished next item gets nearest your finished item, in the key stat
+  const close = rows.filter(r => r.per1 !== null).sort((a, b) => a.per1 - b.per1)[0] || null;
+  return { rows, verdict: worth.length ? 'worth' : 'wait', best: worth[0] || null, close, bar: per1Bar };
+}
+
 // The most likely outcomes of `slots` tries at rate% (each gaining `gain`), taken from likeliest down until they cover 85%.
 function gainRange(slots, rate, gain) {
   const p = rate / 100, pm = [];
@@ -1454,7 +1536,8 @@ function buildGuide(raw, clsId, data, roads) {
   if (sp !== s && cls.family === 'spell') sp.magic += indieMagic(sp.skills) - indieMagic(s.skills);
   const gear = planGear(s, cls), skills = planSkills(sp, planCls), slot = slotOf(s, cls), rank = rankWith(s, cls, data), ap = planAP(s, cls), spot = spotModel(s, cls, rank);
   const stages = forecast(sp, planCls, ap);
-  const worn = (raw && raw.worn) || null, scrolls = planScrolls(s, cls, gear, spot, worn);
+  const worn = (raw && raw.worn) || null, scrolls = planScrolls(s, cls, gear, spot, worn), b = bracket(s, cls, scrolls, ap, swapRows(s, cls, worn));
+  const bar = Math.min(...b.route.rows.filter(r => r.per1).map(r => r.per1));
   const held = cls.family === 'phys' && DATA.gear.find(x => x.id === s.weapon);
   const weapon = physical(cls) ? { id: held ? held.id : null, slot, name: held ? held.name : null, wat: held ? held.inc.wat || 0 : null, W: am.W } : null;
   for (const r of rank) r.expHour = expHour(r.pace);
@@ -1464,7 +1547,7 @@ function buildGuide(raw, clsId, data, roads) {
     paths, overview: overviewSpots(s, cls, rank), ranked: rank, train: rank.slice(0, 10), here: rank[0] || null, tryNext: worthTry(rank, s.level, rank[0] && rank[0].id), stages,
     stageHours: stageHours(s, stages),
     skills, ap, gear, next: planNext(s, cls, P, skills, physical(cls) ? am.W : bestWeapon(slot, s.level, 'mad')),
-    scrolls, worn, wornCount: wornCount(s, worn, v.assumed), bracket: bracket(s, cls, scrolls, ap), standing: standing(s, cls, spot), worth: worthTable(s, cls, spot), prices: data.prices || null }, s, cls, data);
+    scrolls, worn, wornCount: wornCount(s, worn, v.assumed), bracket: b, nextSet: nextSet(s, cls, worn, bar), standing: standing(s, cls, spot), worth: worthTable(s, cls, spot), prices: data.prices || null }, s, cls, data);
 }
 // g.maps, ranked the first time it is asked for: a guide is built far more often (every forecast, every test) than the
 // Train page is opened, and ranking every map costs about as much as the rest of the guide.
@@ -1930,9 +2013,32 @@ function bracketLine(r, b, skill, hr) {
 // "level 65" or "past level 80" for How to get there
 const atLevel = (lv, g, end) => lv === null ? 'not by level ' + end : lv === g.stats.level ? 'now' : 'at level ' + lv;
 const sooner = n => n > 0 ? plain(n, 'level') + ' sooner.' : 'No sooner on its own.';
+// "4 magic less, +1 INT" for a swap or a next item, clean
+const SHORT_STAT = { ...STAT_NAME, ...STRIP_WORD };
+const changeText = d => Object.entries(d).map(([k, n]) => n > 0 ? '+' + n + ' ' + SHORT_STAT[k] : -n + ' ' + SHORT_STAT[k] + ' less').join(', ') || 'no change';
+const needText = n => n.k === 'level' ? 'level ' + n.need : STAT_NAME[n.k] + ' ' + n.need + ', you have ' + n.have;
+const cozyName = (name, cozy) => cozy ? E('a', { href: 'https://cozy.markets/items/' + cozy, target: '_blank', rel: 'noopener' }, name) : name;
+// Next gear set (step 3, 2026-12-08): the verdict with its reason, then a row per read slot
+function gearSetBlock(ns, g, sec) {
+  if (!ns || !ns.rows.length) return E('div', { class: 'b-block' }, sec('Next gear set: upgrade or wait'), E('p', { class: 'small' }, ns ? 'No item sits a step above the gear you hovered.' : 'Hover your gear to see if the next set is worth it.'));
+  const w = r => SHORT_STAT[r.key], b = ns.best, c = ns.close;
+  const need = ns.rows.flatMap(r => r.needs).filter(n => n.k !== 'level').sort((x, y) => x.need - y.need)[0];
+  const why = b ? 'A ' + b.next.name + (b.sure ? ' with ' + plain(b.next.slots, 'sure scroll') : '') + ' ends at ' + b.ends + ' ' + w(b) + ', past your ' + b.wearing.name + ' finished at ' + b.fin + ', for ' + money(b.per1) + ' a 1% of damage' + (ns.bar === Infinity ? ', and nothing cheaper is left in How to get there.' : ', less than the rows above.')
+    : 'Clean, the next set is ' + (ns.rows.reduce((a, r) => a + r.clean, 0) > 0 ? 'ahead of' : 'behind') + ' what you wear' + (need ? ' and wants ' + needText(need).replace(', you have', ' (you have') + ')' : '') + '.'
+      + (c ? ' A finished ' + c.next.name + ' beats your ' + c.wearing.name + ', but at ' + money(c.per1) + ' a 1% of damage, more than the rows above. It can turn once those are done.' : '');
+  const row = r => E('div', { class: 'b-ovrow k-row' + (r.worth ? ' on' : '') }, itemPic(r.next.id),
+    E('div', { class: 'b-bbody' }, E('div', { class: 'b-ovt' }, E('b', { class: 'b-name' }, cozyName(r.next.name, r.next.cozy)), ' ', E('span', { class: 'small' }, 'level ' + r.next.level + ', ' + plain(r.next.slots, 'slot'))),
+      E('div', { class: 'small' }, 'You wear ' + aItem(r.wearing.name) + (r.wearing.slots ? ', ' + plain(r.wearing.slots, 'slot') + ' left' : '') + '. Clean, ' + changeText(r.change) + '.'
+        + (r.needs.length ? ' Needs ' + r.needs.map(needText).join(' and ') + '.' : '')
+        + ' Beats yours at ' + r.beats + ' ' + w(r) + (r.beatsPaid > r.beats ? ', about ' + r.beatsPaid + ' with the points moved to wear it' : '') + '.')),
+    E('div', { class: 'num b-hr' }, r.next.price ? money(r.next.price) : 'no price'));
+  return E('div', { class: 'b-block' }, sec('Next gear set: upgrade or wait'),
+    E('p', { class: 'b-best' }, E('b', {}, b ? 'Worth it now. ' : 'Wait. '), why), ...ns.rows.map(row),
+    E('p', { class: 'small' }, 'Clean is the item without your scrolls. Finished is its slots filled with sure thing scrolls. Only the items you hovered are here.'));
+}
 
 // The Overview is the bracket page (2026-12-06, step 1): Where to train now on the main attack only, How to get there with
-// leveling first and the scrolls on the guide's usual gear, Next gear set (waits for the gear reader), then the next skill
+// leveling first, the scrolls and swaps (on the read gear, else the guide's usual), Next gear set once gear is read, then the next skill
 // and ability points as two quiet rows.
 function renderOverview(g, cls) {
   const box = ui.root.querySelector('#overview'), b = g.bracket, sec = text => E('h4', { class: 'b-sec' }, text);
@@ -1963,7 +2069,9 @@ function renderOverview(g, cls) {
   const levelRow = plainRow([E('b', {}, 'Just leveling')], 'free',
     (ap ? 'Your ' + main + ' goes up ' + (5 - ap.req) + ' a level. ' : '') + lands(lv));
   const tag = E('span', { class: 'k-tag' }, 'cheapest way');
-  const paid = route.rows.map(r => plainRow([E('b', {}, r.item + ', ' + plain(r.slots, 'slot') + ' left'), ...(r.marked ? [' ', tag.cloneNode(true)] : [])], money(r.cost),
+  const paid = route.rows.map(r => r.swap ? plainRow([E('b', {}, 'Swap to ' + aItem(r.item)), ...(r.marked ? [' ', tag.cloneNode(true)] : [])], money(r.cost),
+    'In place of your ' + r.from + ': ' + changeText(r.gain) + ', clean. ' + money(r.price) + ' on Cozy. ' + sooner(r.sooner))
+    : plainRow([E('b', {}, r.item + ', ' + plain(r.slots, 'slot') + ' left'), ...(r.marked ? [' ', tag.cloneNode(true)] : [])], money(r.cost),
     (r.read ? '' : 'Guessing a clean ' + r.item + '. ') + r.slots + ' ' + r.tier + ' ' + r.family + (r.slots === 1 ? ' scroll, ' : ' scrolls, ') + gainText(r, r) + (r.sure ? ' for sure' : '') + '. ' + money(r.price) + ' each on Cozy.'
     + (physical(cls) && r.per1 ? ' About ' + money(r.per1) + ' per 1% damage.' : '') + ' ' + sooner(r.sooner)));
   const set = route.set && plainRow([E('b', {}, 'All the marked ones and leveling')], route.set.sooner > 0 ? plain(route.set.sooner, 'level') + ' sooner' : money(route.set.cost),
@@ -1973,7 +2081,7 @@ function renderOverview(g, cls) {
       : (route.rows.some(r => r.read) ? 'The guessed ones are the usual item for that slot, clean.' : "Your gear isn't read yet, so the scrolls go on the usual items, clean.") + ' Press Read from game, open your Equipment window and hover each item to use your own.')
       + ' Every number here moves as your stat window is read.' : g.worn && !g.scrolls.length ? 'No slots left on the gear you hovered.' : g.scrolls.length ? 'No recent Cozy prices for the scrolls your gear takes.' : 'No damage scrolls for your gear yet.'));
 
-  const gearBlock = E('div', { class: 'b-block' }, sec('Next gear set: upgrade or wait'), E('p', { class: 'small' }, 'Hover your gear to see if the next set is worth it.'));
+  const gearBlock = gearSetBlock(g.nextSet, g, sec);
   const a = g.ap[0], st = g.skills.steps.find(x => x.id), sk = g.skills;
   const quiet = E('div', { class: 'b-block b-quiet' },
     E('p', { class: 'small' }, E('b', {}, 'Next skill point: '), st ? ui.data.skills[st.id].name + ', from ' + st.from + ' up to ' + st.target + '.' : sk.spare ? plain(sk.spare, 'point') + ' spare by level ' + sk.until + '.' : 'All planned.'),
@@ -3350,5 +3458,5 @@ const estimatedNote = () => E('p', { id: 'b-estimated', class: 'k-foot b-badge',
 
 window.Builds = { bracket, planSkills, skillsFor, skillsAt, slotOf, comparePaths, resetLine, roadBar, modelRoads, MODEL_ATTACKS, roadLine, ROADS, roadIds, roadState, recognize, ZERO_OK, REACH, HOLD, ROAD_KILLS, roadTarget, mainAttack, crowdHits, rankWith, attackModel, statsAt, planAP, pathClass, firstJobSkills, indieMagic, roadStats, tuneSeconds, expMinOf, EXP_TABLE, STEP_SEC, expHour, hoursTo, healRange, HEAL, standingText, KILL_GAP, CLASSES, BRANCHES, branchOf, weaponsFor, mastery, physRange, spellRange, weaponAttackFromMax, WEAPONS, CHECKED_WEAPONS, windowRange, levelScale, hitChance, defend, elemMult, makeRng, castsToKill,
   validateStats, rankMobs, rankMaps, mapRuns, whereList, buildGuide, pointsPlan, mount, fill, refresh, signedOut, shrinkImage, take, classOf,
-  dropGroups, findItems, droppers, meowMap, wearers, kindOf, gainRange, trusted, bestScroll, money, plural, mobFit, wornFrom, keepWorn, wearable, wornSlots, wornCount };
+  dropGroups, findItems, droppers, meowMap, wearers, kindOf, gainRange, trusted, bestScroll, money, plural, mobFit, wornFrom, keepWorn, wearable, wornSlots, wornCount, nextSet, swapRows };
 })();

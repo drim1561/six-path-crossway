@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-08c",
-  "note": "The run rating now says where its Lemons came from",
+  "version": "2026-12-08d",
+  "note": "Your Path now says if your next gear set is worth buying or if you should wait",
   "past": [
+    {
+      "version": "2026-12-08c",
+      "note": "The run rating now says where its Lemons came from"
+    },
     {
       "version": "2026-12-08b",
       "note": "Grind: mesos spent or made during a long break no longer count in your run's profit"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-06d",
       "note": "Potion Shop Mesos now counts what you ate at its price"
-    },
-    {
-      "version": "2026-12-06c",
-      "note": "Your Path now shows where to train and how many casts a kill takes, with the next gear step"
     }
   ]
 }
