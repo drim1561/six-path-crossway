@@ -1486,7 +1486,9 @@ function roughOf(s, t, o) {
 // rateRun: one Lemon for showing up, up to three for EXP an hour against your usual at the map, one when mesos an hour
 // after potions is over 0. EXP goes by the whole percent the page shows (126K, 8% over your usual), so 2.75% over reads
 // 3% and counts as 3% over. No usual is a first run (1). title and words are two lines on the page. No mesos an hour yet
-// (no meso window) leaves the money out of both
+// (no meso window) leaves the money out of both. how says where the Lemons came from in one line (Rimmah, 2026-11-30: what does 3
+// out of 5 mean), howTip the EXP steps for a hover
+const RATE_TIP = 'EXP an hour against your usual at this map: 1 Lemon for about the same, 2 for 3% over, 3 for 15% over. Profit: 1 Lemon when the run made more than its potions cost.';
 const LEMON_COUNT = ['One Lemon', 'Two Lemons', 'Three Lemons', 'Four Lemons', 'Five Lemons'];
 function rateRun({ expHr, usual, mesosHr }) {
   const pct = usual ? Math.round((expHr / usual - 1) * 100) : null;
@@ -1494,7 +1496,9 @@ function rateRun({ expHr, usual, mesosHr }) {
   const lemons = 1 + expPts + (mesosHr > 0 ? 1 : 0);
   const head = pct == null ? 'Your first run here' : ['Slower than your usual here', 'About your usual here', 'Faster than your usual here', 'Way faster than your usual here'][expPts];
   const tail = mesosHr == null ? '.' : mesosHr > 0 ? ', and it more than paid for itself.' : ', and the potions cost more than it made.';
-  return { lemons, title: LEMON_COUNT[lemons - 1] + ' out of five', words: head + tail };
+  const how = '1 for the run, ' + (pct == null ? '1 of 3 for EXP since you have no usual here yet' : expPts + ' of 3 for EXP against your usual here')
+    + (mesosHr == null ? '' : ', ' + (mesosHr > 0 ? 1 : 0) + ' of 1 for profit') + '.';
+  return { lemons, title: LEMON_COUNT[lemons - 1] + ' out of five', words: head + tail, how, howTip: RATE_TIP };
 }
 // soldAll: what the run came to if you sold everything: picked up + sold at the shop - other shop buys - potions, plus
 // the loot still in the bag at priceOf(id or key, item) (FM when known). lootOf's rows are bag cells (key, n, NPC price),

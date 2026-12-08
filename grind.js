@@ -1028,7 +1028,7 @@ function mount(root, deps) {
     el('div', { class: 'g-gcols g-endcols' },
       el('div', { class: 'g-gleft' },
         el('div', {}, el('h3', { class: 'g-endh' }, 'How it went'), E.lem = el('div', { class: 'g-endlem', role: 'img' }),
-          E.rate = el('p', { class: 'g-endrate', id: 'g-endrate' }), E.words = el('p', { class: 'g-endwords', id: 'g-endwords' })),
+          E.rate = el('p', { class: 'g-endrate', id: 'g-endrate' }), E.words = el('p', { class: 'g-endwords', id: 'g-endwords' }), E.how = el('p', { class: 'g-endhow', id: 'g-endhow' })),
         E.rows = el('div', { class: 'k-rows g-grows' }),
         E.minBox = el('div', {}, el('h3', { class: 'g-endh' }, 'Minute by minute'), E.whole = el('div', { class: 'g-endwhole' }),
           el('p', { class: 'g-note' }, 'Brighter is faster. An empty one is a minute with no EXP, like a trip to town.')),
@@ -2051,7 +2051,7 @@ function mount(root, deps) {
     const P = GS().profitOf(ended, ended.tLast), r = GS().rateRun({ expHr: eo.expHr, usual, mesosHr: P.perHr });
     const pic = picOf(LEMON_IDS);
     SP.rateLem.querySelectorAll('img').forEach((img, i) => { picTo(img, pic, ''); img.classList.toggle('off', i >= r.lemons); });
-    attr(SP.rate, 'aria-label', r.title); hoverText(SP.rate, r.title + '. ' + r.words); put(SP.rateT, r.title);
+    attr(SP.rate, 'aria-label', r.title); hoverText(SP.rate, r.title + '. ' + r.words + ' ' + r.how); put(SP.rateT, r.title);
     put(SP.mhr, P.perHr != null ? sgnK(P.perHr) : '·'); SP.mhr.classList.toggle('neg', P.perHr < 0);
     const sold = GS().soldAll(GS().result(ended, ended.tLast), soldPrice);
     show(SP.soldBox, sold != null);
@@ -2078,7 +2078,7 @@ function mount(root, deps) {
     const pic = picOf(LEMON_IDS);
     if (E.lem.children.length !== 5) E.lem.replaceChildren(...[0, 1, 2, 3, 4].map(() => el('img', { alt: '' })));
     [...E.lem.children].forEach((img, i) => { picTo(img, pic, ''); img.classList.toggle('off', i >= r.lemons); });
-    attr(E.lem, 'aria-label', r.title); put(E.rate, r.title); put(E.words, r.words);
+    attr(E.lem, 'aria-label', r.title); put(E.rate, r.title); put(E.words, r.words); put(E.how, r.how); hoverText(E.how, r.howTip);
     const row = (label, v, cls) => el('div', { class: 'k-row' }, el('span', { class: 'g-nl' }, label), el('span', { class: 'g-nv' + (cls ? ' ' + cls : '') }, v));
     const vsUsual = o.expHr != null && usual ? Math.round((o.expHr / usual - 1) * 100) : null;
     E.rows.replaceChildren(row('EXP', fmt(o.exp)),
@@ -2679,7 +2679,7 @@ function mount(root, deps) {
     const row = (label, value, sub, t) => ({ label, value, sub: sub || '', tone: t || '' });
     return { id: e.id, head: e === ended || today ? 'Run ended at ' + timeOfDay(e.tLast) : 'Run ended ' + dateOf(e.tLast),
       expHr: o.expHr != null ? fmtK(o.expHr) : '·', profit: P.perHr != null ? sgnK(P.perHr) : '·', tone: tone(P.perHr), len: fmtDur(o.mins), small: fmtDur(o.mins) + (o.kpm != null ? ' · about ' + o.kpm.toFixed(1) + ' kills a minute' : ''),
-      lemons: r.lemons, title: r.title, lemon: picOf(LEMON_IDS),
+      lemons: r.lemons, title: r.title, how: r.how, howTip: r.howTip, lemon: picOf(LEMON_IDS),
       rows: [row('EXP an hour', o.expHr != null ? fmtK(o.expHr) : '·', usual ? 'your usual here is ' + fmtK(usual) : '', o.expHr != null && usual && o.expHr > usual ? 'gold' : ''),
         row('EXP gained', fmt(o.exp), o.pct.toFixed(2) + '%'), row('Mesos an hour', P.perHr != null ? sgnK(P.perHr) : '·', 'after potions', tone(P.perHr)),
         row('Picked up', K(R.pickedUp), R.pickedUp != null ? 'mesos off the ground' : ''), row('Potions used', K(R.potions == null ? null : -R.potions), o.potUsed ? fmt(o.potUsed) + ' potions' : ''),

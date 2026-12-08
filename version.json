@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-08b",
-  "note": "Grind: mesos spent or made during a long break no longer count in your run's profit",
+  "version": "2026-12-08c",
+  "note": "The run rating now says where its Lemons came from",
   "past": [
+    {
+      "version": "2026-12-08b",
+      "note": "Grind: mesos spent or made during a long break no longer count in your run's profit"
+    },
     {
       "version": "2026-12-08a",
       "note": "Potions are less likely to be counted that you never drank"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-06c",
       "note": "Your Path now shows where to train and how many casts a kill takes, with the next gear step"
-    },
-    {
-      "version": "2026-12-06b",
-      "note": "NX Crates now comes before Your Path, and Recipes has the clean glass look"
     }
   ]
 }

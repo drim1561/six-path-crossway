@@ -72,8 +72,8 @@ function build({ el, parts, more, K, pic, mobPic }) {
   const picked = pane('ga-picked', 'What you picked up', el('span', {}, total, sold));
   const wentSmall = el('small', {}), went = pane('ga-went', 'How it went', wentSmall);
   went.sec.hidden = true;
-  const lem = el('div', { class: 'ga-lem', role: 'img' }), wentRows = el('div', { class: 'k-rows' });
-  went.body.append(lem, wentRows);
+  const lem = el('div', { class: 'ga-lem', role: 'img' }), lemHow = el('p', { class: 'ga-lemhow', id: 'ga-lemhow' }), wentRows = el('div', { class: 'k-rows' });
+  went.body.append(lem, lemHow, wentRows);
   // an empty list says why, with the switch right there while Count my loot is off
   const noSay = el('p', { class: 'g-note' }), lootBtn = el('button', { type: 'button', class: 'k-btn', id: 'ga-lootbtn', hidden: '', onclick: () => parts.onLoot() }, 'Count my loot');
   const noLoot = el('div', { class: 'ga-noloot', hidden: '' }, noSay, lootBtn);
@@ -157,7 +157,8 @@ function build({ el, parts, more, K, pic, mobPic }) {
 
   // How it went: the Lemon rating, then one row each (name, one quiet line, right aligned number)
   function drawWent(E) {
-    if (!changed('went', E.id, E.rows, E.lemons, E.lemon)) return;
+    if (!changed('went', E.id, E.rows, E.lemons, E.lemon, E.how)) return;
+    lemHow.textContent = E.how || ''; lemHow.title = E.howTip || '';   // where the Lemons came from, the EXP steps in the hover
     lem.replaceChildren(...[0, 1, 2, 3, 4].map(i => el('img', { src: E.lemon || '', alt: '', class: i >= E.lemons ? 'off' : '' })), el('span', { class: 'ga-lemt' }, E.title));
     lem.setAttribute('aria-label', E.title);
     wentRows.replaceChildren(...E.rows.map(r => el('div', { class: 'k-row' }, el('span', { class: 'g-nnm' }, el('span', { class: 'g-nl' }, r.label), r.sub ? el('small', {}, r.sub) : null),
