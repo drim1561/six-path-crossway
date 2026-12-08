@@ -21,6 +21,16 @@ const SHOP_SEARCH_EVERY = 6, SHOP_SEARCH_TOWN = 2, SHOP_QUIET_MS = 20000;   // t
 // sessions kept on this device for all time: up to 200, the newest 20 with their minutes (the charts), older ones without
 const LOCAL_MAX = 200, LOCAL_MINUTES = 20;
 const RESUME_MS = 30 * 60000, SAVE_MS = 60000, LEVEL_EVERY = 20, ICON_EVERY = 40, BAR_EVERY = 3, MESO_SEARCH_EVERY = 40, LOST_MS = 15000, BAG_NEAR_MS = 5000;
+// Another potion named on a key that already had one. A cursor or a dragged item part way over the picture reads as a
+// sure wrong potion (aaryn and jokertech, 2026-12-07: Lemons drunk under one booked as Sunrise Dew at 3,000 each), and it
+// goes away; a real swap stays, and nearly always shows a very different count. So SWAP_READS reads in a row must agree
+// (a full read is every 1.4 s), SWAP_NEAR_READS when the count moved SWAP_NEAR or less. True: take the potion read
+const SWAP_READS = 3, SWAP_NEAR_READS = 30, SWAP_NEAR = 3;
+function swapSeen(k, id, value) {
+  if (!k.id || !id || id === k.id) { k.swap = null; return true; }
+  if (!k.swap || k.swap.id !== id) k.swap = { id, n: 0, need: Math.abs(value - k.v) <= SWAP_NEAR ? SWAP_NEAR_READS : SWAP_READS };
+  return ++k.swap.n >= k.swap.need;
+}
 // the Windows app's bridge (window.sixPathApp, deps.app) this page needs; an older app is asked to update. RELEASES is
 // where the app downloads from until CONFIG.appDownload is set
 const NEED_BRIDGE = 1, RELEASES = 'https://github.com/drim1561/six-path-crossway/releases/latest';
@@ -1357,7 +1367,10 @@ function mount(root, deps) {
           if (!known || changed || st.ticks >= known.at) {
             const ic = S.readIcon(src, c, st.m), id = ic.diff < 75 && data.potions[ic.id] ? +ic.id : null;
             if (changed && known.id && !id) continue;
-            known = st.slots[c.key] = { id, at: changed && known.id === id ? known.at : st.ticks + ICON_EVERY + nth * 3 };
+            // another potion named on a key that had one waits until enough reads agree, held as covered meanwhile
+            if (known && !swapSeen(known, id, c.value)) { (reading.held = reading.held || []).push(c.key); continue; }
+            // a picture it can't make out over a count that didn't move is covered, not another item: the key keeps its potion
+            known = st.slots[c.key] = { id: id || (known && !changed ? known.id : null), at: changed && known.id === id ? known.at : st.ticks + ICON_EVERY + nth * 3 };
           }
           known.v = c.value; known.x = c.x; known.y = c.y;
           const pot = known.id ? data.potions[known.id] : null;
@@ -2809,5 +2822,5 @@ function mount(root, deps) {
   return reporter;
 }
 
-window.Grind = { mount, perFmt, perLine, runRow, railIcon, RAIL_ICONS, pixelSvg, arrowed, fmtK, clock, health, potionTile, potionTiles, expPick, killsPerMin, fmtKills, shroomLine, elapsedSecs, lifetime, lootItem, eatLines, clockLine };
+window.Grind = { mount, perFmt, perLine, runRow, railIcon, RAIL_ICONS, pixelSvg, arrowed, fmtK, clock, health, potionTile, potionTiles, expPick, killsPerMin, fmtKills, shroomLine, elapsedSecs, lifetime, lootItem, eatLines, clockLine, swapSeen };
 })();

@@ -188,7 +188,9 @@ function takeCounts(s, t, counts, held) {
     // its count can't be read but its picture is still in the slot: still there, nothing happened to it
     if (held && held.includes(sl.key)) { sl.missing = 0; continue; }
     sl.missing++;
-    if (sl.missing >= 2 && sl.count > 0 && sl.count <= 3) change(s, sl, t, -sl.count);
+    // only a potion being drunk runs out: one never drunk this run that leaves the bar was taken off it (aaryn and
+    // jokertech, 2026-12-07: one or two Sunrise Dew booked as drunk)
+    if (sl.missing >= 2 && sl.count > 0 && sl.count <= 3 && sl.used > 0) change(s, sl, t, -sl.count);
   }
 }
 // a big change that held (Rimmah, 2026-11-04: a store setup read as 34 Orange Potions and 59 Meat drunk, then bought): a

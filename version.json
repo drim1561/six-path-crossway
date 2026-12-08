@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-07f",
-  "note": "Grind pop out in a party: it now says when your party is surging or slowing",
+  "version": "2026-12-08a",
+  "note": "Potions are less likely to be counted that you never drank",
   "past": [
+    {
+      "version": "2026-12-07f",
+      "note": "Grind pop out in a party: it now says when your party is surging or slowing"
+    },
     {
       "version": "2026-12-07e",
       "note": "Your Path gear reading: the share waits for your gear, and more tooltips read right"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-06a",
       "note": "Frequent Eater claims show on Home, with your paid status on each card"
-    },
-    {
-      "version": "2026-12-05k",
-      "note": "Grind: a screen opened from More keeps its title without the fold arrow"
     }
   ]
 }
