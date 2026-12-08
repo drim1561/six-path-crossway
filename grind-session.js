@@ -6,8 +6,10 @@
 (function () {
 'use strict';
 
+// breakMs: over this long with no EXP read is a break (the page's own RESUME_MS: a reload after it starts a new run), and
+// the mesos that changed across it aren't the run's
 // idleMs: the longest stretch between two kills that still counts as grinding (EXP an hour leaves a longer one out whole)
-const CFG = { jumpFrac: 0.04, sizeTol: 0.06, maxGapMs: 30000, idleMs: 45000, rateWindow: 600000, minUse: 120000, low: 300, ROUGH: false };
+const CFG = { jumpFrac: 0.04, sizeTol: 0.06, maxGapMs: 30000, breakMs: 1800000, idleMs: 45000, rateWindow: 600000, minUse: 120000, low: 300, ROUGH: false };
 // EXP to the next level, by level: up to 70 a copy of builds.js's, kept here so the Grind tab doesn't load Builds (a test
 // checks they match). Past 70 by osmsdataexplorer.com's Tables & Progression (verified, read 2026-11-29): 5.48% more each
 // level to 89, then 2.1 times, cap 100
@@ -257,15 +259,28 @@ function spentBetween(s, a, b) {
 const JUMP = 30000, RATE_MIN = 10;
 // quiet: a step inside a shop visit (buying and selling at the shop is never asked about). Returns the total it moved
 // from when a new total counted, else undefined
+// a break since the latest meso look (the run carried on over 30 minutes after its last EXP read): the next total is
+// taken as a trade, since what was spent or made while away isn't grinding. Called when the EXP line is back and at
+// each meso read (the meso box can be read first)
+function mesoBreak(s, t) {
+  const m = s.meso;
+  if (m && m.last && s.lastValidT != null && t - s.lastValidT > CFG.breakMs && m.last.t <= s.lastValidT + CFG.breakMs) m.away = true;
+}
+// the minutes between the first and latest look, breaks left out
+const mesoSpan = m => m.last.t - m.first.t - (m.awayMs || 0);
 function takeMesos(s, t, v, quiet) {
   const m = s.meso || (s.meso = { looks: 0, first: null, last: null, pend: null });
+  mesoBreak(s, t);
   // each look keeps where the session stood (EXP, active time, potions drunk), so the session result can cut costs and
   // time to the window the looks cover
-  if (m.last && v === m.last.v) { m.pend = null; m.last.t = t; m.last.bought = boughtNow(s); m.last.at = snap(s, t); return; }
+  // the time away comes off the meso clock: the wall time since the latest look, less what the session clock counted of it
+  const away = m.away && m.last && m.first !== m.last && m.last.at ? Math.max(0, (t - m.last.t) - (s.activeMs - m.last.at.active)) : 0;
+  if (m.last && v === m.last.v) { m.awayMs = (m.awayMs || 0) + away; m.away = false; m.pend = null; m.last.t = t; m.last.bought = boughtNow(s); m.last.at = snap(s, t); return; }
   if (m.pend !== v) { m.pend = v; return; }
   m.pend = null;
   const look = { t, v, bought: boughtNow(s), at: snap(s, t) }, from = m.last ? m.last.v : null;
-  if (m.last && !quiet) {
+  if (m.last && m.away) (m.trades = m.trades || []).push({ t, amount: (v - m.last.v) + spentBetween(s, m.last, look), seen: (s.refills || []).length, away: true });
+  else if (m.last && !quiet) {
     const jump = (v - m.last.v) + spentBetween(s, m.last, look);
     // a quickslot change still holding (200 Lemons from a friend book 15 s after the count jumps) may explain it: wait
     if (Math.abs(jump) >= JUMP) {
@@ -273,6 +288,7 @@ function takeMesos(s, t, v, quiet) {
       else m.jump = { t, amount: jump, seen: (s.refills || []).length };
     }
   }
+  m.awayMs = (m.awayMs || 0) + away; m.away = false;
   if (!m.first) { m.first = look; m.firstT = t; }   // m.first is m.last until a second total, and a total seen again moves its t
   m.last = look; m.looks++;
   return from;
@@ -1139,6 +1155,7 @@ function add(s, r) {
     // over 30 seconds since the last EXP read (the share stopped, the page reloaded, the bar out of sight) is a pause:
     // its time isn't counted, so the EXP gained and potions drunk across it aren't either (counting one without the
     // other inflates the rates)
+    mesoBreak(s, t);
     if (s.last && s.lastValidT != null && t - s.lastValidT > CFG.maxGapMs) {
       s.last = null; s.pend = null; s.pausedMs = (s.pausedMs || 0) + (t - s.lastValidT);
       for (const sl of Object.values(s.slots)) sl.paused = true;
@@ -1281,7 +1298,7 @@ function stats(s, t, avgExpPerKill) {
     o.mesosEarned = (m.last.v - m.first.v) + o.refills - o.traded;
     // the totals as read, to check against the game (a saved session only kept the difference)
     if (!m.saved) { o.mesoFrom = m.first.v; o.mesoTo = m.last.v; }
-    o.mesoMin = (m.last.t - m.first.t) / 60000;
+    o.mesoMin = mesoSpan(m) / 60000;
     // an hourly rate needs 10 minutes between the first and latest peek: over 2 minutes one lucky drop reads as 100K an hour
     if (o.mesoMin >= RATE_MIN) o.mesosHr = o.mesosEarned / (o.mesoMin / 60);
   }
@@ -1565,7 +1582,23 @@ const r2 = v => Math.round(v * 100) / 100;
 function mesosOf(s) {
   const m = s.meso;
   if (!m || !m.first || !m.last || m.last.t - m.first.t < 60000) return { earned: null, min: null };
-  return { earned: (m.last.v - m.first.v) + spentBetween(s, m.first, m.last) - tradedOf(m), min: Math.round((m.last.t - m.first.t) / 60) / 1000 };
+  return { earned: (m.last.v - m.first.v) + spentBetween(s, m.first, m.last) - tradedOf(m), min: Math.round(mesoSpan(m) / 60) / 1000 };
+}
+// A break has no minutes: a stretch of 30 or more minute rows in which nothing was read (the share was off) is cut from
+// a row and the rest renumbered. A run carried on 27 hours later kept 1,660 rows and was too big for the account
+// (grind.sql's minutes check). Also for a row made before this, as it is sent
+const BREAK_ROWS = 30;
+function trimRow(row) {
+  if (!row || !Array.isArray(row.minutes)) return row;
+  const blank = m => Array.isArray(m) && !m[1] && !m[2] && m[3] == null && !(m[4] && Object.keys(m[4]).length) && !m[5] && m[6] == null;
+  const out = [];
+  for (let i = 0, j; i < row.minutes.length; i = j) {
+    for (j = i; j < row.minutes.length && blank(row.minutes[j]); j++);
+    if (j - i < BREAK_ROWS) for (let k = i; k < j; k++) out.push(row.minutes[k]);
+    if (j < row.minutes.length) out.push(row.minutes[j++]);
+  }
+  if (out.length === row.minutes.length) return row;
+  return Object.assign({}, row, { minutes: out.map((m, i) => [i].concat(m.slice(1))) });
 }
 function toRow(s) {
   const byId = {};
@@ -1580,7 +1613,7 @@ function toRow(s) {
   if (card.loot && card.loot.items.length > 40) card.loot = Object.assign({}, card.loot, { items: card.loot.items.slice(0, 40) });
   // a rough run keeps its pickup log (40 rows at most) so the saved card can show it
   if (card.sure && !card.log) { const rows = logOf(s).rows.slice(0, 40); if (rows.length) card.log = rows; }
-  return { id: s.id, map_id: s.mapId, started_at: iso(s.t0), ended_at: iso(s.tLast), level_start: s.levelStart, level_end: s.level,
+  return trimRow({ id: s.id, map_id: s.mapId, started_at: iso(s.t0), ended_at: iso(s.tLast), level_start: s.levelStart, level_end: s.level,
     // counted with loot only once the bag had some to count; before that the Just track way (the usual compares like with like)
     loot_mode: card.mode === 'loot' && !card.loot ? 'track' : card.mode, result: card.total, result_min: card.window ? Math.round(card.window.mins * 1000) / 1000 : null, card,
     // active minutes to 0.001 (a coarser cut shifts the rates of a short session)
@@ -1589,7 +1622,7 @@ function toRow(s) {
     // [minute, EXP, percent, party, { itemId: used }, grinding seconds, own EXP]. The sixth marks a run saved since the
     // grinding clock: its exp_min is used as saved (expMinOf). The seventh is the EXP from your own kills (partyKills),
     // null in a minute with no EXP line read; the party number there is from the bonus lines (4 is 4 or more)
-    minutes: (own => s.minutes.map((m, i) => [m.m, Math.round(m.exp), r2(m.pct), m.party, m.used, Math.min(60, Math.round((m.g || 0) / 1000)), own[i]]))(ownByMinute(s)) };
+    minutes: (own => s.minutes.map((m, i) => [m.m, Math.round(m.exp), r2(m.pct), m.party, m.used, Math.min(60, Math.round((m.g || 0) / 1000)), own[i]]))(ownByMinute(s)) });
 }
 // a saved session, for its charts and numbers (it can't take more readings). eat: as create's, for its Lemon and Meat
 function fromRow(row, eat) {
@@ -1652,5 +1685,5 @@ function smoothPath(ys, w, h, lo, hi) {
   }
   return { d, end: P[P.length - 1], y };
 }
-window.GrindSession = { CFG, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, expHrLine, smoothPath };
+window.GrindSession = { CFG, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, expHrLine, smoothPath };
 })();

@@ -1551,7 +1551,7 @@ function mount(root, deps) {
     if (wait > 0) { nextT = setTimeout(send, wait); return; }
     const [id, row] = waiting.entries().next().value;
     waiting.delete(id);
-    const { owner, ...bare } = row;
+    const { owner, ...bare } = GS().trimRow(row);   // a row kept from before breaks were cut may be too big for the account
     if (owner !== me()) { keepLocal(row); send(); if (settled) settled(); return; }   // its player signed out: it waits for them
     busy = true; sending = row;
     api.saveGrind(bare).then(() => {

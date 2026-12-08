@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-08a",
-  "note": "Potions are less likely to be counted that you never drank",
+  "version": "2026-12-08b",
+  "note": "Grind: mesos spent or made during a long break no longer count in your run's profit",
   "past": [
+    {
+      "version": "2026-12-08a",
+      "note": "Potions are less likely to be counted that you never drank"
+    },
     {
       "version": "2026-12-07f",
       "note": "Grind pop out in a party: it now says when your party is surging or slowing"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-06b",
       "note": "NX Crates now comes before Your Path, and Recipes has the clean glass look"
-    },
-    {
-      "version": "2026-12-06a",
-      "note": "Frequent Eater claims show on Home, with your paid status on each card"
     }
   ]
 }
