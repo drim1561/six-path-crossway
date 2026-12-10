@@ -1244,6 +1244,11 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 .g-pickt { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 20px; border-bottom: 2px dotted var(--muted); color: var(--ink); font: 600 var(--fs-md)/1.3 var(--font-body); }
 .g-pickw::after { content: ""; position: absolute; right: 0; top: 50%; margin-top: -4px; width: 0; height: 0; border: 7px solid transparent; border-top-color: var(--ink); border-bottom-width: 0; pointer-events: none; }
 .g-pickw select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; color: var(--ink); background: var(--page); font: 600 var(--fs-md) var(--font-body); }
+.g-pickw .g-mapfind { position: absolute; left: 0; top: 0; bottom: 0; z-index: 5; width: max(100%, 16em); margin: 0; padding: 0 4px; border: 0; border-bottom: 2px solid var(--accent); border-radius: 0; color: var(--ink); background: var(--page); font: 600 var(--fs-md) var(--font-body); }
+.g-pickw .g-mapfind[hidden] { display: none; }
+.g-pickw .g-mapfind:focus { outline: none; }
+.g-pickw:has(.g-mapfind:not([hidden])) { outline: none; }
+.g-pickw:has(.g-mapfind:not([hidden]))::after { display: none; }
 .g-pickw:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .g-nowcard .g-pickw:hover .g-pickt { border-bottom-style: solid; }
 .g-nowcard .k-bar > .push { min-width: 0; }
@@ -3284,7 +3289,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-10a',
+  version: '2026-12-10b',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

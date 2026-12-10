@@ -867,6 +867,25 @@ function mount(root, deps) {
     return wrap;
   };
   const mapPick = pickWords(mapSel, sel => (sel.selectedOptions[0] || {}).text || '');
+  // search the maps by typing (Rimmah, 2026-12-10: scrolling the long list was hard): a click on the pick (or Enter on it) opens a
+  // field over it that suggests every map with its region; a whole name typed or a suggestion taken picks it, Enter takes the first
+  // map whose name or region holds what's typed, Escape or leaving the field keeps the map. The select stays for the arrow keys
+  const mapOpts = [...mapSel.querySelectorAll('optgroup > option')].map(o => [o.text, o.parentNode.label, o.value]);
+  const mapList = el('datalist', { id: 'g-maplist' }, mapOpts.map(([text, reg]) => el('option', { value: text, label: reg })));
+  const mapFind = el('input', { type: 'text', class: 'g-mapfind', list: 'g-maplist', placeholder: 'Type a map', 'aria-label': 'Search the maps', autocomplete: 'off', spellcheck: 'false', hidden: '' });
+  const findClose = () => { mapFind.hidden = true; mapFind.value = ''; };
+  const findPick = id => { findClose(); mapSel.focus(); if (String(id) !== mapSel.value) setMap(id); };
+  const findOpen = () => { mapFind.hidden = false; mapFind.focus(); };
+  mapFind.addEventListener('input', () => { const m = mapOpts.find(([text]) => text === mapFind.value); if (m) findPick(m[2]); });
+  mapFind.addEventListener('keydown', e => {
+    const q = mapFind.value.trim().toLowerCase();
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); findClose(); mapSel.focus(); }
+    else if (e.key === 'Enter' && q) { e.preventDefault(); const m = mapOpts.find(([text, reg]) => (text + ' ' + reg).toLowerCase().includes(q)); if (m) findPick(m[2]); }
+  });
+  mapFind.addEventListener('blur', findClose);
+  mapSel.addEventListener('mousedown', e => { e.preventDefault(); findOpen(); });
+  mapSel.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); findOpen(); } });
+  mapPick.append(mapFind, mapList);
   // This map, picked here or read off the minimap (Settings has none since 2026-11-04), given to the running session. Not kept on the
   // device: the next visit starts blank again
   function putMap(id) { mapId = +id; mapSel.value = String(mapId); mapPick.sync(); st.mapHere = mapId; showMap(); }
