@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-08d",
-  "note": "Your Path now says if your next gear set is worth buying or if you should wait",
+  "version": "2026-12-10a",
+  "note": "Grind reads the new Hidden Hollow party quest map, and the app's Report a problem button works again",
   "past": [
+    {
+      "version": "2026-12-08d",
+      "note": "Your Path now says if your next gear set is worth buying or if you should wait"
+    },
     {
       "version": "2026-12-08c",
       "note": "The run rating now says where its Lemons came from"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-07a",
       "note": "Your Path reads your worn gear: hover an item in game and its stats fill in"
-    },
-    {
-      "version": "2026-12-06d",
-      "note": "Potion Shop Mesos now counts what you ate at its price"
     }
   ]
 }

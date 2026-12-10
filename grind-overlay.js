@@ -382,6 +382,13 @@ function create(o) {
     if (!win) return false;
     setWin = win; setEl = el;
     const d = dress(win, 'g-setwin', o.setTitle || o.title);
+    mountSet(win, el, d);
+    win.addEventListener('pagehide', () => setGone(win));
+    const check = setInterval(() => { if (setWin !== win) clearInterval(check); else if (win.closed) setGone(win); }, 1000);
+    return true;
+  }
+  // el into the Settings window and sized to it (again for a swap, see swapSettings)
+  function mountSet(win, el, d) {
     d.body.append(el);
     const fitSet = () => {
       if (setWin !== win || setEl !== el || win.closed) return;
@@ -390,9 +397,6 @@ function create(o) {
     };
     try { new win.ResizeObserver(fitSet).observe(el); } catch (e) { /* sized once, below */ }
     try { d.fonts.ready.then(fitSet, () => {}); } catch (e) { fitSet(); }
-    win.addEventListener('pagehide', () => setGone(win));
-    const check = setInterval(() => { if (setWin !== win) clearInterval(check); else if (win.closed) setGone(win); }, 1000);
-    return true;
   }
   // the app's Settings window closed by itself (the app, or Alt+F4): the same as its ×
   function setGone(win) {
@@ -417,6 +421,13 @@ function create(o) {
   // fit, since the pop-out takes one resize a press, and a fit for Settings closing first would spend it on the panel alone
   // and leave el squeezed. In the app, or with nothing open, it's hideSettings() then showSettings(el)
   function swapSettings(el) {
+    // the app keeps its one Settings window and puts el in it: closing it and opening another of the same name straight away is refused (2026-12-10)
+    if (o.app && setEl && setWin && !setWin.closed) {
+      try { setEl.remove(); } catch (e) { /* gone already */ }
+      setEl = el;
+      mountSet(setWin, el, setWin.document);
+      return true;
+    }
     if (!setEl || o.app) { hideSettings(); return showSettings(el); }
     try { setEl.remove(); } catch (e) { /* gone already */ }
     setEl = el;
