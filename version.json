@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-10b",
-  "note": "Pick a Grind map by typing its name, suggestions show as you type",
+  "version": "2026-12-10c",
+  "note": "Report a problem got a small safety fix behind the scenes",
   "past": [
+    {
+      "version": "2026-12-10b",
+      "note": "Pick a Grind map by typing its name, suggestions show as you type"
+    },
     {
       "version": "2026-12-10a",
       "note": "Grind reads the new Hidden Hollow party quest map, and the app's Report a problem button works again"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-07c",
       "note": "Quickslot potions are counted again past 1,000,000 EXP, and with counts over 999 side by side"
-    },
-    {
-      "version": "2026-12-07b",
-      "note": "Snowier pig window, and the white snow bar is gone from the pop out and sign"
     }
   ]
 }

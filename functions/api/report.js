@@ -77,9 +77,9 @@ const STRIPS = ['game', 'game2', 'game3', 'game4'];
 export function buildMessages({ kind, text, details, who, files, commit }) {
   const { page, popout } = files || {};
   const strips = STRIPS.map(k => (files || {})[k]).filter(Boolean);
-  let title = (kind === 'idea' ? 'Idea · ' : '') + (TABS[details.tab] || 'Site') + ' · from ' + (who ? who.name : 'someone');
+  let title = (kind === 'idea' ? 'Idea · ' : '') + ((Object.hasOwn(TABS, details.tab) && TABS[details.tab]) || 'Site') + ' · from ' + (who ? who.name : 'someone');
   if (title.length > 256) title = title.slice(0, 255) + '…';
-  const w = Array.isArray(details.window) ? details.window : null;
+  const w = Array.isArray(details.window) && details.window.slice(0, 2).every(Number.isFinite) && details.window.length >= 2 ? details.window : null;
   const errors = Array.isArray(details.errors) ? details.errors : [];
   const when = Date.parse(details.when);
   const fields = [
