@@ -11,7 +11,7 @@ export const SUPABASE_URL = 'https://umnomoiwjtaorvljisqu.supabase.co';
 export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVtbm9tb2l3anRhb3J2bGppc3F1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwNTkyODUsImV4cCI6MjEwODYzNTI4NX0.43QM25wqDaU5XIcZ235_A0UiMT_EmcUMCOumICu4fyY';
 
 // Bytes, except text (characters). A Discord webhook message tops out around 10 MB, so one message stays under 9.
-export const CAPS = { text: 1000, details: 200000, page: 2000000, popout: 1000000, game: 9000000, message: 9000000, perHour: 5 };
+export const CAPS = { text: 1000, details: 200000, page: 2000000, popout: 1000000, game: 9000000, message: 9000000, perHour: 5, allPerHour: 30 };
 // ip -> send times in the last hour. Per Cloudflare isolate, so it's best effort: enough to stop one person hammering Send.
 export const LIMITS = new Map();
 const HOUR = 3600000;
@@ -132,6 +132,30 @@ async function postTo(url, msg, fetchFn) {
   } catch (e) { console.error('discord unreachable', (e && e.name) || 'error'); return false; }
 }
 
+// One turn against the hour. With the D1 binding LIMITS_DB the count is one for every Cloudflare location (plan:
+// docs/superpowers/specs/2026-12-10-security-hardening.md); without it, or when D1 fails, the Map, which one isolate sees.
+// all caps everyone together (0 for no such cap). Only a hash of the IP is kept, and rows older than an hour go.
+export async function takeTurn(env, limits, ip, t, name, all) {
+  if (env && env.LIMITS_DB) try {
+    const db = env.LIMITS_DB, since = t - HOUR;
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+    const k = 'ip:' + hash, a = (all ? 'all:' : 'in:') + name;
+    const out = await db.batch([
+      db.prepare('create table if not exists hits (k text not null, t integer not null)'),
+      db.prepare('delete from hits where t <= ?1').bind(since),
+      // one statement, so two requests at once can't both take the last turn, and nothing is written over a cap
+      db.prepare('insert into hits (k, t) select v.k, ?3 from (select ?1 as k union all select ?2) v where (select count(*) from hits where k = ?1 and t > ?4) < ?5 and (select count(*) from hits where k = ?2 and t > ?4) < ?6')
+        .bind(k, a, t, since, CAPS.perHour, all || 1e9),
+    ]);
+    return { over: !out[2].meta.changes, undo: () => db.prepare('delete from hits where t = ?1 and k in (?2, ?3)').bind(t, k, a).run().catch(() => {}) };
+  } catch (e) { console.error('limits db', (e && e.name) || 'error'); }
+  const recent = (limits.get(ip) || []).filter(x => t - x < HOUR);
+  if (recent.length >= CAPS.perHour) { limits.set(ip, recent); return { over: true }; }
+  limits.set(ip, recent.concat(t));
+  if (limits.size > 2000) for (const [k, v] of limits) if (!v.some(x => t - x < HOUR)) limits.delete(k);
+  return { over: false, undo: () => { const mine = limits.get(ip) || [], i = mine.lastIndexOf(t); if (i >= 0) limits.set(ip, mine.slice(0, i).concat(mine.slice(i + 1))); } };
+}
+
 const isFile = v => v != null && typeof v === 'object' && typeof v.size === 'number';
 
 export async function handleReport(request, env, deps = {}) {
@@ -166,20 +190,17 @@ export async function handleReport(request, env, deps = {}) {
   if (!words && !Object.keys(files).length) return say(400, SAY.notReport);
 
   // five an hour from one place; only reports that got this far count
-  const ip = request.headers.get('CF-Connecting-IP') || 'unknown', t = now();
-  const recent = (limits.get(ip) || []).filter(x => t - x < HOUR);
-  if (recent.length >= CAPS.perHour) { limits.set(ip, recent); return say(429, SAY.slow); }
-  limits.set(ip, recent.concat(t));
-  if (limits.size > 2000) for (const [k, v] of limits) if (!v.some(x => t - x < HOUR)) limits.delete(k);
-
+  // a signed in player isn't held to the cap for everyone, so a flood from strangers can't lock real players out
   const who = await whoIs(typeof token === 'string' ? token : '', fetchFn);
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown', t = now();
+  const turn = await takeTurn(env, limits, ip, t, 'report', who ? 0 : CAPS.allPerHour);
+  if (turn.over) return say(429, SAY.slow);
   const messages = buildMessages({ kind, text: words, details, who, files, commit: env.CF_PAGES_COMMIT_SHA });
   // ideas get their own channel once its secret is set; a secret pasted with a stray space still works
   const hook = String((kind === 'idea' && env.DISCORD_IDEAS_WEBHOOK_URL) || env.DISCORD_WEBHOOK_URL).trim();
   if (!(await postTo(hook, messages[0], fetchFn))) {
     // nothing was sent, so this try doesn't count against the hour
-    const mine = limits.get(ip) || [], i = mine.lastIndexOf(t);
-    if (i >= 0) limits.set(ip, mine.slice(0, i).concat(mine.slice(i + 1)));
+    await turn.undo();
     return say(502, SAY.discord);
   }
   // the report is in; a game frame that fails on its own doesn't make the player send it all again

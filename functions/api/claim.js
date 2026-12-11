@@ -5,13 +5,12 @@
 // The page posts JSON { token, card_no } after the claim row saved (supabase/eater-claims.sql). Nothing else the page says is
 // used: the row is read back from Supabase with the player's own token, so only a claim that exists gets posted, and only with
 // the numbers the database counted. The answer is { ok: true } or { error }; the page ignores both, the claim stands either way.
-import { SUPABASE_URL, SUPABASE_ANON_KEY, allowed, cors, whoIs } from './report.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, allowed, cors, whoIs, takeTurn } from './report.js';
 
 export const CAPS = { perHour: 5, freshMs: 600000, posted: 5000 };
 // ip -> tries in the last hour, and the claims already posted. Per Cloudflare isolate, so both are best effort.
 export const LIMITS = new Map();
 export const POSTED = new Set();
-const HOUR = 3600000;
 // the same numbers as CLAIM_CAP and looksOff in grind-alltime.js
 const CLAIM_CAP = 20;
 const looksOff = c => c.per_hour >= 0.8 * CLAIM_CAP * 60 || c.top3 > c.eaten / 2;
@@ -63,10 +62,9 @@ export async function handleClaim(request, env, deps = {}) {
 
   // five tries an hour from one place
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown', t = now();
-  const recent = (limits.get(ip) || []).filter(x => t - x < HOUR);
-  if (recent.length >= CAPS.perHour) { limits.set(ip, recent); return say(429, SAY.slow); }
-  limits.set(ip, recent.concat(t));
-  if (limits.size > 2000) for (const [k, v] of limits) if (!v.some(x => t - x < HOUR)) limits.delete(k);
+  // no cap for everyone together here: strangers with junk tokens could use it up and lock real claims out, and only a
+  // signed in player's own fresh, unposted claim row ever reaches Discord
+  if ((await takeTurn(env, limits, ip, t, 'claim', 0)).over) return say(429, SAY.slow);
 
   const who = await whoIs(token, fetchFn);
   if (!who) return say(401, SAY.who);
