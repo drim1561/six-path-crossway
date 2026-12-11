@@ -139,7 +139,7 @@ export async function takeTurn(env, limits, ip, t, name, all) {
   if (env && env.LIMITS_DB) try {
     const db = env.LIMITS_DB, since = t - HOUR;
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
-    const k = 'ip:' + hash, a = (all ? 'all:' : 'in:') + name;
+    const k = 'ip:' + name + ':' + hash, a = (all ? 'all:' : 'in:') + name;
     const out = await db.batch([
       db.prepare('create table if not exists hits (k text not null, t integer not null)'),
       db.prepare('delete from hits where t <= ?1').bind(since),
