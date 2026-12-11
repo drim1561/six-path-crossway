@@ -674,19 +674,22 @@ function mapRuns(rows, level) {
   const maps = {}, out = {};
   for (const r of rows || []) {
     if (!r) continue;
-    const id = Number(r.map_id), lv = r.level_end || r.level_start, min = expMinOf(r);
-    if (!id || !lv || !(r.exp > 0) || !(min > 0)) continue;
+    const lv = r.level_end || r.level_start, min = expMinOf(r);
+    if (!lv || !(r.exp > 0) || !(min > 0)) continue;
     let parts = new Map(), W = 0, E = 0;
-    // a minute weighs its grinding seconds; a run whose minutes carry none (an older run, or all zeros) weighs each minute with EXP as one
+    // a minute weighs its grinding seconds; a run whose minutes carry none (an older run, or all zeros) weighs each minute with EXP as one.
+    // Split by map too: a minute's eighth number is the map its EXP came from (since 2026-12-11), else the run's map
     const list = (Array.isArray(r.minutes) ? r.minutes : []).filter(Array.isArray), timed = list.some(m => m[5] > 0);
     for (const m of list) {
-      const size = m[3] > 1 ? m[3] : 0, w = timed ? m[5] || 0 : m[1] ? 1 : 0, p = parts.get(size) || { w: 0, e: 0 };
-      p.w += w; p.e += m[1] || 0; W += w; E += m[1] || 0; parts.set(size, p);
+      const size = m[3] > 1 ? m[3] : 0, k = (m[7] != null ? m[7] : r.map_id) + ':' + size, w = timed ? m[5] || 0 : m[1] ? 1 : 0, p = parts.get(k) || { w: 0, e: 0, id: Number(m[7] != null ? m[7] : r.map_id), size };
+      p.w += w; p.e += m[1] || 0; W += w; E += m[1] || 0; parts.set(k, p);
     }
-    if (!(W > 0)) { parts = new Map([[0, { w: 1, e: 1 }]]); W = E = 1; }
-    const key = lv >= level - RUN_LEVELS && lv <= level ? 'now' : lv, at = maps[id] || (maps[id] = {}), pool = at[key] || (at[key] = new Map());
-    for (const [size, p] of parts) {
-      if (!(p.w > 0)) continue;
+    if (!(W > 0)) { parts = new Map([['', { w: 1, e: 1, id: Number(r.map_id), size: 0 }]]); W = E = 1; }
+    const key = lv >= level - RUN_LEVELS && lv <= level ? 'now' : lv;
+    for (const p of parts.values()) {
+      const id = p.id, size = p.size;
+      if (!id || !(p.w > 0)) continue;
+      const at = maps[id] || (maps[id] = {}), pool = at[key] || (at[key] = new Map());
       const b = pool.get(size) || { min: 0, exp: 0, runs: 0, size, ids: new Set() };
       b.min += min * p.w / W; b.exp += r.exp * (E > 0 ? p.e / E : p.w / W); b.runs++; b.ids.add(r); pool.set(size, b);
     }

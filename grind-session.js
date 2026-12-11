@@ -839,8 +839,34 @@ function creditMap(s, exp) {
 // a pick by hand: the map the reader had was wrong (or there wasn't one), so what was earned there goes with the pick
 function pickMap(s, id) {
   const M = s.mapExp, from = hereOf(s);
-  if (M && String(from) !== String(id) && M[from]) { M[id] = (M[id] || 0) + M[from]; delete M[from]; }
+  if (M && String(from) !== String(id) && M[from]) {
+    M[id] = (M[id] || 0) + M[from]; delete M[from];
+    for (const m of s.minutes) if (m.exp > 0 && String(m.map == null ? NO_MAP : m.map) === String(from)) m.map = +id;
+  }
   s.mapNow = id; s.mapId = id;
+}
+// a saved run's maps from its minutes (since 2026-12-11 a minute's eighth number is the map its EXP came from): each map's
+// share of the grinding time (w) and of the EXP (e). An older run, and a minute with no map read, go on the run's map_id
+const PARTS = new WeakMap();   // standing() asks for every run once per row drawn: keep the answer with the run's minutes (a saved row's minutes aren't edited in place)
+function mapParts(r) {
+  const hit = Array.isArray(r.minutes) && PARTS.get(r.minutes);
+  if (hit && hit.m === r.map_id) return hit.p;
+  const p = mapPartsOf(r);
+  if (Array.isArray(r.minutes)) PARTS.set(r.minutes, { m: r.map_id, p });
+  return p;
+}
+function mapPartsOf(r) {
+  const list = (Array.isArray(r.minutes) ? r.minutes : []).filter(Array.isArray);
+  if (!list.some(m => m[7] != null)) return r.map_id != null ? [{ id: +r.map_id, w: 1, e: 1 }] : [];
+  const timed = list.some(m => m[5] > 0), P = {};
+  let W = 0, E = 0;
+  for (const m of list) {
+    const id = m[7] != null ? m[7] : r.map_id, w = timed ? m[5] || 0 : m[1] > 0 ? 1 : 0, e = Math.max(0, m[1] || 0);
+    W += w; E += e;
+    if (id == null) continue;
+    const p = P[id] || (P[id] = { id: +id, w: 0, e: 0 }); p.w += w; p.e += e;
+  }
+  return Object.values(P).map(p => ({ id: p.id, w: W ? p.w / W : 0, e: E ? p.e / E : 0 })).filter(p => p.w > 0 || p.e > 0);
 }
 
 /* ---------- one reading ---------- */
@@ -901,7 +927,7 @@ function logOf(s) {
   const K = s.pick;
   const rows = K ? Object.values(K.items).map(x => {
     const w = worthOf(x.id, x.npc, x.tab);
-    return { id: x.id, name: x.name, tab: x.tab, count: x.count, each: w.each, src: w.src, value: w.each * x.count, lastT: x.lastT };
+    return { id: x.id, name: x.name, tab: x.tab, count: x.count, each: w.each, src: w.src, npc: x.npc, value: w.each * x.count, lastT: x.lastT };
   }).sort((a, b) => b.lastT - a.lastT) : [];
   return { rows, unnamed: K ? (K.unnamed.Use || 0) + (K.unnamed.Etc || 0) : 0, equips: K ? K.equips : 0, date: W ? W.date || null : null };
 }
@@ -1183,7 +1209,7 @@ function add(s, r) {
         }
         s.expTo = s.activeMs; s.lastKillT = t; { const tw = townIn(s); if (tw.open != null) { tw.ms += Math.max(0, s.activeMs - tw.open); tw.trips++; tw.open = null; } } }
       if (e.dExp) { b.exp += e.dExp; b.pct += e.dPct; b.idle = false; }
-      if (e.dExp > 0) creditMap(s, e.dExp);
+      if (e.dExp > 0) { creditMap(s, e.dExp); const h = hereOf(s); if (h !== NO_MAP) b.map = +h; }   // the minute keeps where its EXP came from
       if (e.died) b.died = true;
     }
   }
@@ -1527,9 +1553,10 @@ function usualOf(rows, { mapId, mode, exceptId }) {
   return standing(rows, { mapId, exceptId, metric: 'mesosHr', mode }).usual;
 }
 // one saved run's number for a metric, or null when it doesn't count (too short, no result, no potions)
-function rowValue(r, q) {
+// part: the run's share on the map asked about (mapParts), for EXP an hour
+function rowValue(r, q, part) {
   if (q.metric === 'mesosHr') return (r.loot_mode || 'track') === q.mode && r.result != null && r.result_min >= BEST_MIN_RESULT ? r.result / (r.result_min / 60) : null;
-  if (q.metric === 'expHr') { const min = expMinOf(r); return min >= BEST_MIN_RESULT ? r.exp / (min / 60) : null; }   // 10 minutes of grinding
+  if (q.metric === 'expHr') { const p = part || { w: 1, e: 1 }, min = expMinOf(r) * p.w; return min >= BEST_MIN_RESULT ? r.exp * p.e / (min / 60) : null; }   // 10 minutes of grinding
   if (q.metric === 'potPer1') {
     if (!(r.active_min >= BEST_MIN_RESULT) || !(r.pct >= 1) || !Array.isArray(r.potions)) return null;
     const used = r.potions.reduce((a, p) => a + ((q.potIds || []).includes(+p.id) ? p.used || 0 : 0), 0);
@@ -1543,8 +1570,11 @@ function standing(rows, q) {
   const lowerBetter = q.metric === 'potPer1';
   const others = [];
   for (const r of q.mapId == null ? [] : rows || []) {
-    if (r.id === q.exceptId || +r.map_id !== +q.mapId) continue;
-    const v = rowValue(r, q);
+    if (r.id === q.exceptId) continue;
+    // EXP an hour counts the part of a run on this map; shortcut: mesos and potions stay on the run's main map, split them if a mixed run skews them
+    const part = q.metric === 'expHr' ? mapParts(r).find(p => p.id === +q.mapId) : +r.map_id === +q.mapId ? null : false;
+    if (part === false || part === undefined) continue;
+    const v = rowValue(r, q, part);
     if (v != null && isFinite(v)) others.push({ v, t: Date.parse(r.started_at) });
   }
   const has = q.value != null;
@@ -1623,10 +1653,10 @@ function toRow(s) {
     // active minutes to 0.001 (a coarser cut shifts the rates of a short session)
     exp: Math.round(s.gainExp), pct: r2(s.gainPct), active_min: Math.round(s.activeMs / 60) / 1000, exp_min: Math.round(expMsOf(s) / 60) / 1000, deaths: s.deaths, potions,
     mesos_earned: mesosOf(s).earned, meso_min: mesosOf(s).min, etc_value: etcOf(s).value, etc_min: etcOf(s).min,
-    // [minute, EXP, percent, party, { itemId: used }, grinding seconds, own EXP]. The sixth marks a run saved since the
+    // [minute, EXP, percent, party, { itemId: used }, grinding seconds, own EXP, map (only when read, mapParts)]. The sixth marks a run saved since the
     // grinding clock: its exp_min is used as saved (expMinOf). The seventh is the EXP from your own kills (partyKills),
     // null in a minute with no EXP line read; the party number there is from the bonus lines (4 is 4 or more)
-    minutes: (own => s.minutes.map((m, i) => [m.m, Math.round(m.exp), r2(m.pct), m.party, m.used, Math.min(60, Math.round((m.g || 0) / 1000)), own[i]]))(ownByMinute(s)) });
+    minutes: (own => s.minutes.map((m, i) => [m.m, Math.round(m.exp), r2(m.pct), m.party, m.used, Math.min(60, Math.round((m.g || 0) / 1000)), own[i]].concat(m.map != null ? [m.map] : [])))(ownByMinute(s)) });
 }
 // a saved session, for its charts and numbers (it can't take more readings). eat: as create's, for its Lemon and Meat
 function fromRow(row, eat) {
@@ -1640,7 +1670,7 @@ function fromRow(row, eat) {
   if (row.mesos_earned != null) s.meso = { saved: true, looks: 2, pend: null, first: { t: s.t0, v: 0, bought: 0 }, last: { t: s.t0 + row.meso_min * 60000, v: row.mesos_earned, bought: 0 } };
   // a saved session keeps only the etc value and its minutes: stand them in as one item worth 1 a piece
   if (row.etc_value != null) s.etcs = { looks: 2, pend: null, first: { t: s.t0, key: '', items: { v: { n: 0, price: 1 } } }, last: { t: s.t0 + row.etc_min * 60000, key: 'v', items: { v: { n: row.etc_value, price: 1 } } } };
-  s.minutes = (row.minutes || []).map(([m, exp, pct, party, used, g, own]) => ({ m, exp, pct, party, used: used || {}, idle: !exp, g: (g || 0) * 1000, own: own != null ? own : null }));
+  s.minutes = (row.minutes || []).map(([m, exp, pct, party, used, g, own, map]) => Object.assign({ m, exp, pct, party, used: used || {}, idle: !exp, g: (g || 0) * 1000, own: own != null ? own : null }, map != null ? { map } : {}));
   s.mode = row.loot_mode || 'track';
   if (row.card && row.card.mode) s.savedCard = row.card;   // it opens to the card it showed
   else if (row.mesos_earned != null) s.savedCard = olderCard(s, row);
@@ -1689,5 +1719,5 @@ function smoothPath(ys, w, h, lo, hi) {
   }
   return { d, end: P[P.length - 1], y };
 }
-window.GrindSession = { CFG, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, expHrLine, smoothPath };
+window.GrindSession = { CFG, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, expHrLine, smoothPath };
 })();

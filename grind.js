@@ -312,9 +312,11 @@ function lifetime(rows, o) {
     if (r.result != null) L.profit = (L.profit || 0) + r.result;
     else if (r.mesos_earned != null) L.profit = (L.profit || 0) + r.mesos_earned - cost;
     // a run saved with no map counts everywhere else, but it isn't a map
-    if (r.map_id != null) {
-      const m = maps[r.map_id] || (maps[r.map_id] = { id: r.map_id, mins: 0, exp: 0, rateExp: 0, expMins: 0, first: Infinity }); m.mins += mins; m.exp += exp;
-      if (expMins >= RATE_MIN) { m.rateExp += exp; m.expMins += expMins; }   // a run with no rate of its own adds none to its map's
+    // a run over more than one map shares out by its minutes (mapParts): time by grinding time, EXP by EXP
+    const parts = GS() ? GS().mapParts(r) : r.map_id != null ? [{ id: +r.map_id, w: 1, e: 1 }] : [];
+    for (const p of parts) {
+      const m = maps[p.id] || (maps[p.id] = { id: p.id, mins: 0, exp: 0, rateExp: 0, expMins: 0, first: Infinity }); m.mins += mins * p.w; m.exp += exp * p.e;
+      if (expMins * p.w >= RATE_MIN) { m.rateExp += exp * p.e; m.expMins += expMins * p.w; }   // a part with no rate of its own adds none to its map's
       m.first = Math.min(m.first, Date.parse(r.started_at));   // the trail of signs goes in first trained order
     }
     if (expMins >= BEST_MIN) top('expHr', exp / (expMins / 60), r);
@@ -322,11 +324,11 @@ function lifetime(rows, o) {
     if (lemons) top('lemons', lemons, r);
     if (lemons && r.map_id != null) drank[r.map_id] = (drank[r.map_id] || 0) + lemons;
     if (pct >= 0.3 && cost > 0) top('cheap1', cost / pct, r, true);   // the same 0.3% floor as the sessions list
-    if (exp > 0) {
-      const ms = r.map_id != null && o.maps && o.maps[r.map_id], spawns = ms ? ms.s : [];
+    if (exp > 0) for (const p of parts.length ? parts : [{ id: null, e: 1 }]) {   // each map's share of the EXP over its own monsters
+      const ms = p.id != null && o.maps && o.maps[p.id], spawns = ms ? ms.s : [], e = exp * p.e;
       let cnt = 0, tot = 0;
       for (const [mob, c] of spawns) { const x = o.mobs && o.mobs[mob]; if (x && x[2] > 0) { cnt += c; tot += c * x[2]; } }
-      if (cnt && tot) { const per1 = exp / (tot / cnt); kill.n += per1; for (const [mob, c] of spawns) { const x = o.mobs[mob]; if (x && x[2] > 0) kill.by[mob] = (kill.by[mob] || 0) + per1 * c / cnt; } }
+      if (cnt && tot) { const per1 = e / (tot / cnt); kill.n += per1; for (const [mob, c] of spawns) { const x = o.mobs[mob]; if (x && x[2] > 0) kill.by[mob] = (kill.by[mob] || 0) + per1 * c / cnt; } }
       else kill.skipped++;
     }
     let used = 0; for (const p of r.potions || []) used += p.used || 0;
@@ -2815,7 +2817,7 @@ function mount(root, deps) {
       greenProbe: st.probe || null,
       can: { share: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia), frames: typeof MediaStreamTrackProcessor === 'function', popout: !!window.documentPictureInPicture, platform: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '' },
       slots: st.slots, mesos: st.mesos == null ? null : st.mesos, mesoHome: MS().mesoHome(), checks: lastHealth, recent: st.recent.slice(), drawError,
-      map: mapId, session: session ? GS().stats(session, Date.now(), avgExp(session.mapId || mapId)) : null, popout: overlay.win() ? { layout } : null,
+      map: mapId, session: session ? GS().stats(session, Date.now(), avgExp(mapId || session.mapId)) : null, popout: overlay.win() ? { layout } : null,
       // Count my loot: the switch, the start flip, what sales banked, each tab's rows and how many were seen twice, shop visits and prices learned
       loot: { on: lootOn, mode: session ? session.mode : null, pictures: lootReady, started: !!(session && session.bag && session.bag.startT), banked: session && session.bag ? session.bag.banked : null,
         tabs: session && session.bag && session.bag.tabs ? Object.fromEntries(Object.entries(session.bag.tabs).map(([k, T]) => [k, { len: T.len, seen: T.rows.filter(r => r && r.tb > r.ta).length, strips: T.strips.length }])) : null,
