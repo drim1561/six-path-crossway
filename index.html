@@ -750,11 +750,7 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #ga-win .ga-line .g-gsmall { display: none !important; }
 #ga-win .ga-line .g-glbl { color: var(--muted); font: 600 var(--fs-sm) var(--font-body); }
 #ga-win .ga-profit { display: flex; flex-direction: column; }
-#ga-win .ga-line #g-party { display: none; }   /* in a party the bar has Your share as a number of its own (ga-share) */
-/* Your share opens the Party page: a button that looks like the number beside it */
-#ga-win button.ga-share { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
-#ga-win button.ga-share:hover .g-glbl { color: var(--ink); text-decoration: underline; }
-#ga-win button.ga-share:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; border-radius: var(--r-b); }
+#ga-win .ga-line #g-party { display: none; }   /* in a party the Party section holds it (ga-party) */
 /* the Party page (clean glass ship 2): the share over the run as one smooth line, a dot a minute in the hover, then rows */
 .g-ph3 { margin: 0 0 8px; font: 700 var(--fs-md) var(--font-body); color: var(--ink); }
 .g-pchart { position: relative; height: 96px; border-bottom: 1px solid var(--hair); }
@@ -790,16 +786,56 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #ga-win .ga-panes { flex: 1 1 180px; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
 /* stacked, each pane keeps room for a few rows: a window too small for that scrolls the page rather than squeezing them away */
 @media (max-width: 700px) { #ga-win .ga-panes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
+/* the clean tables (2026-12-11, GrindNow.table): Drops here and What you picked up, a bare picture and the name, then right aligned
+   number columns of one width so they line up from row to row; the kit's dashed line under each row */
+/* one grid for the whole table, each row a subgrid: a number column is as wide as its widest number, so a narrow pane keeps the names */
+.k-rows.ga-t { grid-template-columns: minmax(0, 1fr) repeat(var(--cols), minmax(36px, auto)); column-gap: 14px; }
+.k-rows.ga-t > .ga-th, .k-rows.ga-t > .ga-tr { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
+.k-rows.ga-t > .ga-th { padding: 8px 4px 4px; color: var(--muted); font: 600 var(--fs-xs) var(--font-body); }
+.k-rows.ga-t > .ga-th > :not(:first-child) { text-align: right; }
+.k-rows.ga-t > .ga-tr { padding: 3px 4px 4px; }
+.k-rows.ga-t .g-nnm { display: flex; align-items: center; gap: 10px; }
+.k-rows.ga-t .ga-pic { flex: none; display: grid; place-items: center; width: 24px; height: 24px; }
+.k-rows.ga-t .ga-pic img { max-width: 24px; max-height: 24px; image-rendering: pixelated; }
+.k-rows.ga-t > .ga-tr > .ga-c { margin: 0; text-align: right; white-space: nowrap; color: var(--ink); font: 700 var(--fs-md) var(--font-num); font-variant-numeric: tabular-nums; }
+.k-rows.ga-t > .ga-tr > .ga-q { color: var(--lime); }
+.k-rows.ga-t > .ga-tr > .z { color: var(--muted); font-weight: 500; }
+.k-rows.ga-t > .ga-tr > .ga-fm { color: var(--num-big); }
+.k-rows.ga-t .ga-fm a { color: inherit; text-decoration: none; }
+.k-rows.ga-t .ga-fm a:hover { text-decoration: underline; }
+/* Drops here folded (2026-12-11): one row under What you picked up, which takes the width; the row peeks at its priciest drops */
+#ga-win .ga-panes.shut { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+#ga-win .ga-panes.shut > #ga-drops { order: 1; }
+#ga-win #ga-drops.shut .ga-scroll, #ga-win #ga-drops.shut .ga-ph > :not(h3) { display: none; }
+#ga-win #ga-drops.shut .ga-ph { border-bottom: 0; }
+#ga-win #ga-drops.shut .ga-ph h3 { flex: 1 1 auto; min-width: 0; }
+#ga-win #ga-dropsfold { width: 100%; }
+#ga-win .ga-peek { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; color: var(--muted); font: 600 var(--fs-sm) var(--font-body); }
+#ga-win .ga-peek img { width: 20px; height: 20px; object-fit: contain; image-rendering: pixelated; }
+#ga-win #ga-drops:not(.shut) .ga-peek { display: none; }
 #ga-win .ga-pane { min-height: 0; display: flex; flex-direction: column; background: var(--surface); border: 2px solid var(--hair); border-radius: var(--r-card); overflow: hidden; }
 #ga-win .ga-ph { flex: none; display: flex; align-items: baseline; gap: var(--gap); padding: 10px 14px; border-bottom: 1px solid var(--div); }
 #ga-win .ga-ph h3 { margin: 0; font: 400 var(--fs-md) var(--font-title); color: var(--ink); }
 #ga-win .ga-ph small { margin-left: auto; color: var(--muted); font: 600 var(--fs-sm) var(--font-num); font-variant-numeric: tabular-nums; }
+/* a fold head (2026-12-11, Party and Drops here): the title is the button, its arrow lime, remembered on the device */
+#ga-win .ga-fold { display: inline-flex; align-items: baseline; gap: 8px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+#ga-win .ga-fold::before { content: '▾'; color: var(--lime); }
+#ga-win .ga-fold[aria-expanded="false"]::before { content: '▸'; }
+#ga-win .ga-fold:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; border-radius: var(--r-b); }
+/* the Party section (2026-12-11): only in a party, four numbers over their labels, a quiet link to the Party page */
+#ga-win .ga-party { flex: none; background: var(--surface); border: 2px solid var(--hair); border-radius: var(--r-card); }
+#ga-win .ga-party .ga-ph:has(+ .ga-pbody[hidden]) { border-bottom: 0; }
+#ga-win .ga-pbody { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gap); padding: var(--gap) 14px; }
+#ga-win .ga-kpis { align-self: stretch; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--gap); }
+#ga-win .ga-k { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#ga-win .ga-k b { font: 700 var(--n-m) var(--font-num); color: var(--ink); font-variant-numeric: tabular-nums; }
+#ga-win .ga-k b.big { color: var(--num-big); }
+#ga-win .ga-k b.pos { color: var(--good); }
+#ga-win .ga-k b.neg { color: var(--bad); }
+#ga-win .ga-k small { color: var(--muted); font: 600 var(--fs-sm) var(--font-body); }
 #ga-win .ga-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 14px 10px; }
 #ga-win .ga-mob { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; padding: 8px 0 6px; background: var(--card-lo); font: 700 var(--fs-md) var(--font-body); color: var(--ink); }
 #ga-win .ga-mob .g-mobs { color: var(--muted); font: 600 var(--fs-sm) var(--font-body); }
-#ga-win .ga-r { flex: none; margin-left: auto; display: flex; align-items: center; gap: 8px; }
-#ga-win .ga-got { padding: 1px 8px; border-radius: var(--r-pill); background: var(--lime); color: var(--lime-ink); font: 700 var(--fs-sm) var(--font-num); font-variant-numeric: tabular-nums; }
-#ga-win .k-row.gold .g-np { color: var(--num-big); }
 #ga-win .g-nline, #ga-win .ga-noloot { margin: 10px 0 0; color: var(--muted); }
 #ga-win .ga-noloot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gap); }
 #ga-win .ga-noloot > * { margin: 0; }
@@ -1417,10 +1453,6 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 .g-res-loot { min-width: 0; }
 .g-res-h { margin-bottom: 4px; font: 700 var(--fs-sm) var(--font-body); color: var(--muted); }
 .g-res-loot .k-row > .g-lc:last-child { text-align: right; font: 600 var(--fs-sm) var(--font-body); }
-.g-lc b { display: block; font: 700 var(--n-s) var(--font-num); }
-.g-lc small { display: block; color: var(--muted); font: 600 var(--fs-sm) var(--font-body); }
-.g-lc a { color: inherit; }
-.g-lc .g-src { font-size: .85em; }   /* the log's FM or NPC tag: where the value came from */
 .g-res-loot > .linkish, .g-res-loot > .g-note { margin-top: 8px; }
 .g-res-small { display: grid; gap: 4px; }
 .g-res-small > * { margin: 0; }
@@ -3289,7 +3321,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-11a',
+  version: '2026-12-11b',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

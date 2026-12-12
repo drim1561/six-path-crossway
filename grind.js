@@ -2032,7 +2032,7 @@ function mount(root, deps) {
     const P = s ? GS().profitOf(s, saved ? s.tLast : now) : null;
     renderMeso(P);
     // the app window's bar: the run's length beside the light and Profit an hour, the pop-out's own number (a saved run's come from endedOf)
-    if (appView && !saved) appView.live({ len: s ? fmtDur(o.mins) : '', mins: s ? o.mins : 0, profit: !s ? '' : P.perHr != null ? sgnK(P.perHr) : '·', tone: !s || !P.perHr ? '' : P.perHr > 0 ? 'pos' : 'neg', share: s ? shareOf(s) : null });
+    if (appView && !saved) appView.live({ len: s ? fmtDur(o.mins) : '', mins: s ? o.mins : 0, profit: !s ? '' : P.perHr != null ? sgnK(P.perHr) : '·', tone: !s || !P.perHr ? '' : P.perHr > 0 ? 'pos' : 'neg', party: s ? partyOf(s, o) : null });
     // Kills a minute (opened): EXP an hour's number, over the map's average EXP a kill. No map known, no average: a dot. A saved run has no window
     const avg = s ? avgExp(mapOfNow(s)) : null, kp = !saved && avg ? killsPerMin(ep.value, avg) : null;
     show(SP.killsBox, !saved && !isEnd);
@@ -2353,7 +2353,21 @@ function mount(root, deps) {
   function shareOf(s, saved) {
     const v = partyLine(s, saved); if (!v) return null;
     const size = Math.max(partyMemo.P.size, s.partyNow || 0);
-    return { you: (100 - parseInt(v, 10)) + '%', even: Math.round(100 / size) + '%' + (size === 4 && !(s.partyNow >= 4) ? ' or less' : '') };
+    const more = size === 4 && !(s.partyNow >= 4);
+    return { you: (100 - parseInt(v, 10)) + '%', even: Math.round(100 / size) + '%' + (more ? ' or less' : ''), size: size + (more ? ' or more' : '') };
+  }
+  // the Party section's numbers (2026-12-11): your share against the even split, the part of your EXP from party kills, that part an
+  // hour, and Party power (live only). null when partyLine has nothing to say: solo, too few kills, or the switch off
+  function partyOf(s, o) {
+    const so = shareOf(s); if (!so) return null;
+    const f = partyMemo.P.fromParty, pw = partyPowerOf(s, false);
+    const power = pw ? { v: pw.state === 'surge' ? '▲ Surging' : pw.state === 'slow' ? '▼ Slowing' : 'Steady', tone: pw.state === 'surge' ? 'pos' : pw.state === 'slow' ? 'neg' : '',
+      label: sgnK(pw.delta) + ' an hour ' + (pw.delta < 0 ? 'under' : 'over') + ' your usual here' }
+      : { v: '·', label: keptMinutesHere(s).length ? 'Party power needs a few more minutes' : 'Party power needs a run here to compare' };
+    return { head: 'A party of ' + so.size, folded: 'Your share ' + so.you, nums: [
+      { v: so.you, label: 'Your share · an even split gives ' + so.even, tone: 'big' },
+      { v: Math.round(f * 100) + '%', label: 'Of your EXP comes from party kills' },
+      { v: o.expHr != null ? fmtK(o.expHr * f) : '·', label: 'From the party, EXP an hour' }, power] };
   }
   function shareLine(s) { const o = shareOf(s); return o ? 'You ' + o.you + ' · even split ' + o.even : ''; }
   // average EXP a minute solo against partied on this map, from this session and the sessions kept on this device
@@ -2466,8 +2480,8 @@ function mount(root, deps) {
     if (!log.rows.length && !log.unnamed && !log.equips) return null;
     const slow = !!st.pickupSlow;
     return { key: 'log' + JSON.stringify([log, lootOpen, !!lootImg, slow]), total: log.rows.reduce((a, r) => a + r.value, 0), build() {
-      const L = window.GrindNow.logRows(log, lootOpen ? Infinity : LOG_SHOWN, { el, fmtK, pic: id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null });
-      const nodes = [el('div', { class: 'g-res-h' }, 'What you picked up'), el('div', { class: 'k-rows' }, ...L.nodes)];
+      const L = window.GrindNow.logRows(log, lootOpen ? Infinity : LOG_SHOWN, { el, fmtK, pic: id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null, cozy: id => drops && drops.items[id] ? drops.items[id].c : null });
+      const nodes = [el('div', { class: 'g-res-h' }, 'What you picked up'), ...L.nodes];
       if (L.more || lootOpen) nodes.push(el('button', { type: 'button', class: 'linkish', id: 'g-lootmore', 'aria-expanded': String(lootOpen), onclick: () => { lootOpen = !lootOpen; render(); } }, lootOpen ? 'Show fewer' : 'Show ' + L.more + ' more'));
       if (log.rows.some(r => r.src === 'fm')) nodes.push(creditOf(log.date));
       if (slow) nodes.push(el('p', { class: 'g-note' }, SLOW_NOTE));
@@ -2504,7 +2518,7 @@ function mount(root, deps) {
       rowOf('An hour', has ? R.perHr : null));
     V.resOther.textContent = R.other && R.other.n ? 'Plus ' + fmt(R.other.n) + ' other potions, ' + fmt(R.other.cost) + ' mesos of them.' : '';
     V.resOther.hidden = !V.resOther.textContent;
-    // what you picked up: the catches first, then by value, each with its ring (a gold ring is the best one), five rows then show more
+    // what you picked up: the catches first, then by value, a clean table (GrindNow.table: Got, NPC and FM for one, Worth), five rows then show more
     V.resLoot.hidden = !loot;
     const lg = loot ? logBlock(s, R) : null;
     lootTotal = !loot ? null : lg ? lg.total : R.loot ? R.loot.value : null;
@@ -2529,18 +2543,17 @@ function mount(root, deps) {
         else if (!L.items.length) after.push(el('p', { class: 'g-note' }, 'Nothing new in your bag yet.'));
         else {
           const K = n => (n < 0 ? '−' : '') + fmtK(Math.abs(n));
-          const worth = r => r.fm ? el('a', { href: COZY + r.fmCozy, target: '_blank', rel: 'noopener', 'aria-label': r.name + ' on Cozy Markets, ' + K(r.fm) + ' FM' }, K(r.fm) + ' FM') : K(r.value);
-          for (const r of P.rows) list.push(el('div', { class: 'k-row' }, el('span', { class: 'k-ring' + (L.best && r.key === L.best.key ? ' gold' : '') }, cellPic(r.cell) ? el('img', { src: cellPic(r.cell), alt: '' }) : null),
-            el('span', { class: 'g-nnm' }, el('span', { class: 'g-nn' }, r.name), r.got ? el('span', { class: 'k-tag' }, r.got === 'sure' ? 'Got one!' : 'Got one?') : null,
-              r.got === 'maybe' ? el('small', {}, 'might be ' + r.might + ', check your bag') : r.n > 1 && r.each ? el('small', {}, fmt(r.each) + ' each') : null),
-            el('span', { class: 'g-lc' }, el('b', {}, '×' + fmt(r.n)), el('small', {}, worth(r)))));
+          // Worth is the lot at its FM price when it has one, else at the NPC's
+          list.push(window.GrindNow.table({ el, fmtK: K }, ['Got', 'NPC', 'FM', 'Worth'], P.rows.map(r => ({ src: cellPic(r.cell), name: r.name, got: r.n, npc: r.each, fm: r.fm, cozy: r.fmCozy,
+            worth: r.fm ? r.fm * r.n : r.value, tag: r.got ? el('span', { class: 'k-tag' }, r.got === 'sure' ? 'Got one!' : 'Got one?') : null,
+            sub: r.got === 'maybe' ? 'might be ' + r.might + ', check your bag' : null }))));
           if (P.more || lootOpen) after.push(el('button', { type: 'button', class: 'linkish', id: 'g-lootmore', 'aria-expanded': String(lootOpen), onclick: () => { lootOpen = !lootOpen; render(); } }, lootOpen ? 'Show fewer' : 'Show ' + P.more + ' more'));
           // an FM price on screen always has its credit, even where Now grinding's foot is folded away
           if (P.rows.some(r => r.fm)) after.push(creditOf(drops && drops.date));
           after.push(el('p', { class: 'g-note' }, 'Open your bag on Equip, Use or Etc to update it.'));
         }
         if (slow) after.push(el('p', { class: 'g-note' }, SLOW_NOTE));
-        V.resLoot.replaceChildren(el('div', { class: 'g-res-h' }, 'What you picked up'), ...(list.length ? [el('div', { class: 'k-rows' }, ...list)] : []), ...after);
+        V.resLoot.replaceChildren(el('div', { class: 'g-res-h' }, 'What you picked up'), ...list, ...after);
       }
     }
     const lines = [];

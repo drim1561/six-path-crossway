@@ -1,7 +1,7 @@
 // The Now grinding card on top of the Grind page. First its "what is worth catching here" logic, pure functions on the data
 // files: each monster's drops in a column, the gear that is for you, and which of your picked-up items were the ones to catch.
 // Then build, which draws the card from them.
-// window.GrindNow = { shortName, dropColumns, dropList, wantedOf, forYou, pickedRows, build }
+// window.GrindNow = { shortName, dropColumns, dropList, wantedOf, forYou, pickedRows, logRows, table, build }
 //   D = data/grind-drops.json, L = data/loot-icons.json, mobName(id) -> a monster's name
 (function () {
 'use strict';
@@ -60,7 +60,7 @@ function dropList(mobIds, D, clsId, level, caught) {
   const groups = ids.map(m => ({ mob: m, rows: [...new Set(D.mobs[m] || [])]
     .sort((a, b) => rank(a) - rank(b) || (item(b).p || item(b).npc || 0) - (item(a).p || item(a).npc || 0) || String(item(a).n || '').localeCompare(String(item(b).n || '')))
     .map(id => { const p = item(id).p, npc = !p && !!item(id).npc;
-      return { id: +id, name: item(id).n, short: shortName(item(id).n), price: p || item(id).npc, cozy: p ? item(id).c : undefined, npc, gold: false, you: false, about: undefined, n: (caught && caught.get(+id)) || 0 }; }) }));
+      return { id: +id, name: item(id).n, short: shortName(item(id).n), price: p || item(id).npc, cozy: p ? item(id).c : undefined, npc, npcEach: item(id).npc || 0, gold: false, you: false, about: undefined, n: (caught && caught.get(+id)) || 0 }; }) }));
   const all = groups.flatMap(g => g.rows);
   const fy = forYou(ids, D, clsId, level);
   if (fy) { const about = ['Lv ' + fy.level, fy.stat].filter(Boolean).join(' · '); for (const r of all) if (r.id === fy.id) { r.you = true; r.about = about; } }
@@ -126,28 +126,40 @@ function pickedRows(loot, wanted, L, limit = 5, D = null) {
   return { rows: rows.slice(0, limit), more: Math.max(0, rows.length - limit), value: loot.value };
 }
 
+// The clean tables of Drops here and What you picked up (2026-12-11, Rimmah: just the item picture, rows not so big): a head row,
+// then a row per item, the bare picture and the name (its tag, a quiet line under it), then right aligned number columns.
+// cols names them from 'Got', 'NPC', 'FM', 'Worth'; NPC and FM are for one, Worth is the lot. rows = [{ id, src, name, tag, sub, got,
+// npc, fm, cozy, worth, blank }]: a missing price says none, an FM price with a cozy id links to Cozy, a blank row (lines it
+// couldn't name) has only its count. h = { el, fmtK }. Rows keep k-row, so they share the kit's dashed line
+function table(h, cols, rows) {
+  const K = h.fmtK, c = (cls, ...v) => h.el('span', { class: 'ga-c' + (cls ? ' ' + cls : ''), role: 'cell' }, ...v);
+  const cell = (k, r) => r.blank && k !== 'Got' ? c('') : k === 'Got' ? c('ga-q' + (r.got > 0 ? '' : ' z'), fmt(r.got || 0))
+    : k === 'NPC' ? (r.npc ? c('', K(r.npc)) : c('z', 'none'))
+    : k === 'FM' ? (!r.fm ? c('z', 'none') : c('ga-fm', r.cozy ? h.el('a', { href: COZY + r.cozy, target: '_blank', rel: 'noopener', 'aria-label': r.name + ' on Cozy Markets, ' + K(r.fm) }, K(r.fm)) : K(r.fm)))
+    : c('', r.worth ? K(r.worth) : '');
+  const row = r => { const a = { class: 'k-row ga-tr' + (r.got > 0 && !r.blank ? ' seen' : ''), role: 'row' }; if (r.id != null) a['data-item'] = r.id;
+    return h.el('div', a, h.el('span', { class: 'g-nnm', role: 'cell' }, h.el('span', { class: 'ga-pic' }, r.src ? h.el('img', { src: r.src, alt: '' }) : null),
+      h.el('span', {}, h.el('span', { class: 'g-nn' }, r.name), r.tag || null, r.sub ? h.el('small', {}, r.sub) : null)), ...cols.map(k => cell(k, r))); };
+  return h.el('div', { class: 'k-rows ga-t', role: 'table', style: '--cols:' + cols.length },
+    h.el('div', { class: 'ga-th', role: 'row' }, h.el('span', { role: 'columnheader' }, 'Item'), ...cols.map(k => h.el('span', { role: 'columnheader' }, k))), ...rows.map(row));
+}
+
 // The live loot log (What you picked up while the pickup lines name things): log is GrindSession.logOf's { rows (newest first),
-// unnamed, equips }, limit how many rows show, h = { el, pic(id), fmtK }. A named row: its ring and picture, the name, ×count and
-// the value with a small FM or NPC tag. Then one row for the Use and Etc lines it couldn't name and one for the equips, a count
-// and no value. Returns { nodes, more } (more = rows past the limit)
+// unnamed, equips }, limit how many rows show, h = { el, pic(id), fmtK, cozy(id) }. A table (table above): a named row has its
+// picture, Got, NPC and FM for one, and its Worth. Then one row for the Use and Etc lines it couldn't name and one for the equips,
+// a count and nothing else. Returns { nodes, more } (more = rows past the limit)
 function logRows(log, limit, h) {
-  const fmt = n => Math.round(n).toLocaleString('en-US');
-  // the priciest catch (worth the most for one of it) goes on top in gold, the rest stay newest first (2026-12-01)
+  // the priciest catch (worth the most for one of it) goes on top, the rest stay newest first (2026-12-01)
   const each = r => r.count ? r.value / r.count : 0;
   const best = log.rows.length > 1 ? log.rows.reduce((a, r) => each(r) > each(a) ? r : a) : null;
   const top = best && each(best) > 0 ? best : null;
   const rows = top ? [top, ...log.rows.filter(r => r !== top)] : log.rows;
-  const all = rows.map(r => {
-    const src = h.pic(r.id), g = r === top ? ' gold' : '';
-    return h.el('div', { class: 'k-row' + g }, h.el('span', { class: 'k-ring' + g }, src ? h.el('img', { src, alt: '' }) : null),
-      h.el('span', { class: 'g-nnm' }, h.el('span', { class: 'g-nn' }, r.name)),
-      h.el('span', { class: 'g-lc' }, h.el('b', {}, '×' + fmt(r.count)), h.el('small', {}, h.fmtK(r.value) + ' ', h.el('span', { class: 'g-src' }, r.src === 'fm' ? 'FM' : 'NPC'))));
-  });
-  const plain = (name, n) => h.el('div', { class: 'k-row' }, h.el('span', { class: 'k-ring' }),
-    h.el('span', { class: 'g-nnm' }, h.el('span', { class: 'g-nn' }, name)), h.el('span', { class: 'g-lc' }, h.el('b', {}, '×' + fmt(n))));
-  if (log.unnamed) all.push(plain("Something it couldn't name", log.unnamed));
-  if (log.equips) all.push(plain('Equips picked up', log.equips));
-  return { nodes: all.slice(0, limit), more: Math.max(0, all.length - limit) };
+  // NPC from the line's own price (a saved run's older rows only have their worth and where it came from)
+  const all = rows.map(r => ({ id: r.id, src: h.pic(r.id), name: r.name, got: r.count, npc: r.npc != null ? r.npc : r.src === 'npc' ? r.each : null,
+    fm: r.src === 'fm' ? r.each : null, cozy: h.cozy ? h.cozy(r.id) : null, worth: r.value }));
+  if (log.unnamed) all.push({ name: "Something it couldn't name", got: log.unnamed, blank: true });
+  if (log.equips) all.push({ name: 'Equips picked up', got: log.equips, blank: true });
+  return { nodes: [table(h, ['Got', 'NPC', 'FM', 'Worth'], all.slice(0, limit))], more: Math.max(0, all.length - limit) };
 }
 
 /* ---------- the card ---------- */
@@ -268,5 +280,5 @@ function build({ el, band, tools, runs, right, under, lamp, mapPick, classPick, 
   return { el: card, update };
 }
 
-window.GrindNow = { shortName, dropColumns, dropList, wantedOf, forYou, pickedRows, logRows, build };
+window.GrindNow = { shortName, dropColumns, dropList, wantedOf, forYou, pickedRows, logRows, table, build };
 })();

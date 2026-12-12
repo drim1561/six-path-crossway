@@ -2,9 +2,10 @@
 // and hands them in; this only lays them out. Top to bottom: the walking strip, one bar (2026-11-25:
 // the map's pick with the light and the run's length under it, EXP an hour, Profit an hour, the run buttons, a thin rule, then
 // Settings and Quit as icon squares), the first time steps and the lines that need you (never the bag's Equip, Use, Etc rows: the
-// overlay asks for the bag), then Drops here beside What you picked up (each scrolls by itself and keeps at least 280px, a window
-// too short for that scrolls the page), a quiet More row, and the small print.
-// window.GrindAppView.build({ el, parts, more, K, pic }) -> { el, update(state), live({ len, mins, profit, tone, share }), open(key) }
+// overlay asks for the bag), the Party section in a party (2026-12-11), then What you picked up with Drops here folded to a row
+// under it, or open beside it (each scrolls by itself and keeps at least 280px, a window too short for that scrolls the page; both
+// clean tables, GrindNow.table), a quiet More row, and the small print.
+// window.GrindAppView.build({ el, parts, more, K, pic }) -> { el, update(state), live({ len, mins, profit, tone, party }), open(key) }
 //   parts = { strip, where, nums, share, pop, set, quit, runs, steps, view, lines, loot, foot, chat }: grind.js's own nodes (loot is What you picked up's
 //   block, cls the class picker for the Drops here head (null in the app), view the bar over a run being looked at (Back to live, Delete: it joins the buttons, the line names the run), foot the tab's own small print, which joins the drops' credit,
 //   chat the app's Maple Chat { btn, strip } from chat-strip.js or null: its button is an icon square before Settings, its strip sits under the bar)
@@ -16,7 +17,6 @@
 (function () {
 'use strict';
 
-const COZY = 'https://cozy.markets/items/';
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const FLOOR = 280;   // each list keeps at least this much (Rimmah, 2026-11-25)
 
@@ -31,10 +31,17 @@ function build({ el, parts, more, K, pic, mobPic }) {
   // Profit an hour beside EXP an hour: live from grind.js (live()), the run's own once it has ended
   const profBig = el('b', { class: 'g-gbig' });
   const profit = el('div', { class: 'ga-profit', hidden: '' }, profBig, el('span', { class: 'g-glbl' }, 'Profit an hour'));
-  // in a party: your share of the EXP as a number of its own, the even split in its label (2026-12-01, was a line under EXP an hour)
-  const shareBig = el('b', { class: 'g-gbig' }), shareLbl = el('span', { class: 'g-glbl' });
-  // it opens the Party page from More, when grind.js offers one
-  const share = el('button', { type: 'button', class: 'ga-profit ga-share', id: 'ga-share', hidden: '', title: 'See the Party page', 'aria-expanded': 'false', onclick: () => { const m = more.find(x => x.key === 'party'); if (m && !m.el.hidden) open(openKey === 'party' ? null : 'party'); } }, shareBig, shareLbl);
+  const put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+  // a fold remembered on this device (Party starts open, Drops here folded)
+  const kept = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* no storage: the fold lasts this visit */ } return null; };
+  // the Party section (2026-12-11, was Your share in the bar): only in a party, grind.js's numbers from live() (party = { head,
+  // folded, nums: [{ v, label, tone }] }), a fold remembered on the device, and the Party page from More by the minute
+  let partyOpen = kept('grind.partyFold') !== '1', partyNow = null;
+  const pHead = el('small', {}), pNums = el('div', { class: 'ga-kpis' });
+  const pFold = el('button', { type: 'button', class: 'ga-fold', id: 'ga-partyfold', 'aria-expanded': String(partyOpen), onclick: () => { partyOpen = !partyOpen; kept('grind.partyFold', partyOpen ? '0' : '1'); drawParty(); fit(); } }, 'Party');
+  const pMin = el('button', { type: 'button', class: 'linkish', id: 'ga-partymin', onclick: () => open('party') }, 'See it by the minute');
+  const pBody = el('div', { class: 'ga-pbody' }, pNums, pMin);
+  const partySec = el('section', { class: 'ga-party', id: 'ga-party', hidden: '', 'aria-label': 'Party' }, el('div', { class: 'ga-ph' }, el('h3', {}, pFold), pHead), pBody);
   const startBtn = el('button', { type: 'button', class: 'k-btn key', id: 'ga-startrun', hidden: '', onclick: () => { open(null); if (last && last.ended) last.ended.onNew(); } }, 'Start a new run');
   // the run's length beside the light, under the map's pick
   const len = el('span', { class: 'ga-len' });
@@ -57,7 +64,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
     parts.pop.title = popSays;
   }
   const runBtns = el('div', { class: 'ga-runbtns' }, parts.share || null, parts.runs || null, parts.pop || null, parts.view || null, startBtn);
-  const line = el('div', { class: 'ga-line' }, where, parts.nums, endNums, profit, share,
+  const line = el('div', { class: 'ga-line' }, where, parts.nums, endNums, profit,
     el('div', { class: 'ga-btns' }, runBtns, icons.length ? el('span', { class: 'ga-rule', 'aria-hidden': 'true' }) : null, ...icons));
   const needs = el('div', { class: 'ga-needs' }, parts.steps, ...(parts.lines || []));
   const pane = (id, title, small) => {
@@ -69,6 +76,12 @@ function build({ el, parts, more, K, pic, mobPic }) {
   const total = el('small', { id: 'ga-total' }), sold = el('small', { id: 'ga-sold', hidden: '' });
   const drops = pane('ga-drops', 'Drops here', dropsSmall);
   if (parts.cls) dropsSmall.before(parts.cls);
+  // Drops here folds to one row under What you picked up (2026-12-11): folded the first time, kept on the device. Folded, the row
+  // says the monster, how many of its drops were seen and shows its three priciest drops, and What you picked up has the width
+  let dropsOpen = kept('grind.dropsOpen') === '1';
+  const peek = el('span', { class: 'ga-peek', id: 'ga-peek' }), peeks = new Map();
+  const dFold = el('button', { type: 'button', class: 'ga-fold', id: 'ga-dropsfold', 'aria-expanded': String(dropsOpen), onclick: () => { dropsOpen = !dropsOpen; kept('grind.dropsOpen', dropsOpen ? '1' : '0'); shutDrops(); fit(); } }, el('span', {}, 'Drops here'), peek);
+  drops.sec.querySelector('h3').replaceChildren(dFold);
   const picked = pane('ga-picked', 'What you picked up', el('span', {}, total, sold));
   const wentSmall = el('small', {}), went = pane('ga-went', 'How it went', wentSmall);
   went.sec.hidden = true;
@@ -79,6 +92,10 @@ function build({ el, parts, more, K, pic, mobPic }) {
   const noLoot = el('div', { class: 'ga-noloot', hidden: '' }, noSay, lootBtn);
   picked.body.append(parts.loot, noLoot);
   const panes = el('div', { class: 'ga-panes', id: 'ga-panes' }, drops.sec, went.sec, picked.sec);
+  function shutDrops() {
+    dFold.setAttribute('aria-expanded', String(dropsOpen));
+    drops.sec.classList.toggle('shut', !dropsOpen); panes.classList.toggle('shut', !dropsOpen && !drops.sec.hidden);
+  }
   const back = el('button', { type: 'button', class: 'linkish', id: 'ga-back', onclick: () => open(null) }, 'Back');
   const holder = el('div', { class: 'ga-holder' });
   const moreView = el('div', { class: 'ga-moreview', id: 'ga-moreview', hidden: '' }, back, holder);
@@ -88,7 +105,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
   const moreRow = el('nav', { class: 'ga-more', id: 'ga-more', 'aria-label': 'More' }, ...more.filter(m => !m.btn).map(m => btns[m.key] =el('button', { type: 'button', class: 'linkish', 'data-key': m.key, 'aria-expanded': 'false', onclick: () => open(openKey === m.key ? null : m.key) }, m.label)));
   const credit = el('div', { class: 'ga-credit', hidden: '' });
   const print = el('div', { class: 'ga-print' }, credit, parts.foot || null);
-  const win = el('section', { class: 'ga-win', id: 'ga-win' }, strip, line, chat ? chat.strip : null, needs, panes, moreView, moreRow, print);
+  const win = el('section', { class: 'ga-win', id: 'ga-win' }, strip, line, chat ? chat.strip : null, needs, partySec, panes, moreView, moreRow, print);
   const home = new Map(more.map(m => [m.key, { parent: m.el.parentNode, next: m.el.nextSibling }]));
 
   let openKey = null, last = null, endId = null;
@@ -99,21 +116,16 @@ function build({ el, parts, more, K, pic, mobPic }) {
     if (openKey && openKey !== key) { const m = more.find(x => x.key === openKey), h = home.get(openKey); headOff(m, false); if (h && h.parent) h.parent.insertBefore(m.el, h.next && h.next.parentNode === h.parent ? h.next : null); }
     openKey = key || null;
     for (const m of more) btns[m.key].setAttribute(m.btn ? 'aria-pressed' : 'aria-expanded', String(m.key === openKey));
-    share.setAttribute('aria-expanded', String(openKey === 'party'));
     const m = more.find(x => x.key === openKey);
     if (m) { holder.replaceChildren(m.el); headOff(m, true); if (m.show) m.show(); }
     moreView.hidden = !m; win.classList.toggle('more', !!m);   // a block from More has the room: the lines that need you come back with the panes
     if (last) update(last, true);
   }
 
-  // a drop row: the ring (gold for the priciest FM item), the short name with its For you tag, then the lime count once one was
-  // picked up this run and the price (an FM price links to Cozy, an NPC one is labeled)
-  const ring = r => { const src = pic(r.id); return el('span', { class: 'k-ring' + (r.gold ? ' gold' : '') }, src ? el('img', { src, alt: '' }) : null); };
-  const rowOf = r => el('div', { class: 'k-row' + (r.gold ? ' gold' : '') + (r.n > 0 ? ' seen' : ''), 'data-item': r.id }, ring(r),
-    el('span', { class: 'g-nnm' }, el('span', { class: 'g-nn' }, r.short), r.you ? el('span', { class: 'k-tag y' }, 'For you') : null, r.about ? el('small', {}, r.about) : null),
-    el('span', { class: 'ga-r' }, r.n > 0 ? el('span', { class: 'ga-got' }, '×' + fmt(r.n)) : null,
-      r.cozy ? el('span', { class: 'g-np' }, el('a', { href: COZY + r.cozy, target: '_blank', rel: 'noopener', 'aria-label': r.short + ' on Cozy Markets, ' + K(r.price) }, K(r.price)))
-        : el('span', { class: 'g-np npc' }, r.price ? 'NPC ' + K(r.price) : '')));
+  // a monster's drops as a clean table (GrindNow.table, 2026-12-11): the bare picture, the short name with its For you tag, then Got
+  // this run (lime once picked up, a dim 0 before), and NPC and FM for one (FM links to Cozy)
+  const dropTable = rows => N.table({ el, fmtK: K }, ['Got', 'NPC', 'FM'], rows.map(r => ({ id: r.id, src: pic(r.id), name: r.short, got: r.n, npc: r.npcEach,
+    fm: r.cozy ? r.price : null, cozy: r.cozy, tag: r.you ? el('span', { class: 'k-tag y' }, 'For you') : null, sub: r.about })));
   // a monster's picture: the first frame of its walking sheet, shrunk to fit its box
   const spriteOf = id => (mobPic && mobPic(id)) || null;
   const face = m => {
@@ -128,6 +140,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
   const pickMob = (id, top) => { mobSel = id;
     for (const c of drops.body.querySelectorAll('.ga-mchip')) c.setAttribute('aria-pressed', String(c.dataset.mob === String(id)));
     for (const g of drops.body.querySelectorAll('.ga-group')) g.hidden = g.dataset.mob !== String(id);
+    peek.replaceChildren(...(peeks.get(String(id)) || []));
     if (top) drops.body.scrollTop = 0; };
   // the monster walking in the strip picks its drops too (through its chip, so one monster alone does nothing)
   strip.addEventListener('click', e => { const w = e.target.closest('.g-walker'), c = w && drops.body.querySelector('.ga-mchip[data-mob="' + w.dataset.mob + '"]'); if (c) c.click(); });
@@ -139,13 +152,17 @@ function build({ el, parts, more, K, pic, mobPic }) {
     const L = x.D ? N.dropList(mobs.map(m => m.id), x.D, x.cls, x.level, caught) : null;
     if (!changed('drops', mobs, L, x.D && x.D.date, mobs.map(m => !!spriteOf(m.id)))) return L;
     const top = drops.body.scrollTop;
+    peeks.clear();
     // with more than one monster here, all of them are named at the top, so the second one isn't hidden under the first's drops
     drops.body.replaceChildren(...(mobs.length > 1 ? [el('div', { class: 'ga-mobrow' }, ...mobs.map(m => el('button', { type: 'button', class: 'ga-mchip', 'data-mob': m.id, onclick: () => pickMob(m.id, true) }, face(m), el('span', {}, m.name))))] : []),
       ...(L && !L.any && mobs.length ? [el('p', { class: 'g-nline ga-none' }, 'No drops logged for these monsters yet.')] : []),
       ...mobs.map((m, i) => { const g = L && L.groups[i], rows = g ? g.rows : [];
         // while the pickup lines count, how many of its drops this run has picked up (2026-12-01: what it still owes you)
         const seen = caught && rows.length ? el('p', { class: 'g-nline ga-seen' }, rows.filter(r => r.n > 0).length + ' of ' + rows.length + ' drops seen') : null;
-        return el('div', { class: 'ga-group', 'data-mob': m.id }, headOf(m), seen, rows.length ? el('div', { class: 'k-rows' }, ...rows.map(rowOf)) : L && L.any ? el('p', { class: 'g-nline' }, 'No drops logged for this one yet.') : null); }));
+        const best = [...rows].sort((a, b) => (b.price || 0) - (a.price || 0)).slice(0, 3).map(r => pic(r.id)).filter(Boolean);
+        peeks.set(String(m.id), [el('span', {}, m.name + ' · ' + (seen ? seen.textContent.replace(/ drops seen$/, ' seen') : rows.length + ' drops')),
+          ...best.map(src => el('img', { src, alt: '' })), rows.length > 3 ? el('span', {}, '+' + (rows.length - 3)) : null].filter(Boolean));
+        return el('div', { class: 'ga-group', 'data-mob': m.id }, headOf(m), seen, rows.length ? dropTable(rows) : L && L.any ? el('p', { class: 'g-nline' }, 'No drops logged for this one yet.') : null); }));
     pickMob(mobs.some(m => m.id === mobSel) ? mobSel : mobs.length ? mobs[0].id : null);
     drops.body.scrollTop = top;
     dropsSmall.textContent = mobs.length > 1 ? mobs.length + ' monsters' : '';
@@ -180,14 +197,16 @@ function build({ el, parts, more, K, pic, mobPic }) {
     endNums.hidden = !done;
     if (done) { if (endBig.textContent !== E.expHr) endBig.textContent = E.expHr; if (endSmall.textContent !== E.small) endSmall.textContent = E.small; setProfit(E.profit, E.tone); if (len.textContent !== E.len) len.textContent = E.len; drawWent(E); }
     else if (E || !x.session) setProfit('', '');
-    if (E || !x.session) setShare(null);
+    if (E || !x.session) partyNow = null;
+    drawParty();
     if (lbl && done && lbl.textContent !== E.head) lbl.textContent = E.head;
     const going = !!(x.session || x.sharing), live = !x.noMap && going;
     const L = live && !done ? drawDrops(x) : null;
     // the lists stay with no map known, so What you picked up is never gone: Drops here asks for the map
     const ask = going && !!x.noMap && !done;
-    if (ask && changed('drops', 'ask')) { drops.body.replaceChildren(el('p', { class: 'g-nline ga-none' }, 'Pick your map above to see what drops here.')); dropsSmall.textContent = ''; }
+    if (ask && changed('drops', 'ask')) { drops.body.replaceChildren(el('p', { class: 'g-nline ga-none' }, 'Pick your map above to see what drops here.')); dropsSmall.textContent = ''; peeks.clear(); peek.replaceChildren(el('span', {}, 'Pick your map to see them')); }
     drops.sec.hidden = done; went.sec.hidden = !done;
+    shutDrops();
     sold.hidden = !done; if (done && sold.textContent !== E.sold) sold.textContent = E.sold;
     total.hidden = done;
     panes.hidden = !(live || done || ask) || !!openKey;
@@ -221,12 +240,16 @@ function build({ el, parts, more, K, pic, mobPic }) {
     mins = v.mins || 0; drawTotal();
     if (len.textContent !== v.len) len.textContent = v.len;
     setProfit(v.profit, v.tone);
-    setShare(v.share);
+    partyNow = v.party || null; drawParty();
   }
-  function setShare(o) {
-    share.hidden = !o; if (!o) return;
-    if (shareBig.textContent !== o.you) shareBig.textContent = o.you;
-    const l = 'Your share · even ' + o.even; if (shareLbl.textContent !== l) shareLbl.textContent = l;
+  function drawParty() {
+    const o = partyNow, was = partySec.hidden;
+    partySec.hidden = !o || !!openKey;
+    if (was !== partySec.hidden) fit();
+    if (!o) return;
+    pFold.setAttribute('aria-expanded', String(partyOpen)); pBody.hidden = !partyOpen;
+    put(pHead, partyOpen ? o.head : o.folded);
+    if (changed('party', o.nums)) pNums.replaceChildren(...o.nums.map(n => el('div', { class: 'ga-k' }, el('b', { class: n.tone || '' }, n.v), el('small', {}, n.label))));
   }
 
   // the window fills what the app leaves under the tabs: its height is the view's less everything else on the page, but never so
@@ -239,7 +262,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
     const r = win.getBoundingClientRect(), b = document.body.getBoundingClientRect(), mb = parseFloat(getComputedStyle(document.body).marginBottom) || 0;
     let h = Math.max(320, Math.floor(innerHeight - (r.top + scrollY) - (b.bottom - r.bottom) - mb));
     // the lists grow and shrink with the window one for one (two stacked ones share it): what the window needs so the shortest has FLOOR
-    const lists = panes.hidden ? [] : [...panes.querySelectorAll('.ga-pane:not([hidden]) .ga-scroll')];
+    const lists = panes.hidden ? [] : [...panes.querySelectorAll('.ga-pane:not([hidden]):not(.shut) .ga-scroll')];
     if (lists.length) {
       const stacked = lists.length > 1 && new Set(lists.map(e => Math.round(e.getBoundingClientRect().left))).size === 1;
       const short = Math.min(...lists.map(e => e.getBoundingClientRect().height));

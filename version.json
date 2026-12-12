@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-11a",
-  "note": "A Grind run over more than one map now splits its EXP by map",
+  "version": "2026-12-11b",
+  "note": "Grind has a Party section, and its tables are cleaner",
   "past": [
+    {
+      "version": "2026-12-11a",
+      "note": "A Grind run over more than one map now splits its EXP by map"
+    },
     {
       "version": "2026-12-10e",
       "note": "Safer limits on reports and claims, plus extra page security headers"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-08a",
       "note": "Potions are less likely to be counted that you never drank"
-    },
-    {
-      "version": "2026-12-07f",
-      "note": "Grind pop out in a party: it now says when your party is surging or slowing"
     }
   ]
 }
