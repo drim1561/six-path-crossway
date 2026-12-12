@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-11b",
-  "note": "Grind has a Party section, and its tables are cleaner",
+  "version": "2026-12-12a",
+  "note": "Home opens on your character from ClassicRank: picture, level, ranks, up to three characters",
   "past": [
+    {
+      "version": "2026-12-11b",
+      "note": "Grind has a Party section, and its tables are cleaner"
+    },
     {
       "version": "2026-12-11a",
       "note": "A Grind run over more than one map now splits its EXP by map"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-08b",
       "note": "Grind: mesos spent or made during a long break no longer count in your run's profit"
-    },
-    {
-      "version": "2026-12-08a",
-      "note": "Potions are less likely to be counted that you never drank"
     }
   ]
 }

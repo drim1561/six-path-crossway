@@ -928,7 +928,38 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 .hc-row > .hc-st { font: 700 var(--fs-md) var(--font-body); text-align: right; white-space: nowrap; }
 .hc-row > .hc-st.ok { color: var(--lime); }
 .hc-row > .hc-q { grid-column: 2 / 4; font: 400 var(--fs-sm) var(--font-body); color: var(--muted); }
-#home-name { margin: 0; font: 400 var(--tt-m) var(--font-title); }
+/* Home's ClassicRank card (2026-12-12): the row pattern, the photo pixelated, the level the big amber number, small print foot */
+#home-rank { display: grid; gap: 10px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
+#home-rank:not(:has(> :not([hidden]):not(:empty))) { display: none; }
+.hr-big { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+.hr-big img, .hr-mini img { width: 64px; height: 64px; image-rendering: pixelated; object-fit: contain; border-radius: var(--r-card); background: var(--card); }
+.hr-nm { display: grid; min-width: 0; }
+.hr-nm > b { font: 400 var(--tt-m) var(--font-title); color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+.hr-nm > small, .hr-rk small, .hr-lv small, .hr-mini small, #hr-ask label { color: var(--muted); font: 400 var(--fs-sm) var(--font-body); }
+.hr-lv { display: grid; justify-items: end; }
+.hr-lv b { font: 700 var(--n-l)/1 var(--font-num); color: var(--accent); font-variant-numeric: tabular-nums; }
+.hr-ranks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.hr-rk { display: grid; }
+.hr-rk b, .hr-mini .num { font: 700 var(--fs-lg) var(--font-num); color: var(--num); font-variant-numeric: tabular-nums; }
+.hr-foot, #hr-world, #hr-say { margin: 0; color: var(--muted); font: 400 var(--fs-xs) var(--font-body); }
+.hr-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.hr-foot a { color: var(--focus); }
+#hr-minis { display: grid; }
+.hr-mini { display: flex; align-items: center; gap: var(--gap); }
+.hr-mini > .hr-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--gap); padding: 4px 0; background: none; border: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.hr-mini img { width: 48px; height: 48px; }
+.hr-mini .hr-nm > b { font: 700 var(--fs-md) var(--font-body); }
+.hr-mini > .hr-pick > .hr-nm { flex: 1; }
+#hr-minis .hr-mini > .linkish { flex: none; font: 400 var(--fs-xs) var(--font-body); color: var(--focus); }
+#hr-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
+#hr-ign { width: 12em; max-width: 100%; min-height: 30px; padding: 0 8px; border: 2px solid var(--field-e); border-radius: var(--r-card); background: var(--card); color: var(--ink); font: 600 var(--fs-md) var(--font-body); }
+#hr-ign:focus-visible, .hr-mini > .hr-pick:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#hr-check { display: grid; gap: 8px; }
+#hr-check > div:last-child { display: flex; flex-wrap: wrap; gap: var(--gap); }
+#hr-add { justify-self: start; }
+.hr-one { display: grid; gap: 10px; }
+.hr-nopic { width: 64px; height: 64px; border-radius: var(--r-card); background: var(--card); }
+.hr-mini .hr-nopic { width: 48px; height: 48px; flex: none; }
 #home-welcome { margin: 0; color: var(--muted); }
 #home-boxes { padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
 #home-boxes[role=button] { cursor: pointer; }
@@ -3000,7 +3031,15 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
 </main>
 <main id="view-home" role="tabpanel" aria-labelledby="tab-home" hidden>
   <div id="home-root">
-    <h2 id="home-name" hidden></h2>
+    <section id="home-rank" aria-label="Your character on ClassicRank">
+      <div id="hr-card"></div>
+      <div id="hr-minis"></div>
+      <div id="hr-ask" hidden><label for="hr-ign">Your character on ClassicRank</label><input id="hr-ign" type="text" maxlength="12" autocomplete="off" placeholder="Character name"><button id="hr-look" type="button" class="k-btn sm">Look up</button><button id="hr-cancel" type="button" class="k-btn sm" hidden>Not now</button></div>
+      <p id="hr-say" role="status" hidden></p>
+      <div id="hr-check" hidden></div>
+      <button id="hr-add" type="button" class="linkish" hidden>Add a character</button>
+      <p id="hr-world" hidden></p>
+    </section>
     <div id="home-tabs" role="group" aria-label="What Home shows" hidden>
       <button id="home-t-record" type="button" class="k-btn sm" data-tab="record" aria-pressed="true">Your record</button>
       <button id="home-t-eater" type="button" class="k-btn sm" data-tab="eater" aria-pressed="false" hidden>Frequent Eater</button>
@@ -3321,7 +3360,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-11b',
+  version: '2026-12-12a',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -3757,6 +3796,15 @@ function makeSupabaseApi(cfg) {
       if (error) throw new Error(error.message); return data.ign;
     },
     async clearBoardName() { check(await sb.from('board_names').delete().not('ign', 'is', null)); },   // the filter only satisfies the no unfiltered delete rule
+    // Home's ClassicRank card (supabase/rank-names.sql): up to three names, slot 1 the big card; only the player's own rows
+    async rankNames() {
+      const { data, error } = await sb.from('rank_names').select('slot, ign').order('slot');
+      if (error) throw new Error(error.message); return (data || []).map(r => r.ign);
+    },
+    async setRankNames(names) {
+      if (names.length) check(await sb.from('rank_names').upsert(names.map((ign, i) => ({ slot: i + 1, ign })), { onConflict: 'user_id,slot' }));
+      check(await sb.from('rank_names').delete().gt('slot', names.length));
+    },
   };
 }
 
@@ -4061,7 +4109,7 @@ async function setSession(s) {
   if (reporters.grind && reporters.grind.refresh) reporters.grind.refresh();
   if (boxesView) boxesView.refresh(s);
   sessionKnown = true;
-  if (viewNow() === 'home') { paintHome(); paintBoxes(); paintBoard(); }
+  if (viewNow() === 'home') { paintHome(); paintBoxes(); paintBoard(); paintRank(); }
 }
 
 async function send(channel, kind, at) {
@@ -4224,8 +4272,6 @@ function giveBackRecord() {
 function paintHome() {
   const g = reporters.grind, w = g && g.allTime;
   if (!w || viewNow() !== 'home') return;
-  const who = (g.who && g.who()) || (state.session && state.session.user_name) || '';
-  $('home-name').textContent = who; $('home-name').hidden = !who;
   $('home-welcome').hidden = !w.el.hidden || !homeListed || !sessionKnown;   // a signed in player's account runs are listed once the session is known
 }
 let homeListed = false, sessionKnown = false, boxesAsked = 0;
@@ -4303,6 +4349,140 @@ async function saveBoardName() {
   catch (e) { boardSays("That didn't save (" + e.message + ')'); }
   finally { $('home-board-save').disabled = false; }
 }
+/* Home's ClassicRank card (2026-12-12, spec docs/superpowers/specs/2026-12-12-classicrank-card-design.md): keyless calls from the browser
+   (30 a minute a visitor), each answer kept 15 minutes in bt.rank. Only the fields rankPick copies are kept: botting never reaches the page or storage.
+   Up to three names: signed in in rank_names (supabase/rank-names.sql), signed out in bt.rank.names. Home never waits on any of it */
+const RANK_API = 'https://classicrank.com/api/v1/', RANK_KEEP = 15 * 60000;
+const rankUrl = u => typeof u === 'string' && u.startsWith('https://classicrank.com/') ? u : '';   // only their own links and pictures
+const rankNum = v => Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null;
+const rankPick = d => ({ name: String(d.display_name || d.name || '').slice(0, 12), world: String(d.world || '').toLowerCase(), level: rankNum(d.level),
+  job: String(d.job || ''), tier: String(d.job_tier_label || ''), fame: rankNum(d.fame), overall: rankNum(d.overall_rank), jobRank: rankNum(d.job_rank),
+  fameRank: rankNum(d.fame_rank), photo: rankUrl(d.photo), verified: d.verified !== false, seen: String(d.level_updated || ''), url: rankUrl(d.profile_url) });
+const rankStatsPick = d => { const w = {}; for (const [k, v] of Object.entries(d.by_world || {})) w[k.toLowerCase()] = { n: rankNum(v.characters), avg: rankNum(v.average_level) };
+  return { worlds: w, highest: rankNum(d.highest_level), scan: String(d.last_scan || '') }; };
+const rankKept = () => { try { const o = JSON.parse(store.get('bt.rank')); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+// { c } found (old: true when ClassicRank didn't answer and this is the last kept), { none } a 404; throws when nothing can be shown
+async function rankGet(key, path, pick) {
+  const all = rankKept(), k = all[key];
+  if (k && Date.now() - k.at < RANK_KEEP) return k;
+  try {
+    const r = await fetch(RANK_API + path, { referrerPolicy: 'no-referrer' });
+    if (r.status === 404) return { none: true };
+    if (!r.ok) throw new Error('ClassicRank ' + r.status);
+    const v = { at: Date.now(), c: pick(((await r.json()) || {}).data || {}) };
+    const now = rankKept(); now[key] = v;
+    for (const x of Object.keys(now)) if (Date.now() - now[x].at > 7 * 864e5) delete now[x];   // a week old answers go
+    store.set('bt.rank', JSON.stringify(now)); return v;
+  } catch (e) { if (k) return Object.assign({ old: true }, k); throw e; }
+}
+const rankChar = n => rankGet('c:' + n.toLowerCase(), 'characters/' + encodeURIComponent(n), rankPick);
+const rankWorld = w => w ? w[0].toUpperCase() + w.slice(1) : '';
+const rankFmt = n => n == null ? '' : n.toLocaleString('en-US');
+function rankAgo(t) {
+  const m = Math.max(0, Math.round((Date.now() - (typeof t === 'number' ? t : Date.parse(t))) / 60000));
+  if (!Number.isFinite(m)) return '';
+  return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 48 * 60 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago';
+}
+const rankLocal = () => { try { const a = JSON.parse(store.get('bt.rank.names')); return Array.isArray(a) ? a.filter(x => typeof x === 'string' && x).slice(0, 3) : []; } catch { return []; } };
+let rankNames = [], rankStats = null, rankAsked = 0, rankAsking = false, rankSlot = 0, rankFound = null;
+async function rankSave(names) {
+  rankNames = names.slice(0, 3);
+  if (!state.session) { store.set('bt.rank.names', JSON.stringify(rankNames)); return; }
+  try { await api.setRankNames(rankNames); } catch (e) { store.set('bt.rank.names', JSON.stringify(rankNames)); rankSays("Kept on this device; it didn't save to your account (" + e.message + ')'); }
+}
+function rankSays(words) { $('hr-say').textContent = words || ''; $('hr-say').hidden = !words; }
+async function paintRank() {
+  const mine = ++rankAsked;
+  let names = rankLocal();
+  if (state.session) try { names = (await api.rankNames()).slice(0, 3); } catch { /* the table unreachable: the device's list */ }   // signed in, the account's list
+  if (mine !== rankAsked) return;
+  rankNames = names;
+  drawRank(names.map(() => undefined));
+  const stats = rankGet('stats', 'stats', rankStatsPick).then(s => { rankStats = s.c; }, () => {});
+  const res = await Promise.all(names.map(n => rankChar(n).catch(() => null)));
+  await stats;
+  if (mine === rankAsked) drawRank(res);
+}
+// res[i]: undefined while it loads (the frame with the name only), null when nothing can be shown, { none } not listed, { c } found
+function drawRank(res) {
+  const names = rankNames, s = rankStats;
+  const big = rankBig(names[0], res[0]);
+  $('hr-card').replaceChildren(...(big ? [big] : []));
+  $('hr-minis').replaceChildren(...names.slice(1).map((n, i) => rankMini(n, res[i + 1], i + 1)).filter(Boolean));
+  const asking = rankAsking || !names.length;
+  $('hr-ask').hidden = !asking || !!rankFound; $('hr-cancel').hidden = !names.length;
+  if (!asking) { rankFound = null; $('hr-check').hidden = true; rankSays(''); }
+  if (asking && !$('hr-ign').value && !rankAsking) $('hr-ign').value = boardIgn();
+  $('hr-add').hidden = asking || names.length >= 3;
+  const first = res[0] && res[0].c, mw = (first && first.world) || 'windia';
+  const w = s && s.worlds[mw], other = s && Object.entries(s.worlds).find(([k]) => k !== mw);
+  $('hr-world').hidden = !w;
+  if (w) $('hr-world').textContent = [rankWorld(mw) + ' ' + rankFmt(w.n) + ' characters', w.avg != null ? 'average level ' + Math.round(w.avg) : '',
+    s.highest ? 'highest ' + s.highest : '', other ? rankWorld(other[0]) + ' ' + rankFmt(other[1].n) : '', s.scan ? 'scanned ' + rankAgo(s.scan) : ''].filter(Boolean).join(' · ');
+}
+const rankPic = (c, alt) => c && c.photo ? el('img', { src: c.photo, alt, loading: 'lazy', referrerpolicy: 'no-referrer', width: 64, height: 64, onerror() { this.replaceWith(el('span', { class: 'hr-nopic' })); } }) : el('span', { class: 'hr-nopic' });
+function rankTop(c) {
+  const w = rankStats && rankStats.worlds[c.world];
+  if (!w || !w.n || !c.overall) return '';
+  return 'Top ' + Math.max(0.1, Math.round(c.overall / w.n * 1000) / 10) + '% of ' + rankWorld(c.world);
+}
+function rankBig(n, r) {
+  if (!n || r === null) return null;
+  const tools = [el('button', { type: 'button', class: 'linkish', onclick: () => rankAsk(0, n) }, 'Change'), el('button', { type: 'button', class: 'linkish', onclick: () => rankRemove(0) }, 'Remove')];
+  if (r === undefined) return el('div', { class: 'hr-big' }, el('span', { class: 'hr-nopic' }), el('div', { class: 'hr-nm' }, el('b', {}, n)));
+  if (r.none) return el('div', { class: 'hr-none' }, el('p', { class: 'hr-foot' }, el('span', {}, "ClassicRank hasn't listed " + n + ' yet'), ...tools));
+  const c = r.c, top = rankTop(c);
+  return el('div', { class: 'hr-one' },
+    el('div', { class: 'hr-big' }, rankPic(c, ''),
+      el('div', { class: 'hr-nm' }, el('b', {}, c.name || n), el('small', {}, [c.job, c.tier, rankWorld(c.world)].filter(Boolean).join(' · ')), top ? el('small', {}, top) : null),
+      el('div', { class: 'hr-lv' }, el('b', {}, c.level == null ? '' : String(c.level)), el('small', {}, 'Level'))),
+    el('div', { class: 'hr-ranks' },
+      el('div', { class: 'hr-rk' }, el('b', {}, c.overall ? '#' + rankFmt(c.overall) : ''), el('small', {}, 'Overall on ' + rankWorld(c.world))),
+      el('div', { class: 'hr-rk' }, el('b', {}, c.jobRank ? '#' + rankFmt(c.jobRank) : ''), el('small', {}, c.job)),
+      el('div', { class: 'hr-rk' }, el('b', {}, rankFmt(c.fame)), el('small', {}, 'Fame' + (c.fameRank ? ' · rank #' + rankFmt(c.fameRank) : '')))),
+    el('p', { class: 'hr-foot' },
+      el('span', {}, [c.seen ? 'Level seen ' + rankAgo(c.seen) : '', c.verified ? '' : 'not verified yet', r.old ? 'as of ' + rankAgo(r.at) : ''].filter(Boolean).join(' · ')),
+      c.url ? el('a', { href: c.url, target: '_blank', rel: 'noopener' }, 'From ClassicRank: see ' + (c.name || n)) : el('span', {}, 'From ClassicRank'), ...tools));
+}
+function rankMini(n, r, i) {
+  if (r === null) return null;
+  const c = r && r.c;
+  return el('div', { class: 'k-row hr-mini' },
+    el('button', { type: 'button', class: 'hr-pick', title: 'Show ' + n + ' first', onclick: () => rankFirst(i) }, rankPic(c, ''),
+      el('span', { class: 'hr-nm' }, el('b', {}, (c && c.name) || n),
+        el('small', {}, c ? ['Lv ' + (c.level == null ? '?' : c.level), c.job, rankWorld(c.world)].filter(Boolean).join(' · ') : r && r.none ? 'Not listed on ClassicRank yet' : '')),
+      el('span', { class: 'num' }, c && c.overall ? '#' + rankFmt(c.overall) : '')),
+    el('button', { type: 'button', class: 'linkish', 'aria-label': 'Remove ' + n, onclick: () => rankRemove(i) }, 'Remove'));
+}
+async function rankFirst(i) { const a = rankNames.slice(); a.unshift(a.splice(i, 1)[0]); await rankSave(a); paintRank(); }
+async function rankRemove(i) { const a = rankNames.slice(); a.splice(i, 1); await rankSave(a); paintRank(); }
+function rankAsk(slot, name) {
+  rankAsking = true; rankSlot = slot; rankFound = null; rankSays(''); $('hr-check').hidden = true;
+  $('hr-ign').value = name || ''; paintRank(); $('hr-ign').focus();
+}
+async function rankLook() {
+  const n = $('hr-ign').value.trim();
+  if (!/^[A-Za-z0-9]{1,12}$/.test(n)) { rankSays('A character name is 1 to 12 letters or numbers.'); return; }
+  $('hr-look').disabled = true; rankSays('');
+  let r;
+  try { r = await rankChar(n); } catch { r = null; }
+  $('hr-look').disabled = false;
+  if (!r) { rankSays("ClassicRank didn't answer. Try again in a minute."); return; }
+  if (r.none) { rankSays("ClassicRank hasn't listed " + n + ' yet. Check the spelling, or try again after their next scan.'); return; }
+  const c = r.c; rankFound = c.name || n;
+  $('hr-check').replaceChildren(el('div', { class: 'hr-big' }, rankPic(c, ''),
+      el('div', { class: 'hr-nm' }, el('b', {}, 'Is this you?'), el('small', {}, [rankFound, 'Lv ' + c.level, c.job, rankWorld(c.world)].filter(Boolean).join(' · '))), el('span')),
+    el('div', {}, el('button', { type: 'button', class: 'k-btn sm key', id: 'hr-yes', onclick: rankYes }, "That's me"),
+      el('button', { type: 'button', class: 'k-btn sm', onclick: () => { rankFound = null; $('hr-check').hidden = true; $('hr-ask').hidden = false; $('hr-ign').focus(); } }, 'Not me')));
+  $('hr-check').hidden = false; $('hr-ask').hidden = true;
+}
+async function rankYes() {
+  const n = rankFound; if (!n) return;
+  const a = rankNames.slice(); a[Math.min(rankSlot, a.length)] = n;
+  rankAsking = false; rankFound = null; $('hr-ign').value = '';
+  await rankSave(a.filter((x, i) => i === a.findIndex(y => y.toLowerCase() === x.toLowerCase())));   // one card per character
+  paintRank();
+}
 // Home's sub tabs: Your record (the default), Frequent Eater (the card, once Grind has built it) and Claims (Rimmah only; the database
 // is what keeps others out). The tabs show only when there's more than one
 let homeTab = 'record';
@@ -4366,7 +4546,7 @@ $('home-cl-rows').addEventListener('click', async e => {
 function toEaterCard() { homeTab = 'eater'; if (viewNow() === 'home') paintHomeTabs(); else location.hash = '#home'; }
 $('home-tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setHomeTab(b.dataset.tab); });
 async function showHome() {
-  paintBoard(); paintHomeTabs();
+  paintBoard(); paintHomeTabs(); if (sessionKnown) paintRank();
   try { await loadGrind(); } catch { paintBoxes(); return; }   // Grind didn't load: Home still has its doors and boxes row
   const g = reporters.grind, w = g && g.allTime;
   if (!w || viewNow() !== 'home') return;
@@ -4570,6 +4750,10 @@ $('home-board-show').addEventListener('click', () => {
   if (boardLast) drawBoard(boardLast);
   $('home-board-ign').focus();
 });
+$('hr-look').addEventListener('click', rankLook);
+$('hr-ign').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); rankLook(); } else if (e.key === 'Escape' && rankNames.length) $('hr-cancel').click(); });
+$('hr-cancel').addEventListener('click', () => { rankAsking = false; rankFound = null; rankSays(''); paintRank(); });
+$('hr-add').addEventListener('click', () => rankAsk(rankNames.length, ''));
 $('home-board-cancel').addEventListener('click', () => { boardAsking = false; boardSays(''); if (boardLast) drawBoard(boardLast); });
 $('home-board-save').addEventListener('click', saveBoardName);
 $('home-board-ign').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveBoardName(); } else if (e.key === 'Escape') $('home-board-cancel').click(); });
