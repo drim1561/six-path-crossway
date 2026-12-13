@@ -611,11 +611,12 @@ function mount(root, deps) {
         SP.moreBtn = el('button', { type: 'button', class: 'g-more k-sq', title: 'Show more', 'aria-label': 'Show more', 'aria-expanded': 'false', onclick: () => toggleOpen() }, lineIcon('down')),
         layWrap,
         SP.gear = el('button', { type: 'button', class: 'g-gear k-sq', title: 'Settings', 'aria-label': 'Settings', 'aria-pressed': 'false', onclick: () => toggleSettings() }, lineIcon('gear')),
-        // one panel step 4: the app's panel shrinks to a button (setMini). The site's pop-out can't be that small
-        app ? el('button', { type: 'button', class: 'g-shrink k-sq', title: 'Shrink to a button', 'aria-label': 'Shrink to a button', onclick: () => setMini(true) }, lineIcon('min')) : null,
+        // one panel step 4: an app that opens to the panel has a shrink to a button (setMini) where ✕ was (Full window is in
+        // Settings). The site's pop-out can't be that small
+        app && app.panel ? el('button', { type: 'button', class: 'g-shrink k-sq', title: 'Shrink to a button', 'aria-label': 'Shrink to a button', onclick: () => setMini(true) }, lineIcon('min')) : null,
         // the app's overlay has no frame: ✕ closes just it and brings the main window up, the session goes on (Show the
         // overlay brings it back). The site's pop-out has the browser's own ✕
-        app ? el('button', { type: 'button', class: 'g-close g-x k-sq', title: 'Back to the main window', 'aria-label': 'Back to the main window', onclick: () => backToMain() }, lineIcon('close')) : null))),
+        app && !app.panel ? el('button', { type: 'button', class: 'g-close g-x k-sq', title: 'Back to the main window', 'aria-label': 'Back to the main window', onclick: () => backToMain() }, lineIcon('close')) : null))),
     SP.body = el('div', { class: 'g-body' }, SP.rate,
       el('div', { class: 'g-k-exp' },
         SP.kh = el('div', { class: 'g-kh' }, el('span', { class: 'g-kl' }, 'EXP/hr')),

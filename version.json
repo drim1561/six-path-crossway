@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-13c",
-  "note": "Party now lists each member and who is out of the party EXP. Turn on Count my loot.",
+  "version": "2026-12-13d",
+  "note": "Getting the Grind panel ready for the next app update",
   "past": [
+    {
+      "version": "2026-12-13c",
+      "note": "Party now lists each member and who is out of the party EXP. Turn on Count my loot."
+    },
     {
       "version": "2026-12-13b",
       "note": "Open the Grind pop-out to see what you picked up and your record, and End run now sits in Run"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-10c",
       "note": "Report a problem got a small safety fix behind the scenes"
-    },
-    {
-      "version": "2026-12-10b",
-      "note": "Pick a Grind map by typing its name, suggestions show as you type"
     }
   ]
 }

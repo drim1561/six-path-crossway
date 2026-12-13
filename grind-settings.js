@@ -6,7 +6,7 @@
 // window.GrindSettings = { build(o), picture(layout), updateLine(r) } -> build: { el, update({ layout, loot, byPerson, user, see, scale, onTop, pass }) };
 //   picture: the little SVG of a layout (⇆ Layout's row on the panel uses them too)
 //   updateLine: the app's update check in words (the main window's version line)
-//   o = { el, app, layouts, onLayout(l), onLoot(on), onByPerson(on), onSignIn(), onSignOut(), onProfile(),
+//   o = { el, app, layouts, onLayout(l), onLoot(on), onByPerson(on), onSignIn(), onSignOut(), onProfile(), onFull() (the app: its big window),
 //         links: { builds }, onClose(), onReport() or null, onSee(v), onSize(scale), onTop(on), onPass(on), chat }; user { name, avatar }
 //   chat (the app's Maple Chat, else null): { onRemove() -> a promise, credits(el) -> the credits line }, the Remove Chat files row
 //   or null. With o.app (the app's bridge): See-through (25 to 100%), Size (60 to 160% by 10), Always on top of the game
@@ -123,7 +123,9 @@ function build(o) {
         el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Party by person', el('small', {}, 'Who counts in your EXP split right now')), byPerson)),
       chatRow,
       section('g-set-you', 'You', who,
-        el('div', { class: 'g-set-links' }, btn('Open my profile', () => o.onProfile(), 'k'), btn('Builds ↗', open(o.links.builds))))),
+        el('div', { class: 'g-set-links' }, btn('Open my profile', () => o.onProfile(), 'k'), btn('Builds ↗', open(o.links.builds)),
+          // the app's big window, which waits in the tray while you live in the panel (one panel step 4)
+          o.onFull ? btn('Full window', () => o.onFull()) : null))),
     // the foot: a report goes from here (the pop out used to have a flag of its own), only where the page can send one
     o.onReport ? el('footer', { class: 'g-set-foot' }, el('button', { type: 'button', id: 'g-set-wonky', class: 'g-set-btn k-btn sm', onclick: () => o.onReport() }, 'Report a problem')) : null);
 

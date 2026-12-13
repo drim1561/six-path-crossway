@@ -51,6 +51,7 @@ function arrowed(el, text) {
 // things (Lemons, Meat, monsters, loot) stay the game's pixel pictures; railIcon stays for everything else
 const LINE_ICONS = {
   up: 'M6 14.5l6-6 6 6',
+  min: 'M6 17h12',
   down: 'M6 9.5l6 6 6-6',
   swap: 'M5 8h13M15 5l3 3-3 3M19 16H6M9 13l-3 3 3 3',
   close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',

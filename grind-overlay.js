@@ -1,7 +1,7 @@
 // The window the Grind panel lives in. On the site it is a Document Picture-in-Picture window; in the Windows app (app: the
 // bridge) a window of its own the shell makes frameless and transparent, opened with window.open.
-// window.GrindOverlay = { create({ strip, home, app, title, setTitle, width, room, side, font, wide, hide, alert, onClose, onSettingsClose, passing }) }
-//   -> { open(guest), win(), resize(w, h), fit(), close(), showSettings(el), hideSettings(), swapSettings(el), settingsOpen(), solid(),
+// window.GrindOverlay = { create({ strip, home, app, title, setTitle, width, room, side, font, wide, hide, alert, mini, onClose, onSettingsClose, passing }) }
+//   -> { open(guest), win(), resize(w, h), fit(right), close(), showSettings(el), hideSettings(), swapSettings(el), settingsOpen(), solid(),
 //        showGuest(el), hideGuest(), guest() }
 // A guest (NX Crates' rows, 2026-11-26) is an element that takes the window over in place of the panel: showGuest(el) puts
 // it in (class g-guest, which the page's CSS lays over the whole window) and hides the panel, which stays in the window and
@@ -106,11 +106,16 @@ function create(o) {
     return [W, h];
   }
   // the panel fits its window, and the window the panel: as wide as width() asks, as tall as the panel, open or closed, with
-  // the room above it (and Settings under it on the site)
-  function fit() {
+  // the room above it (and Settings under it on the site). mini() (the app's button, one panel step 4): [w, h], the whole
+  // window, while the panel is shrunk to its button, else null. right: in the app the window keeps its right edge where it is
+  // (always while it's the button), so the button sits at the panel's top right corner and its lines grow out to the left
+  function fit(right) {
     const w = strip.ownerDocument.defaultView;
     if (!pipWin || guestEl || strip.hidden || !w || w === window) return;
-    const [pw, ph] = measure(), want = outer(pw, ph);
+    const m = o.mini ? o.mini() : null;
+    if (m) strip.style.minHeight = '';
+    const want = m || outer(...measure());
+    if ((right || m) && o.app && typeof o.app.moveOverlay === 'function' && pipWin.innerWidth !== want[0]) call(o.app, 'moveOverlay', pipWin.screenX + pipWin.innerWidth - want[0], pipWin.screenY).catch(() => {});
     if (reached(pipWin, want)) { unmet = null; onWay = null; }
     else if (!same(onWay, want) && !same(unmet, want)) sizeTo(...want);
     if (unmet && !same(onWay, unmet)) squeeze();
