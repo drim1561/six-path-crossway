@@ -1,15 +1,15 @@
 {
-  "version": "1.0.5",
-  "notes": "Safety fixes behind the scenes",
-  "pub_date": "2026-12-04T07:13:54.204Z",
+  "version": "1.0.6",
+  "notes": "The app opens to the panel, starts reading by itself, and the panel shrinks to a button",
+  "pub_date": "2026-12-13T20:13:39.390Z",
   "platforms": {
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUFmWU9YMks3dk5WZ3J3cC9CblA2VnZrallibGZ1bGZRMW1rZEZ2K1JqNWw1RkQvMXJnRDZkSlVhU1dVWXdwL1RLYldZNkc2ZFNXaXNnTXhRZGFicndNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzY4NDM0CWZpbGU6U2l4UGF0aE92ZXJsYXlfMS4wLjVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC41CjJzWVYzY1NzcmRJaS9wK1l4cDM0c3VXNHNaeXRxMEtFY0QyNlJvY1YvbUs0b1RIdlFKcGpnNWhQQW9GMlZ3WnRUUzRJQ3pwY2pnUTI3ZTV1YTUzTkFnPT0K",
-      "url": "https://sixpathcrossway.pages.dev/app/SixPathOverlay_1.0.5_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUJUYVIyN1Fva2hmRWlyVi8yZUJucjlrQlFleEc2WDdrMVFkMEVpRmFYMVRQSCtRYTNVRmI1dFhxVDVMN2xoVEJLZ2lVdkplUnpHdWh0MXNoSCsyQkFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTkyODE5CWZpbGU6U2l4UGF0aE92ZXJsYXlfMS4wLjZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC42CmZlRkNDY3AvazFiNTA0UnNTQm1hNkN6bEUrT0xCb2RVNXZRREIwVnVrb29MT2k0Vmd2TE5oMXZ4cWJ2aEcrNEdVdUFLa0RRSWFxZzBCaHN4WEcxdkRRPT0K",
+      "url": "https://sixpathcrossway.pages.dev/app/SixPathOverlay_1.0.6_x64-setup.exe"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUFmWU9YMks3dk5WZ3J3cC9CblA2VnZrallibGZ1bGZRMW1rZEZ2K1JqNWw1RkQvMXJnRDZkSlVhU1dVWXdwL1RLYldZNkc2ZFNXaXNnTXhRZGFicndNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzY4NDM0CWZpbGU6U2l4UGF0aE92ZXJsYXlfMS4wLjVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC41CjJzWVYzY1NzcmRJaS9wK1l4cDM0c3VXNHNaeXRxMEtFY0QyNlJvY1YvbUs0b1RIdlFKcGpnNWhQQW9GMlZ3WnRUUzRJQ3pwY2pnUTI3ZTV1YTUzTkFnPT0K",
-      "url": "https://sixpathcrossway.pages.dev/app/SixPathOverlay_1.0.5_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUJUYVIyN1Fva2hmRWlyVi8yZUJucjlrQlFleEc2WDdrMVFkMEVpRmFYMVRQSCtRYTNVRmI1dFhxVDVMN2xoVEJLZ2lVdkplUnpHdWh0MXNoSCsyQkFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTkyODE5CWZpbGU6U2l4UGF0aE92ZXJsYXlfMS4wLjZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC42CmZlRkNDY3AvazFiNTA0UnNTQm1hNkN6bEUrT0xCb2RVNXZRREIwVnVrb29MT2k0Vmd2TE5oMXZ4cWJ2aEcrNEdVdUFLa0RRSWFxZzBCaHN4WEcxdkRRPT0K",
+      "url": "https://sixpathcrossway.pages.dev/app/SixPathOverlay_1.0.6_x64-setup.exe"
     }
   }
 }
