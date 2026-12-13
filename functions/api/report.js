@@ -14,6 +14,7 @@ export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiO
 export const CAPS = { text: 1000, details: 200000, page: 2000000, popout: 1000000, game: 9000000, message: 9000000, perHour: 5, allPerHour: 30 };
 // ip -> send times in the last hour. Per Cloudflare isolate, so it's best effort: enough to stop one person hammering Send.
 export const LIMITS = new Map();
+const UPLOAD_CAP = 45e6;   // more than the page's biggest report: refused before it's read into memory
 const HOUR = 3600000;
 const TABS = { home: 'Home tab', grind: 'Grind tab', builds: 'Your Path tab', boxes: 'NX Crates tab', recipes: 'Recipes tab', how: 'How it works page',
   app: 'Get the app page', timer: 'Timer tab', appraiser: 'Appraiser tab', guides: 'Guides tab', chat: 'Maple Chat' };
@@ -142,18 +143,19 @@ export async function takeTurn(env, limits, ip, t, name, all) {
     const k = 'ip:' + name + ':' + hash, a = (all ? 'all:' : 'in:') + name;
     const out = await db.batch([
       db.prepare('create table if not exists hits (k text not null, t integer not null)'),
+      db.prepare('create index if not exists hits_k on hits (k, t)'),
       db.prepare('delete from hits where t <= ?1').bind(since),
       // one statement, so two requests at once can't both take the last turn, and nothing is written over a cap
       db.prepare('insert into hits (k, t) select v.k, ?3 from (select ?1 as k union all select ?2) v where (select count(*) from hits where k = ?1 and t > ?4) < ?5 and (select count(*) from hits where k = ?2 and t > ?4) < ?6')
         .bind(k, a, t, since, CAPS.perHour, all || 1e9),
     ]);
-    return { over: !out[2].meta.changes, undo: () => db.prepare('delete from hits where t = ?1 and k in (?2, ?3)').bind(t, k, a).run().catch(() => {}) };
+    return { over: !out[out.length - 1].meta.changes, undo: () => db.prepare('delete from hits where t = ?1 and k in (?2, ?3)').bind(t, k, a).run().catch(() => {}) };
   } catch (e) { console.error('limits db', (e && e.name) || 'error'); }
-  const recent = (limits.get(ip) || []).filter(x => t - x < HOUR);
-  if (recent.length >= CAPS.perHour) { limits.set(ip, recent); return { over: true }; }
-  limits.set(ip, recent.concat(t));
+  const key = name + ' ' + ip, recent = (limits.get(key) || []).filter(x => t - x < HOUR);
+  if (recent.length >= CAPS.perHour) { limits.set(key, recent); return { over: true }; }
+  limits.set(key, recent.concat(t));
   if (limits.size > 2000) for (const [k, v] of limits) if (!v.some(x => t - x < HOUR)) limits.delete(k);
-  return { over: false, undo: () => { const mine = limits.get(ip) || [], i = mine.lastIndexOf(t); if (i >= 0) limits.set(ip, mine.slice(0, i).concat(mine.slice(i + 1))); } };
+  return { over: false, undo: () => { const mine = limits.get(key) || [], i = mine.lastIndexOf(t); if (i >= 0) limits.set(key, mine.slice(0, i).concat(mine.slice(i + 1))); } };
 }
 
 const isFile = v => v != null && typeof v === 'object' && typeof v.size === 'number';
@@ -164,6 +166,8 @@ export async function handleReport(request, env, deps = {}) {
   if (!allowed(origin)) return answer(403, { error: SAY.origin }, null);
   const say = (status, error) => answer(status, { error }, origin);
   if (!env || !env.DISCORD_WEBHOOK_URL) return say(500, SAY.notSetUp);
+
+  if (+request.headers.get('content-length') > UPLOAD_CAP) return say(413, SAY.tooBig);
 
   let form;
   try { form = await request.formData(); } catch (e) { return say(400, SAY.notReport); }
@@ -191,8 +195,12 @@ export async function handleReport(request, env, deps = {}) {
 
   // five an hour from one place; only reports that got this far count
   // a signed in player isn't held to the cap for everyone, so a flood from strangers can't lock real players out
-  const who = await whoIs(typeof token === 'string' ? token : '', fetchFn);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown', t = now();
+  // looking a token up is a Supabase call, so it has its own five an hour
+  const sent = typeof token === 'string' ? token : '';
+  const look = sent ? await takeTurn(env, limits, ip, t, 'who', 0) : null;
+  if (look && look.over) return say(429, SAY.slow);
+  const who = await whoIs(sent, fetchFn);
   const turn = await takeTurn(env, limits, ip, t, 'report', who ? 0 : CAPS.allPerHour);
   if (turn.over) return say(429, SAY.slow);
   const messages = buildMessages({ kind, text: words, details, who, files, commit: env.CF_PAGES_COMMIT_SHA });
@@ -201,6 +209,7 @@ export async function handleReport(request, env, deps = {}) {
   if (!(await postTo(hook, messages[0], fetchFn))) {
     // nothing was sent, so this try doesn't count against the hour
     await turn.undo();
+    if (look) await look.undo();
     return say(502, SAY.discord);
   }
   // the report is in; a game frame that fails on its own doesn't make the player send it all again

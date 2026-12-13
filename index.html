@@ -3419,7 +3419,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-13a',
+  version: '2026-12-13b',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4426,9 +4426,8 @@ async function rankGet(key, path, pick) {
   if (k && Date.now() - k.at < RANK_KEEP) return k;
   try {
     const r = await fetch(RANK_API + path, { referrerPolicy: 'no-referrer' });
-    if (r.status === 404) return { none: true };
-    if (!r.ok) throw new Error('ClassicRank ' + r.status);
-    const v = { at: Date.now(), c: pick(((await r.json()) || {}).data || {}) };
+    if (!r.ok && r.status !== 404) throw new Error('ClassicRank ' + r.status);
+    const v = r.status === 404 ? { at: Date.now(), none: true } : { at: Date.now(), c: pick(((await r.json()) || {}).data || {}) };
     const now = rankKept(); now[key] = v;
     for (const x of Object.keys(now)) if (Date.now() - now[x].at > 7 * 864e5) delete now[x];   // a week old answers go
     store.set('bt.rank', JSON.stringify(now)); return v;
@@ -4444,16 +4443,18 @@ function rankAgo(t) {
 }
 const rankLocal = () => { try { const a = JSON.parse(store.get('bt.rank.names')); return Array.isArray(a) ? a.filter(x => typeof x === 'string' && x).slice(0, 3) : []; } catch { return []; } };
 let rankNames = [], rankStats = null, rankAsked = 0, rankAsking = false, rankSlot = 0, rankFound = null;
+let rankUnsaved = null;   // { uid, words } while the account refused the last save: the device's list shows until a save works
 async function rankSave(names) {
   rankNames = names.slice(0, 3);
   if (!state.session) { store.set('bt.rank.names', JSON.stringify(rankNames)); return; }
-  try { await api.setRankNames(rankNames); } catch (e) { store.set('bt.rank.names', JSON.stringify(rankNames)); rankSays("Kept on this device; it didn't save to your account (" + e.message + ')'); }
+  try { await api.setRankNames(rankNames); rankUnsaved = null; }
+  catch (e) { store.set('bt.rank.names', JSON.stringify(rankNames)); rankUnsaved = { uid: state.session.user_id, words: "Kept on this device; it didn't save to your account (" + e.message + ')' }; }
 }
 function rankSays(words) { $('hr-say').textContent = words || ''; $('hr-say').hidden = !words; }
 async function paintRank() {
   const mine = ++rankAsked;
   let names = rankLocal();
-  if (state.session) try { names = (await api.rankNames()).slice(0, 3); } catch { /* the table unreachable: the device's list */ }   // signed in, the account's list
+  if (state.session && !(rankUnsaved && rankUnsaved.uid === state.session.user_id)) try { names = (await api.rankNames()).slice(0, 3); } catch { /* the table unreachable: the device's list */ }   // signed in, the account's list
   if (mine !== rankAsked) return;
   rankNames = names;
   drawRank(names.map(() => undefined));
@@ -4470,7 +4471,7 @@ function drawRank(res) {
   $('hr-minis').replaceChildren(...names.slice(1).map((n, i) => rankMini(n, res[i + 1], i + 1)).filter(Boolean));
   const asking = rankAsking || !names.length;
   $('hr-ask').hidden = !asking || !!rankFound; $('hr-cancel').hidden = !names.length;
-  if (!asking) { rankFound = null; $('hr-check').hidden = true; rankSays(''); }
+  if (!asking) { rankFound = null; $('hr-check').hidden = true; rankSays(rankUnsaved && state.session && rankUnsaved.uid === state.session.user_id ? rankUnsaved.words : ''); }
   if (asking && !$('hr-ign').value && !rankAsking) $('hr-ign').value = boardIgn();
   $('hr-add').hidden = asking || names.length >= 3;
   const first = res[0] && res[0].c, mw = (first && first.world) || 'windia';
@@ -4576,7 +4577,8 @@ function paintClaims() {
   const btn = (label, status, key) => el('button', { type: 'button', class: 'k-btn sm' + (key ? ' key' : ''), 'data-status': status }, label);
   $('home-cl-rows').replaceChildren(...rows.map(c => {
     // the same two reasons as the #claims post (functions/api/claim.js)
-    const speedy = AT && c.per_hour >= 0.8 * AT.CLAIM_CAP * 60, lumpy = c.top3 > c.eaten / 2;
+    const off = AT && AT.looksOff({ perHour: c.per_hour, top3: c.top3, eaten: c.eaten }, AT.CLAIM_CAP);
+    const speedy = off && c.per_hour >= 0.8 * AT.CLAIM_CAP * 60, lumpy = off && !speedy;
     const handled = c.status !== 'open', when = new Date(c.created_at);
     const row = el('div', { class: 'hc-row' }, el('span', { class: 'k-ring' }, pics[c.reward] ? el('img', { src: pics[c.reward], alt: '' }) : null),
       el('b', {}, c.ign + ', card no. ' + c.card_no, speedy || lumpy ? el('span', { class: 'hc-tag' }, 'Looks off') : null),
