@@ -115,6 +115,8 @@ function health(f) {
   // f.stopped: the player pressed Stop, so in the app the game wasn't lost
   // f.ended: End run was pressed, so nothing counts until New run, whatever the share is doing
   if (f.ended) return say('idle', 'Run ended', "Run ended. Press New run when you're ready for the next one");
+  // f.waiting: the app that opens to the panel (one panel step 4) looks for the game by itself and starts when it opens
+  if (!f.sharing && app && f.waiting) return say('idle', 'Waiting for MapleStory', 'Waiting for MapleStory. Reading starts by itself when the game opens');
   if (!f.sharing) return app ? (!f.hasSession ? say('idle', 'Press Start', 'Press Start to begin') : f.stopped ? say('idle', 'Stopped', 'Stopped. Press Start to carry on') : say('idle', 'Lost the game', 'Lost the game window. Press Start to carry on'))
     : f.hasSession ? say('idle', 'Stopped', 'Stopped. Press Start and pick your game window to carry on') : say('idle', 'Press Start', 'Press Start and pick your game window');
   // f.noGame: a share in a browser has gone many frames without ever finding the game's bar, so it is most likely the wrong window
@@ -609,6 +611,8 @@ function mount(root, deps) {
         SP.moreBtn = el('button', { type: 'button', class: 'g-more k-sq', title: 'Show more', 'aria-label': 'Show more', 'aria-expanded': 'false', onclick: () => toggleOpen() }, lineIcon('down')),
         layWrap,
         SP.gear = el('button', { type: 'button', class: 'g-gear k-sq', title: 'Settings', 'aria-label': 'Settings', 'aria-pressed': 'false', onclick: () => toggleSettings() }, lineIcon('gear')),
+        // one panel step 4: the app's panel shrinks to a button (setMini). The site's pop-out can't be that small
+        app ? el('button', { type: 'button', class: 'g-shrink k-sq', title: 'Shrink to a button', 'aria-label': 'Shrink to a button', onclick: () => setMini(true) }, lineIcon('min')) : null,
         // the app's overlay has no frame: ✕ closes just it and brings the main window up, the session goes on (Show the
         // overlay brings it back). The site's pop-out has the browser's own ✕
         app ? el('button', { type: 'button', class: 'g-close g-x k-sq', title: 'Back to the main window', 'aria-label': 'Back to the main window', onclick: () => backToMain() }, lineIcon('close')) : null))),
@@ -651,6 +655,9 @@ function mount(root, deps) {
     // the Orange Mushroom in the room above the panel's top left (clipped at the glass's top edge) with its bubble: they come out with the one line worth saying (shroomLine) and never size the window
     el('span', { class: 'g-omc', 'aria-hidden': 'true' }, el('span', { class: 'g-hop' }, SP.shroom = el('i', { class: 'g-om' }))),
     SP.bubble = el('div', { class: 'g-bub', role: 'status' }),
+    // the button the app's panel shrinks to (one panel step 4): the mushroom and the light's colour on a glass square, a click brings the panel back
+    app ? el('button', { type: 'button', class: 'g-minib', title: 'Open the panel', 'aria-label': 'Open the panel', onclick: () => setMini(false) },
+      el('i', { class: 'g-om', 'aria-hidden': 'true' }), el('i', { class: 'g-dot', 'aria-hidden': 'true' })) : null,
     // Party power's tab on the Tile's right side, level with EXP an hour, only in a party (renderPower). Tile only: the window is
     // its width wider (the overlay's side())
     SP.ptab = el('div', { class: 'g-ptab', role: 'status', hidden: '' }, SP.ptabL = el('span', { class: 'g-ptl' }), SP.ptabS = el('span', { class: 'g-pts' }),
@@ -695,6 +702,13 @@ function mount(root, deps) {
     if (popOpenNow && secPick === 'home') homeAsk();
   }
   syncOpen();
+  // the button (one panel step 4, the app only): the panel shrinks to it and comes back the way it was, its top right corner
+  // staying put both ways. Kept in memory only, like ▾
+  const MINI = 44;
+  function setMini(on) {
+    strip.classList.toggle('g-mini', on);
+    overlay.fit(true);
+  }
   // the section showing: the one picked, or Run while Party is picked out of a party (the pick is kept for the next party)
   function syncSec() {
     const k = secPick === 'party' && SP.secB.party.hidden ? 'run' : secPick;
@@ -740,6 +754,8 @@ function mount(root, deps) {
     font: () => FONT * scale / 100,
     wide: () => { const was = strip.dataset.open; strip.dataset.open = '1'; return () => { strip.dataset.open = was; }; },
     hide: () => [SP.l3, SP.upd, strip.dataset.layout === 'column' && SP.lamp], alert: () => SP.l3,
+    // the button: a 44 px square, wider by the bubble while the mushroom says something (its lines go out to the square's left)
+    mini: () => strip.classList.contains('g-mini') ? [MINI + (strip.classList.contains('g-out') ? Math.ceil(SP.bubble.scrollWidth) + 6 : 0), MINI] : null,
     // the window closed (Settings with it, if it was open); the share and the session go on
     onClose: () => { SP.gear.setAttribute('aria-pressed', 'false'); showPop(); popGone.slice().forEach(cb => { try { cb(); } catch (e) { setTimeout(() => { throw e; }); } }); },
     // the app's Settings window closed by itself, as its × does
@@ -941,14 +957,14 @@ function mount(root, deps) {
   // (setLoot), and render() hands it the state while it's open, so the two places always agree
   let settings = null, pageSet = null;
   const userNow = () => { const s = deps.session && deps.session(); return s ? { name: s.user_name, avatar: s.avatar || null } : null; };
-  const settingsState = () => ({ layout, loot: lootOn, mapId, user: userNow(), see, scale, onTop: prefs.onTop, pass: prefs.pass });
+  const settingsState = () => ({ layout, loot: lootOn, byPerson, mapId, user: userNow(), see, scale, onTop: prefs.onTop, pass: prefs.pass });
   // (g-pass on the panel: the app passes clicks through to the game, so ⇆'s row of layouts waits for the mouse on ⇆, and
   // the panel rests see-through even with the mouse on it)
   const syncSettings = () => { strip.classList.toggle('g-pass', !!app && prefs.pass); overlay.solid(); if (settings && overlay.settingsOpen()) settings.update(settingsState()); if (pageSet) pageSet.update(settingsState()); };
   const siteLink = hash => location.origin + location.pathname + hash;
   const buildSettings = extra => window.GrindSettings.build(Object.assign({ el, app, layouts: ORDER,
-    onLayout: l => setLayout(l), onLoot: on => setLoot(on), onSignIn: () => signIn(), onSignOut: () => signOut(),
-    onProfile: () => openProfile(), onReport: deps.report ? () => toggleReport() : null, links: { builds: siteLink('#builds') }, onClose: () => closeSettings(),
+    onLayout: l => setLayout(l), onLoot: on => setLoot(on), onByPerson: on => setByPerson(on), onSignIn: () => signIn(), onSignOut: () => signOut(),
+    onProfile: () => openProfile(), onFull: app ? () => app.showMain() : null, onReport: deps.report ? () => toggleReport() : null, links: { builds: siteLink('#builds') }, onClose: () => closeSettings(),
     onSee: v => setSee(v), onSize: v => setScale(v), onTop: on => setPref('onTop', 'setOnTop', on), onPass: on => setPref('pass', 'setClickThrough', on),
     chat: chat ? { onRemove: () => chat.removeFiles(), credits: e => chat.credits(e) } : null }, extra));
   // the browser's Settings on the page (the gear in the bar), where More's blocks open. The floating Report a problem button
@@ -1372,6 +1388,7 @@ function mount(root, deps) {
     }
     guard('the map', () => followMap(src, S, h));
     guard('the buffs', () => { if (st.buffsReady && session) GS().add(session, { t: Date.now(), buffs: S.readBuffs(src) }); });
+    guard('by person', () => readPerson(src, S));
     const reading = { t: Date.now(), exp: exp.ok ? exp.exp : null, pct: exp.ok ? exp.pct : null, level: null, counts: [], party: null, map: st.mapHere };
     if (exp.est) reading.est = true;
     if (st.m) {
@@ -1751,6 +1768,8 @@ function mount(root, deps) {
       else {
         const stopped = session ? 'Stopped. This session is kept, press Start to carry on.' : "Stopped. Press Start when you're ready.";
         if (app) setStatus(why === 'denied' || why === 'failed' ? LOST : stopped);
+        // the app that opens to the panel: a share that won't start isn't tried again by itself, the big window comes up to say so
+        if (AUTO && (why === 'denied' || why === 'failed')) { autoOff = true; app.showMain(); }
         else setStatus(why === 'denied' ? 'Sharing was turned down. Press Start to try again.' : stopped);
         save(true);   // before anything is drawn, so a drawing bug can't take the save with it
       }
@@ -1787,6 +1806,7 @@ function mount(root, deps) {
     if (!wins.length) return notFound();
     if (shareBtn) shareWords('Start');
     setStatus('');
+    if (wins.length > 1) app.showMain();   // the big window asks which one (it may be in the tray)
     const id = wins.length > 1 ? await choose(wins) : wins[0].id;
     if (id == null) return false;
     try { await app.pickGame(id); } catch (e) { return notFound(); }
@@ -1802,6 +1822,22 @@ function mount(root, deps) {
       shareArea.append(box);
     });
   }
+  // one panel step 4 (spec 2026-12-12): an app that opens to the panel (app.panel, its big window in the tray) opens the panel at
+  // once and starts reading by itself: it looks for the game every 3 seconds while nothing reads, never after Stop, and not
+  // while the big window asks which game window. No game: the light says Waiting for MapleStory (st.waiting)
+  const AUTO = !!app && app.panel === true && !appOld;
+  let autoBusy = false, autoOff = false;
+  function autoLook() {
+    if (st.sharing || st.stopped || autoBusy || autoOff || document.getElementById('g-choose') || !shareBtn || shareBtn.hidden || shareBtn.disabled) return;
+    autoBusy = true;
+    Promise.resolve().then(() => app.findGame()).then(wins => {
+      const was = st.waiting;
+      st.waiting = !(wins && wins.length);
+      if (!st.waiting) shareBtn.click();
+      else if (!was) render();
+    }).catch(() => {}).then(() => { autoBusy = false; });
+  }
+  if (AUTO) { setTimeout(() => { if (!overlay.win()) popOut(); autoLook(); }, 0); setInterval(autoLook, 3000); }
 
   /* ----- drawing ----- */
   // a bug in one of the cards or the panel stays out of the share (a throw from a frame stops it): it goes to the console, the
@@ -1949,7 +1985,7 @@ function mount(root, deps) {
     const savedRun = !!stripView();
     const opening = lootOn && !savedRun ? GS().bagOpening(s) : null;
     const bagNow = opening && !(opening.countedT != null && Date.now() - opening.countedT >= BAG_COUNTED_MS) ? opening : null;
-    const h = lastHealth = health({ t: Date.now(), app: !!app, sharing: st.sharing, stopped: !!st.stopped, hasSession: !!s, ended: !!ended, noGame: !st.reads && (st.noLine || 0) >= NO_GAME_TICKS, exp: st.h.exp, level: st.h.level, levelNow: st.level,
+    const h = lastHealth = health({ t: Date.now(), app: !!app, waiting: !!st.waiting, sharing: st.sharing, stopped: !!st.stopped, hasSession: !!s, ended: !!ended, noGame: !st.reads && (st.noLine || 0) >= NO_GAME_TICKS, exp: st.h.exp, level: st.h.level, levelNow: st.level,
       size: st.h.size, counts: st.h.counts, potNone: st.potNone, potCount: st.potCount, slotsHidden: !!st.slotsHidden, killed: !!s && (s.gainExp > 0 || s.gainPct > 0), idle: !!s && GS().idleNow(s), timing: !!s && !GS().settled(s), cut: !!(s && s.cut && s.cut.n >= 3),
       meso: { at: s && s.meso && s.meso.last ? s.meso.last.t : null, unclear: !!(st.mesoOpen && st.mesoUnclear && !st.mesoGot) },
       loot: { on: lootOn, pictures: lootReady, started: !!(s && s.bag && s.bag.startT), rough: !!GS().CFG.ROUGH, bagOpen: !!bagNow } });
@@ -1995,7 +2031,7 @@ function mount(root, deps) {
     const lampKey = lamp.join() + (tabs ? tabs.map(x => x.tab + x.state).join() : '');
     if (SP.lampSays !== lampKey) {
       SP.lampSays = lampKey;
-      SP.lamp.className = 'g-lamp ' + lamp[0] + (quiet ? ' quiet' : ''); SP.lampT.textContent = lamp[1];
+      SP.lamp.className = 'g-lamp ' + lamp[0] + (quiet ? ' quiet' : ''); SP.lampT.textContent = lamp[1]; strip.dataset.lamp = lamp[0];
       SP.lamp.title = quiet ? lamp[1] === 'Ready to grind' ? 'Ready to grind. Reads your game about every second' : 'Grinding. Reads your game about every second' : timing ? h.nudge.text : '';
       SP.lampF.hidden = !tabs;
       SP.lampF.replaceChildren(...(tabs || []).map(({ tab, state }) => { const says = tab + (state === 'done' ? ': seen' : state === 'fix' ? ': scroll to its top and bottom' : ': not seen yet');
@@ -2096,18 +2132,94 @@ function mount(root, deps) {
     if (endChanged) overlay.fit();
   }
   // Party in the panel (one panel step 2): one block of four rows with no lines, only in a party (Rimmah, 2026-12-12: no
-  // party count and no even split here). Its word in the section row comes and goes with it
+  // party count and no even split here). Its word in the section row comes and goes with it. By person's rows (personRows)
+  // sit on top, and your own row's slice takes Your share's place
   let sPartyKey = null;
   function renderSecParty(po) {
-    const was = SP.secB.party.hidden, n = po && po.nums;
+    const was = SP.secB.party.hidden, n = po && po.nums, people = po ? personRows() : null;
     SP.secB.party.hidden = !po;
     if (was !== !po) syncSec();
     const rows = n ? [['Your share', n[0].v, ''], ['From party kills', n[1].v, ''], ['From the party', n[2].v === '·' ? '·' : n[2].v + '/hr', ''],
-      ['Party power', n[3].v + (n[3].n ? ' ' + n[3].n : ''), n[3].tone]] : [];
-    const key = JSON.stringify(rows);
+      ['Party power', n[3].v + (n[3].n ? ' ' + n[3].n : ''), n[3].tone]].slice(people ? 1 : 0) : [];
+    const key = JSON.stringify([rows, people && people.key]);
     if (key !== sPartyKey) { sPartyKey = key;
-      SP.sParty.replaceChildren(SP.sParty.firstChild, ...rows.map(([l, v, t]) => el('div', { class: 'g-srow' }, el('span', { class: 'g-kl' }, l), el('b', { class: 'g-kn' + (t ? ' ' + t : '') }, v)))); }
-    if (was !== !po) overlay.fit();
+      SP.sParty.replaceChildren(SP.sParty.firstChild, ...(people ? people.els() : []), ...rows.map(([l, v, t]) => el('div', { class: 'g-srow' }, el('span', { class: 'g-kl' }, l), el('b', { class: 'g-kn' + (t ? ' ' + t : '') }, v)))); }
+    if (was !== !po || (people && people.grew)) overlay.fit();
+  }
+
+  /* ----- By person (spec 2026-12-13-by-person): one row a party member in the Party section ----- */
+  // In a party (a bonus line in the last 2 minutes) the party list is read every few ticks: who is in it, each name as a
+  // picture (MapleScreen.readPartyList, never read as text), yours told by the name on the status bar. While some member's
+  // level isn't known the Party window is looked for too, and its rows (job, level) go to members by their name pictures,
+  // since the window and the list order them differently. Who is counted is worked out from your EXP lines alone
+  // (GrindSession.countedNow). Name pictures live here for the run only: never saved, never sent. Off in Settings: no rows,
+  // no quiet line, and neither reader runs.
+  const KEY_PERSON = 'grind.byPerson', PERSON_EVERY = 4, WIN_EVERY = 6, HINT_MS = 60000, SAME = 0.55, PARTY_MS = 120000;
+  let byPerson = store.get(KEY_PERSON) !== '0';
+  // members: [{ ink, pic, level, job }] in the list's order; me: your index in it (-1 not found); hint: when the quiet line
+  // went up (null for none); hinted: it went up already for this party; recheck: levels may be stale, look at the window again
+  // staleKey: the levels the stale line last went up for (once for them); shown: rows drawn last, to refit the window when it changes
+  const BP = { members: [], me: -1, myInk: null, at: 0, winAt: 0, hint: null, hinted: false, recheck: false, staleKey: '', shown: 0 };
+  function setByPerson(on) { byPerson = on; store.set(KEY_PERSON, on ? '' : '0'); if (!on) Object.assign(BP, { members: [], me: -1, hint: null, hinted: false }); render(); syncSettings(); }
+  // pairs of (a, b) by name, best first, each used once, at least SAME
+  function pairNames(as, bs) {
+    const S = MS(), all = [];
+    as.forEach((a, i) => bs.forEach((b, j) => { const v = S.sameName(a, b); if (v >= SAME) all.push([v, i, j]); }));
+    const out = new Map(), usedB = new Set();
+    for (const [, i, j] of all.sort((p, q) => q[0] - p[0])) if (!out.has(i) && !usedB.has(j)) { out.set(i, j); usedB.add(j); }
+    return out;
+  }
+  function readPerson(src, S) {
+    const K = session && session.kills;
+    if (!byPerson || !st.m || !st.line || !K || K.lastBonusT == null || Date.now() - K.lastBonusT > PARTY_MS || st.ticks < BP.at) return;
+    BP.at = st.ticks + PERSON_EVERY;
+    const rows = S.readPartyList(src, st.line, st.m);
+    if (rows.length >= 2) {   // a list hidden for a moment (a tooltip, a window over it) keeps the rows it had
+      const keep = pairNames(rows.map(r => r.name), BP.members.map(m => m.ink));
+      if (keep.size < BP.members.length / 2) BP.hinted = false;   // most of the list is new: a new party, its quiet line once more
+      BP.members = rows.map((r, i) => keep.has(i) ? Object.assign(BP.members[keep.get(i)], { ink: r.name }) : { ink: r.name, pic: S.inkPic(r.name), level: null, job: null });
+      const mine = S.readMyName(src, st.m); if (mine) BP.myInk = mine;
+      const me = pairNames([BP.myInk], BP.members.map(m => m.ink));
+      BP.me = me.has(0) ? me.get(0) : -1;
+    }
+    const others = BP.members.filter((_, i) => i !== BP.me);
+    const missing = others.some(m => !m.level);
+    if (!BP.members.length || (!missing && !BP.recheck)) { if (!missing) BP.hinted = false; return; }
+    if (!BP.hinted && BP.me >= 0) { BP.hinted = true; BP.hint = Date.now(); }
+    if (st.ticks < BP.winAt) return;
+    // looked for every few seconds while the quiet line is up, every 15 once it has gone by itself
+    BP.winAt = st.ticks + (BP.hint != null ? WIN_EVERY : 5 * WIN_EVERY);
+    const W = S.readPartyWindow(src, st.m);
+    if (!W) return;
+    const got = pairNames(W.map(r => r.name), BP.members.map(m => m.ink));
+    for (const [i, j] of got) if (W[i].level) Object.assign(BP.members[j], { level: W[i].level, job: W[i].job || BP.members[j].job });
+    BP.hint = null; BP.recheck = false;
+  }
+  // the rows for the Party section, or null (off, the list not seen, or you not found in it): { els() to build them, key, grew }
+  function personRows() {
+    if (!byPerson || BP.me < 0 || BP.members.length < 2 || !session) return null;
+    const order = [BP.me].concat(BP.members.map((_, i) => i).filter(i => i !== BP.me)), mem = order.map(i => BP.members[i]);
+    const myLv = st.level || session.level || mem[0].level;
+    const levels = [myLv].concat(mem.slice(1).map(m => m.level));
+    const c = GS().countedNow(session, levels.every(l => l > 0) ? levels : null);
+    // a sum that fits no set for a minute: levels went up, so the window is wanted again, with the quiet line once
+    if (c && c.stale && BP.staleKey !== levels.join()) { BP.staleKey = levels.join(); BP.recheck = true; BP.hint = Date.now(); }
+    if (c && !c.stale) BP.staleKey = '';
+    if (BP.hint != null && Date.now() - BP.hint > HINT_MS) BP.hint = null;
+    const pct = v => Math.round(v * 100) + '%';
+    const cells = mem.map((m, i) => {
+      const lv = i === 0 ? myLv : m.level, on = !c ? null : i === 0 ? true : c.lights ? c.lights[i] : null;
+      const slice = !c ? '' : i === 0 ? (c.share != null ? pct(c.share) : '') : c.slices && c.slices[i] ? pct(c.slices[i]) : '';
+      return { pic: m.pic, h: m.ink ? m.ink.h : 11, cls: [m.job, lv].filter(Boolean).join(' '), on, slice };
+    });
+    const hint = BP.hint != null;
+    const key = JSON.stringify([cells.map(x => [x.pic.length, x.cls, x.on, x.slice]), hint, order]);
+    const els = () => cells.map((x, i) => el('div', { class: 'g-mem' + (x.on === false ? ' out' : '') + (x.on == null ? ' unk' : '') },
+      el('span', { class: 'g-wdot', 'aria-hidden': 'true' }), el('img', { class: 'g-wname', 'data-report': 'no', src: x.pic, style: 'height:' + (x.h / 15).toFixed(2) + 'em', alt: i === 0 ? 'You' : 'Party member ' + (i + 1) }),
+      el('span', { class: 'g-wcl' }, x.cls), el('b', { class: 'g-wsl' }, x.slice), el('span', { class: 'k-sr' }, x.on === false ? 'not counted' : x.on ? 'counted' : '')))
+      .concat(hint ? [el('p', { class: 'g-whint' }, 'Open the Party window once')] : []);
+    const n = cells.length + (hint ? 1 : 0), grew = n !== BP.shown; BP.shown = n;
+    return { els, key, grew };
   }
   // the ended view's numbers: how it went in Lemons (one for showing up, up to three against your usual at this map, one when it
   // paid for itself), Mesos an hour after potions, and If you sold everything (loot at FM where its picture is one item)
@@ -2265,7 +2377,7 @@ function mount(root, deps) {
     const bn = !saved && s && GS().buffNow(s, now), buff = bn ? { kind: bn.kind, name: bn.id && (st.buffNames || {})[bn.id] } : null;
     const line = shroomLine(SP.tiles, saved, st.sharing ? SP.hrs : null, buff, !saved && powerWas === 'surge' && now - (st.surgeAt || 0) < SURGE_SAY);   // a level up is only near while EXP is being read
     if (line) put(SP.bubble, line);
-    if (strip.classList.contains('g-out') !== !!line) strip.classList.toggle('g-out', !!line);
+    if (strip.classList.contains('g-out') !== !!line) { strip.classList.toggle('g-out', !!line); if (strip.classList.contains('g-mini')) overlay.fit(); }
     // no map known: the spot stays empty, and how long runs on its own
     const pm = mapOfNow(s);
     const pmW = pm ? panelMap(pm) : '';
@@ -2935,6 +3047,9 @@ function mount(root, deps) {
   window.Grind.debug = { noteFrame, session: () => session, state: () => ({ reads: st.reads, ticks: st.ticks, line: st.line, m: st.m, level: st.level }),
     // the overlay, opened as Start opens it (the app's own test); resolves to whether it's open
     overlay: () => (overlay.win() ? Promise.resolve() : popOut()).then(() => !!overlay.win()), pop,
+    // By person's members as the readers would leave them: [{ ink: { w, h, a }, level, job }], me your index; hint: the quiet line up
+    setByPerson,
+    person: (list, me, hint) => { BP.members = list.map(m => Object.assign({ pic: MS().inkPic(m.ink) }, m)); BP.me = me; BP.hint = hint ? Date.now() : null; render(); },
     // End run and New run as their buttons press them; read: one reading through the reading path (a share's frame stood in for)
     endRun, newRun, ended: () => ended, read: r => takeReading(Object.assign({ counts: [] }, r), null),
     setCheck, save: () => save(true), load: row => { viewing = GS().fromRow(row, eatCfg()); render(); setFold('g-detail', true); }, capture: () => capture, mesoLine, lootReady: () => lootReady,

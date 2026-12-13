@@ -244,6 +244,7 @@ function load(pics) {
   for (const [k, u] of Object.entries(pics.EtcIcons || {})) jobs.push(img(u).then(i => { if (i) raw.etcIcon[k] = i; }));
   for (const [k, u] of Object.entries(pics.Cursor || {})) jobs.push(img(u).then(i => { if (i) raw.cursor[k] = i; }));
   raw.mesoDigits = pics.MesoDigits || {};
+  raw.partyFont = pics.PartyFont || null; wordCache.clear();
   if (pics.Untradable) jobs.push(img(pics.Untradable).then(i => { raw.untradable = i; }));
   return Promise.all(jobs).then(() => { cache.clear(); icons = null; inv = null; etcIcons = null; slotSc = { s: 0, sc: 0 }; });
 }
@@ -744,7 +745,22 @@ function explained(d, W, t, bx, by, tol) {
 // stack like that. The longest such stack is the party (no stack, or one gauge, is 1).
 const partyArea = (line, s) => ({ x: atX(line, s) + 200 * s, y: line.y - 300 * s, w: 540 * s, h: 296 * s });
 function readParty(src, line, m) {
-  const s = m.s, a = partyArea(line, s), img = region(src, a.x, a.y, a.w, a.h), d = img.data, W = img.w;
+  const s = m.s, a = partyArea(line, s), { gauges } = gaugesIn(region(src, a.x, a.y, a.w, a.h), s);
+  // the longest stack of gauges with the same left edge, one party row apart
+  let most = gauges.length ? 1 : 0;
+  for (let i = 0; i < gauges.length; i++) {
+    let n = 1, last = gauges[i];
+    for (let j = i + 1; j < gauges.length; j++) {
+      const g = gauges[j], step = g.y0 - last.y0;
+      if (Math.abs(g.x0 - last.x0) <= 4 && step >= 14 * s && step <= 20 * s) { n++; last = g; }
+    }
+    most = Math.max(most, n);
+  }
+  return { n: Math.max(1, most), sure: true };
+}
+// the framed red gauges in a box of the frame (img from region), top to bottom, and framed(band) to test any spot
+function gaugesIn(img, s) {
+  const d = img.data, W = img.w;
   const red = (x, y) => { const k = (y * W + x) * 4; return d[k] > 150 && d[k + 1] < 90 && d[k + 2] < 90 && d[k] - d[k + 1] > 100; };
   // red runs per row, joined into bands across neighbouring rows that start at about the same x
   const bands = [], gap = Math.max(2, Math.round(1.5 * s)), minRun = 10 * s;
@@ -780,17 +796,243 @@ function readParty(src, line, m) {
     return false;
   };
   const gauges = bands.filter(b => b.y1 - b.y0 + 1 >= 2 * s && b.y1 - b.y0 + 1 <= 9 * s && framed(b)).sort((p, q) => p.y0 - q.y0);
-  // the longest stack of gauges with the same left edge, one party row apart
-  let most = gauges.length ? 1 : 0;
-  for (let i = 0; i < gauges.length; i++) {
-    let n = 1, last = gauges[i];
-    for (let j = i + 1; j < gauges.length; j++) {
-      const g = gauges[j], step = g.y0 - last.y0;
-      if (Math.abs(g.x0 - last.x0) <= 4 && step >= 14 * s && step <= 20 * s) { n++; last = g; }
-    }
-    most = Math.max(most, n);
+  return { gauges, framed };
+}
+
+/* ---------- By person (spec 2026-12-13-by-person): the party list's rows, the Party window, names as pictures ---------- */
+
+// Words in the game's windows are drawn at the client's own size and stretched like the rest, but by the client size's
+// stretch (frame height over 768, or over 720 on the Ideal UI Size, as the pickup lines), not the HUD's measured one.
+const textK = (h, s) => s && Math.abs(s - h / 720) < Math.abs(s - h / 768) ? h / 720 : h / 768;
+// game scale ink of a box of the frame: shrunk by k with smoothing, ink 0..1 = how much darker than the box's own background
+// (its median brightness), or lighter with light set, so dark words on the grey list or the white window and white ones on
+// the status bar come out alike (the list is see-through: the scene behind it is mostly lighter, so it stays out).
+function inkOf(src, x, y, w, h, k, light) {
+  const gw = Math.max(1, Math.round(w / k)), gh = Math.max(1, Math.round(h / k)), g = ctx2d(gw, gh);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(src, Math.round(x), Math.round(y), Math.round(w), Math.round(h), 0, 0, gw, gh);
+  const d = g.getImageData(0, 0, gw, gh).data, L = new Float32Array(gw * gh);
+  for (let i = 0; i < L.length; i++) L[i] = lumAt(d, i * 4);
+  const bg = Float32Array.from(L).sort()[L.length >> 1];
+  // full ink at the letters' own strength: the 85th percentile of the pixels well off the background (a grey name is
+  // faint, and one dark speck of a compressed share mustn't set the scale)
+  const sign = light ? 1 : -1, off = [];
+  for (const v of L) if (sign * (v - bg) > 12) off.push(sign * (v - bg));
+  off.sort((p, q) => p - q);
+  const span = Math.max(30, off.length ? off[Math.floor(off.length * 0.85)] : 0), a = new Float32Array(gw * gh);
+  for (let i = 0; i < L.length; i++) a[i] = Math.max(0, Math.min(1, sign * (L[i] - bg) / span));
+  return { w: gw, h: gh, a };
+}
+// an ink cut to its inked rows and columns (ink over 0.5: a compressed share leaves faint specks round the letters), or null for none
+function trimInk(I) {
+  let x0 = I.w, x1 = -1, y0 = I.h, y1 = -1;
+  for (let y = 0; y < I.h; y++) for (let x = 0; x < I.w; x++) if (I.a[y * I.w + x] > 0.5) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) return null;
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, a = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a[y * w + x] = I.a[(y + y0) * I.w + x + x0];
+  return { w, h, a };
+}
+// normalized correlation of T laid on A at (ox, oy), over A's whole area plus whatever of T hangs off it (zeros elsewhere),
+// so ink missing from either side counts against
+function nccAt(A, T, ox, oy) {
+  const x0 = Math.min(0, ox), y0 = Math.min(0, oy), x1 = Math.max(A.w, ox + T.w), y1 = Math.max(A.h, oy + T.h), n = (x1 - x0) * (y1 - y0);
+  let sa = 0, st = 0, saa = 0, stt = 0, sat = 0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const u = x >= 0 && y >= 0 && x < A.w && y < A.h ? A.a[y * A.w + x] : 0, tx = x - ox, ty = y - oy;
+    const v = tx >= 0 && ty >= 0 && tx < T.w && ty < T.h ? T.a[ty * T.w + tx] : 0;
+    sa += u; st += v; saa += u * u; stt += v * v; sat += u * v;
   }
-  return { n: Math.max(1, most), sure: true };
+  const va = saa - sa * sa / n, vt = stt - st * st / n;
+  return va > 0 && vt > 0 ? (sat - sa * st / n) / Math.sqrt(va * vt) : 0;
+}
+function bestAt(A, T, dx, dy) {
+  let best = -1;
+  for (let oy = -dy; oy <= dy; oy++) for (let ox = -dx; ox <= dx; ox++) best = Math.max(best, nccAt(A, T, ox, oy));
+  return best;
+}
+// two names as pictures (trimmed inks at game scale): 0..1, the same name drawn in the list, the window or the status bar
+// scores ~0.65 and up (1 on clean frames; a compressed share speckles the edges), another name under 0.45. Widths more than 8
+// game px apart (a grey name loses a faint letter now and then) are another name
+function sameName(a, b) {
+  if (!a || !b || Math.abs(a.w - b.w) > 8) return 0;
+  return bestAt(a, b, 3, 2);
+}
+// a word laid out as the client does it: each letter's one bit picture (PartyFont) a whole pixel advance after the last
+const wordCache = new Map();
+function wordInk(text) {
+  if (wordCache.has(text)) return wordCache.get(text);
+  const F = raw.partyFont; if (!F) return null;
+  let w = 0; for (const ch of text) w += (F.glyphs[ch] || F.glyphs['?']).adv;
+  const a = new Float32Array(Math.max(1, w) * F.h); let x = 0;
+  for (const ch of text) {
+    const G = F.glyphs[ch] || F.glyphs['?'];
+    G.rows.forEach((r, y) => { for (let i = 0; i < r.length; i++) if (r[i] === '1' && x + G.dx + i < w) a[y * w + x + G.dx + i] = 1; });
+    x += G.adv;
+  }
+  const out = trimInk({ w: Math.max(1, w), h: F.h, a });
+  wordCache.set(text, out); return out;
+}
+// a word laid on a cell the way the game might have spaced it: the client's whole pixel advances can differ by one from
+// the font's, so each letter after the first may sit a pixel left or right of where the last one ended (whichever covers
+// the cell's ink best), at each of a few starting spots; the score is the whole word's correlation, as nccAt
+function wordFit(cell, text) {
+  const F = raw.partyFont; if (!F) return -1;
+  // the cell is cut to its ink, so the word's top row (its tallest letter's) sits on the cell's top
+  let top0 = F.h; for (const ch of text) { const G = F.glyphs[ch] || F.glyphs['?']; const r = G.rows.findIndex(q => q.includes('1')); if (r >= 0) top0 = Math.min(top0, r); }
+  let best = -1;
+  for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) {
+    const a = new Float32Array(cell.w * cell.h); let x = ox, first = true;
+    for (const ch of text) {
+      const G = F.glyphs[ch] || F.glyphs['?'];
+      let pick = 0, top = -Infinity;
+      for (const dx of first ? [0] : [-1, 0, 1]) {
+        let v = 0;
+        G.rows.forEach((r, y) => { const cy = y - top0 + oy; if (cy < 0 || cy >= cell.h) { if (r.includes('1')) v -= r.split('1').length - 1; return; }
+          for (let i = 0; i < r.length; i++) if (r[i] === '1') { const cx = x + dx + G.dx + i; v += cx >= 0 && cx < cell.w ? cell.a[cy * cell.w + cx] - 0.5 : -0.5; } });
+        if (v > top) { top = v; pick = dx; }
+      }
+      x += pick;
+      G.rows.forEach((r, y) => { const cy = y - top0 + oy; if (cy < 0 || cy >= cell.h) return; for (let i = 0; i < r.length; i++) if (r[i] === '1') { const cx = x + G.dx + i; if (cx >= 0 && cx < cell.w) a[cy * cell.w + cx] = 1; } });
+      x += G.adv; first = false;
+    }
+    best = Math.max(best, nccAt(cell, { w: cell.w, h: cell.h, a }, 0, 0));
+  }
+  return best;
+}
+// a cell's ink against a closed list of words: the best and how far ahead of the runner up, or null under 0.6
+function wordOf(cell, words) {
+  if (!cell) return null;
+  let best = null, second = -1;
+  for (const word of words) {
+    const T = wordInk(word); if (!T || Math.abs(T.w - cell.w) > 4) continue;
+    const v = wordFit(cell, word);
+    if (!best || v > best.score) { second = best ? best.score : second; best = { word, score: v }; } else second = Math.max(second, v);
+  }
+  return best && best.score >= 0.6 && best.score - second >= 0.04 ? best : null;
+}
+// a name's ink as a picture for the panel: the letters in a light colour on nothing, at twice game scale
+function inkPic(I, rgb = '238,240,232') {
+  if (!I) return '';
+  const [r, g, b] = rgb.split(',').map(Number), c = ctx2d(I.w, I.h), id = c.createImageData(I.w, I.h);
+  for (let i = 0; i < I.w * I.h; i++) { id.data[i * 4] = r; id.data[i * 4 + 1] = g; id.data[i * 4 + 2] = b; id.data[i * 4 + 3] = Math.round(255 * I.a[i]); }
+  c.putImageData(id, 0, 0);
+  return c.canvas.toDataURL('image/png');
+}
+
+// The party list, wherever it was dragged above the status bar: its rows top to bottom as { name (trimmed ink) }, or []
+// when no list shows. A grey name says nothing about who is counted (both 2026-12-13 recordings counted grey members). Found from its framed red gauges: the longest
+// walk, from any one gauge, up and down one row at a time, taking a red gauge or an empty framed one (a member offline has
+// no red at all). Each name sits left of its gauge.
+// Where the gauges were last found (frame x) is looked at first, a narrow strip; the whole width only when that finds none
+let listX = null;
+function readPartyList(src, line, m) {
+  const s = m.s, { w: FW, h: FH } = sizeOf(src), k = textK(FH, s), y0 = Math.max(0, line.y - 420 * s), h = Math.min(436 * s, FH);
+  let img = null, found = null;
+  if (listX != null) { img = region(src, listX - 30 * s, y0, 120 * s, h); found = gaugesIn(img, s); }
+  if (!found || !found.gauges.length) { img = region(src, 0, y0, FW, h); found = gaugesIn(img, s); }
+  const { gauges, framed } = found;
+  if (!gauges.length) { listX = null; return []; }
+  // one row's step, from neighbouring gauges (18 game px before any pair shows)
+  const steps = [];
+  for (let i = 0; i < gauges.length; i++) for (let j = i + 1; j < gauges.length; j++) {
+    const d = gauges[j].y0 - gauges[i].y0; if (Math.abs(gauges[j].x0 - gauges[i].x0) <= 4 && d >= 14 * s && d <= 20 * s) steps.push(d);
+  }
+  const step = steps.length ? steps.sort((p, q) => p - q)[steps.length >> 1] : 18.1 * s;
+  const redAt = (g0, n) => { const y0 = Math.round(g0.y0 + n * step); return gauges.find(g => Math.abs(g.x0 - g0.x0) <= 4 && Math.abs(g.y0 - y0) <= 3); };
+  const at = (g0, n) => {
+    const red = redAt(g0, n); if (red) return red;
+    const y0 = Math.round(g0.y0 + n * step), b = { x0: g0.x0, y0, y1: y0 + (g0.y1 - g0.y0) };
+    if (b.y0 < 0 || b.y1 >= img.h) return null;
+    // an empty gauge: its frame, or (in a small window, where the frame blurs) a red one a row further on
+    return framed(b) || redAt(g0, n + Math.sign(n)) ? b : null;
+  };
+  let rows = [];
+  for (const g of gauges) {
+    const walk = [g];
+    for (let n = -1; walk.length < 6; n--) { const r = at(g, n); if (!r) break; walk.unshift(r); }
+    for (let n = 1; walk.length < 6; n++) { const r = at(g, n); if (!r) break; walk.push(r); }
+    if (walk.length > rows.length) rows = walk;
+  }
+  listX = img.x + rows[0].x0;
+  return rows.map(g => {
+    const yc = img.y + (g.y0 + g.y1) / 2, I = inkOf(src, img.x + g.x0 - 73 * k, yc - 8 * k, 70 * k, 16 * k, k);
+    return { name: trimInk(I) };
+  });
+}
+// your own name on the status bar, right of the level (readLevel finds it first): to tell your row in the party list
+function readMyName(src, m) {
+  if (m.lx == null) return null;
+  const k = textK(sizeOf(src).h, m.s);
+  return trimInk(inkOf(src, m.lx + 34 * k, m.ly + 5 * k, 90 * k, 17 * k, k, true));
+}
+
+// The Party window (Maple Social's Party tab): each member's name (as a picture), job and level, top to bottom, or null
+// when it isn't open. Found by its PARTY LIST title bar, a solid blue band about 280 game px wide, with the grey column
+// heads under it; the rows are the bands of ink in the white list below. Job and level are matched against words put
+// together from the game's own font (PartyFont), never read freely: a cell that matches nothing comes back null.
+const JOBS = ['Beginner', 'Warrior', 'Fighter', 'Page', 'Spearman', 'Magician', 'Wizard (F/P)', 'Wizard (I/L)', 'Wizard(F/P)', 'Wizard(I/L)', 'Fire/Poison Wizard', 'Ice/Lightning Wizard', 'F/P Wizard', 'I/L Wizard', 'Cleric',
+  'Archer', 'Bowman', 'Hunter', 'Crossbowman', 'Rogue', 'Thief', 'Assassin', 'Bandit', 'Pirate', 'Brawler', 'Gunslinger', 'Crusader', 'White Knight', 'Dragon Knight', 'Priest', 'Ranger', 'Sniper', 'Hermit', 'Chief Bandit', 'Mage (F/P)', 'Mage (I/L)'];
+const LEVELS = Array.from({ length: 200 }, (_, i) => String(i + 1));
+// the PARTY LIST title band in an image ({ data, w, h }) at text stretch k: rows with a span of title blue at least 250 game
+// px long (its words and icon leave gaps of up to 70), lined up on their right end, grouped into a band 10 to 32 game px tall
+function titleBand(img, k, step) {
+  const d = img.data, FW = img.w, FH = img.h;
+  const blue = i => Math.abs(d[i] - 75) < 30 && Math.abs(d[i + 1] - 131) < 30 && Math.abs(d[i + 2] - 189) < 30;
+  let band = null, cur = null;
+  for (let y = 0; y <= FH && !band; y += step) {
+    if (y >= FH) { if (cur && cur.y1 - cur.y0 >= 10 * k && cur.y1 - cur.y0 <= 32 * k) band = cur; break; }
+    let best = null, st = -1, last = -1e9;
+    for (let x = 0; x <= FW; x++) {
+      const on = x < FW && blue((y * FW + x) * 4);
+      if (on) { if (x - last > 70 * k) st = x; last = x; }
+      if ((!on || x === FW) && st >= 0 && x - last > 70 * k) { if (last - st >= 250 * k && (!best || last - st > best.x1 - best.x)) best = { x: st, x1: last }; st = -1; }
+    }
+    if (st >= 0 && last - st >= 250 * k && (!best || last - st > best.x1 - best.x)) best = { x: st, x1: last };
+    if (best && cur && Math.abs(best.x1 - cur.x1) <= 3 * k) { cur.y1 = y; cur.x = Math.min(cur.x, best.x); }
+    else if (best) cur = { x: best.x, x1: best.x1, y0: y, y1: y };
+    else if (cur) { if (cur.y1 - cur.y0 >= 10 * k && cur.y1 - cur.y0 <= 32 * k) band = cur; cur = null; }
+  }
+  if (band) band.w = band.x1 - band.x + 1;
+  return band;
+}
+function readPartyWindow(src, m) {
+  if (!raw.partyFont) return null;
+  const { w: FW, h: FH } = sizeOf(src), k = textK(FH, m.s);
+  // looked for first on a quarter size copy (the band is solid blue, it survives), then read sharp in a box round it only:
+  // a whole 1440p frame's pixels every few seconds would load the share's tick
+  const q = 4, sw = Math.max(1, Math.round(FW / q)), sh = Math.max(1, Math.round(FH / q)), g = ctx2d(sw, sh);
+  g.imageSmoothingEnabled = true; g.drawImage(src, 0, 0, sw, sh);
+  const small = titleBand({ data: g.getImageData(0, 0, sw, sh).data, w: sw, h: sh }, k / q, 1);
+  if (!small) return null;
+  const img = region(src, small.x * q - 12, small.y0 * q - 12, small.w * q + 24, (small.y1 - small.y0 + 1) * q + 24 + 40 * k), d = img.data, IW = img.w;
+  const b0 = titleBand(img, k, 1);
+  if (!b0) return null;
+  const band = { x: img.x + b0.x, w: b0.w, y1: b0.y1 };   // y1 stays in img's rows for the walk down
+  // the grey heads under the band, then the white list: its top is the first white row under them
+  const lum = (x, y) => lumAt(d, (y * IW + x) * 4), mx = Math.round(b0.x + 60 * k);
+  const head = y => { const v = lum(mx, y); return v >= 195 && v <= 232; }, lim = Math.min(img.h, band.y1 + 30 * k);
+  let y = band.y1 + 1;
+  while (y < lim && !head(y)) y++;   // the band's border
+  while (y < lim && head(y)) y++;    // the heads
+  if (y >= lim) return null;
+  const top = img.y + y;
+  // ink rows across the job and level columns, as bands of game px rows: one band a member, up to six
+  const body = inkOf(src, band.x, top, band.w, 122 * k, k), jx0 = 117, jx1 = Math.min(body.w, 278);
+  const inked = []; for (let gy = 0; gy < body.h; gy++) { let n = 0; for (let gx = jx0; gx < jx1; gx++) if (body.a[gy * body.w + gx] > 0.5) n++; inked.push(n >= 2); }
+  const bands = [];
+  for (let gy = 0; gy < body.h; gy++) {
+    if (!inked[gy]) continue;
+    const last = bands[bands.length - 1];
+    if (last && gy - last.y1 <= 2) last.y1 = gy; else bands.push({ y0: gy, y1: gy });
+  }
+  const rows = [];
+  for (const b of bands) {
+    if (b.y1 - b.y0 < 5 || rows.length >= 6) continue;
+    const yc = top + (b.y0 + b.y1) / 2 * k, cell = (x0, x1) => trimInk(inkOf(src, band.x + x0 * k, yc - 8 * k, (x1 - x0) * k, 16 * k, k));
+    const job = wordOf(cell(117, 214), JOBS), lv = wordOf(cell(220, 278), LEVELS);
+    rows.push({ name: cell(17, 114), job: job ? job.word : null, level: lv ? +lv.word : null });
+  }
+  return rows.length ? rows : null;
 }
 
 /* ---------- inventory mesos: the white box at the bottom of the inventory window, with MESOS to its right ---------- */
@@ -2472,6 +2714,6 @@ function readMap(src, frameH, opts) {
 }
 function mapHome(spot) { if (arguments.length) mapSpot = spot || null; return mapSpot; }
 
-window.MapleScreen = { expSeeds: s => (s ? (EXP_SEEDS = s) : EXP_SEEDS), loadMaps, readMap, mapHome, load, sizeOf, findExpLine, greenProbe, readExp, expGlyphs, measure, readLevel, readCounts, slotBar, readIcon, readParty, levelArea, slotArea, partyArea,
+window.MapleScreen = { expSeeds: s => (s ? (EXP_SEEDS = s) : EXP_SEEDS), loadMaps, readMap, mapHome, load, sizeOf, findExpLine, greenProbe, readExp, expGlyphs, measure, readLevel, readCounts, slotBar, readIcon, readParty, readPartyList, readPartyWindow, readMyName, sameName, inkPic, levelArea, slotArea, partyArea,
   findMesoBox, mesoHome, mesoGlyphs, readMesos, invGeometry, readInventory, loadLoot, readBag, readWorn, wornHome, readRingTip, readTip, readScroll, readShop, shopHome, loadBuffs, readBuffs, gameRect };
 })();

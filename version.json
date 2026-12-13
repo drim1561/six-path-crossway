@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-13b",
-  "note": "Open the Grind pop-out to see what you picked up and your record, and End run now sits in Run",
+  "version": "2026-12-13c",
+  "note": "Party now lists each member and who is out of the party EXP. Turn on Count my loot.",
   "past": [
+    {
+      "version": "2026-12-13b",
+      "note": "Open the Grind pop-out to see what you picked up and your record, and End run now sits in Run"
+    },
     {
       "version": "2026-12-13a",
       "note": "Open the Grind pop-out with the arrow to see Run, Party or Drops right over the game"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-10b",
       "note": "Pick a Grind map by typing its name, suggestions show as you type"
-    },
-    {
-      "version": "2026-12-10a",
-      "note": "Grind reads the new Hidden Hollow party quest map, and the app's Report a problem button works again"
     }
   ]
 }

@@ -995,7 +995,7 @@ function takeExpLines(s, t, exp, mobs) {
     if (k.e >= KILL.sizeShare) { K.recent.push(p); if (K.recent.length > KILL.window) K.recent.shift(); }
     // a small share before any size is known waits for the kills around it (splitKills)
     const size = K.recent.length ? sizeOfPct(modeOf(K.recent)) : null;
-    K.ev.push([k.t, k.e, x.amount, k.w, p, size, size ? size + '|' + (s.level || 0) + '|' + k.set : null]); if (size) lineParty(s, k.t, size);
+    K.ev.push([k.t, k.e, x.amount, k.w, p, size, size ? size + '|' + (s.level || 0) + '|' + k.set : null, (s.level || 0) + '|' + k.set]); if (size) lineParty(s, k.t, size);
   }
 }
 // The floor (0.8 x your level / eligible levels) is the share of a kill you did no damage to, over the monster's EXP; your
@@ -1102,6 +1102,59 @@ function partyPower(s, keptMinutes) {
   const hr = (xs, k) => xs.reduce((a, x) => a + x[k], 0) / xs.length * 60;
   const n = hr(now, 'p'), u = hr(base, 'p'), r = (n - u) / hr(base, 'exp');
   return { state: r >= POWER.edge ? 'surge' : r <= -POWER.edge ? 'slow' : 'steady', delta: n - u, now: n, usual: u };
+}
+
+// ---- By person (spec 2026-12-13-by-person): who is counted in the EXP split right now ----
+// Each kill line read with its bonus (s.kills.ev) is fitted: the sum S of the counted members' levels gives a line of
+// round(X x (0.8 x L / S + 0.2 if you made the kill)) for one of the map's monsters X, L your level, and its bonus is
+// 30% of it with 4 or more counted, 20% with 3, 10% with 2. With every member's level known (levels: yours first, from
+// the Party window) the sums tried are those of the sets of members that have you in them, and the tier must match the
+// set; else every sum from your level up. A line no sum fits (a kill you hit part of, a partial pool) is passed over.
+// The sums every line since the last change agrees with are kept (run); a line that agrees with none of them changes it
+// only when the next fitting line agrees with that one too (the first too), so one odd line never moves it. Lights: the set whose sum is
+// in run, the one showing kept while it still fits, else the nearest to it (fewest members switched, then the most
+// counted). No lines: everything holds. Worked out a line at a time and kept per run (WeakMap, never saved).
+const WHO = { staleMs: 60000, maxSum: 1300 };
+const whoCache = new WeakMap();
+const tierOf = n => n >= 4 ? 30 : n === 3 ? 20 : n === 2 ? 10 : 0;
+function countedNow(s, levels) {
+  const K = s.kills, ev = (K && K.ev) || [], known = !!levels && levels.length > 1 && levels.every(l => l > 0);
+  const key = known ? levels.join(',') : '', sets = [];
+  if (known) for (let m = 1; m < 1 << levels.length; m += 2) {   // bit 0 is you, always in
+    let sum = 0, n = 0; for (let i = 0; i < levels.length; i++) if (m & (1 << i)) { sum += levels[i]; n++; }
+    sets.push({ m, sum, n });
+  }
+  let W = whoCache.get(s);
+  if (!W || W.key !== key || W.done > ev.length) { W = { key, done: 0, run: null, pend: null, lights: null, lastT: null, fitT: null, missT: null }; whoCache.set(s, W); }
+  for (; W.done < ev.length; W.done++) {
+    // the level and monsters: the line's own (kept since 2026-12-13), or its segment's for one read before that
+    const [t, e, b, white, , , seg, lm] = ev[W.done], at = lm || (seg && seg.split('|').slice(1).join('|'));
+    if (b == null || !at || !(e > 0)) continue;
+    const parts = at.split('|'), L = +parts[0], mobs = parts[1].split(',').filter(Boolean).map(Number);
+    if (!(L > 0) || !mobs.length) continue;
+    const fits = S => mobs.some(X => Math.round(X * (0.8 * L / S + (white ? 0.2 : 0))) === e);
+    let cand;
+    if (known) cand = [...new Set(sets.filter(q => Math.abs(b - e * tierOf(q.n) / 100) <= 1 && fits(q.sum)).map(q => q.sum))];
+    else { cand = []; for (let S = L; S <= WHO.maxSum; S++) if (fits(S)) cand.push(S); }
+    W.lastT = t;
+    if (!cand.length) { if (W.missT == null) W.missT = t; continue; }
+    W.fitT = t; W.missT = null;
+    const both = W.run ? W.run.filter(x => cand.includes(x)) : [];
+    if (both.length) { W.run = both; W.pend = null; }
+    else if (W.pend && W.pend.some(x => cand.includes(x))) { W.run = W.pend.filter(x => cand.includes(x)); W.pend = null; }
+    else W.pend = cand;
+    if (known && W.run) {
+      const ok = sets.filter(q => W.run.includes(q.sum)), cur = W.lights;
+      const bits = m => { let n = 0; for (; m; m &= m - 1) n++; return n; };
+      if (!(cur != null && ok.some(q => q.m === cur))) W.lights = ok.length ? ok.sort((p, q) => bits(p.m ^ (cur || 1)) - bits(q.m ^ (cur || 1)) || q.n - p.n)[0].m : cur;
+    }
+  }
+  if (!W.run) return null;
+  const sum = known && W.lights != null ? sets.find(q => q.m === W.lights).sum : W.run[W.run.length >> 1];
+  const lights = known && W.lights != null ? levels.map((_, i) => !!(W.lights & (1 << i))) : null;
+  const L = levels && levels[0] > 0 ? levels[0] : s.level;
+  return { sum, share: L > 0 ? L / sum : null, lights, slices: lights ? levels.map((l, i) => lights[i] ? l / sum : null) : null,
+    stale: known && W.missT != null && W.lastT - W.missT >= WHO.staleMs };
 }
 
 // ---- buff lines: the buff row in the game's top right corner (MapleScreen.readBuffs), for the mushroom ----
@@ -1719,5 +1772,5 @@ function smoothPath(ys, w, h, lo, hi) {
   }
   return { d, end: P[P.length - 1], y };
 }
-window.GrindSession = { CFG, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, expHrLine, smoothPath };
+window.GrindSession = { CFG, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath };
 })();

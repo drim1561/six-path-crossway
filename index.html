@@ -1979,6 +1979,16 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip .g-srow { display: flex; align-items: baseline; justify-content: space-between; gap: .75em; padding: .25em 0; }
 .g-strip .g-srow .g-kl { font: 400 .8125em/1.25 var(--font-body); color: var(--muted); }
 .g-strip .g-srow .g-kn { font-size: 1.125em; line-height: 1.2; white-space: nowrap; }
+/* By person (spec 2026-12-13-by-person): a light, the name as the game drew it, class and level, the slice. Not counted: the
+   row dims and the light goes hollow (shape and brightness, not colour alone); not known yet: hollow at full strength */
+.g-strip .g-mem { display: grid; grid-template-columns: .5em 5em minmax(0, 1fr) auto; gap: .5em; align-items: center; min-height: 1.5em; padding: .15em 0; transition: opacity .25s; }
+.g-strip .g-mem.out { opacity: .5; }
+.g-strip .g-wdot { width: .5em; height: .5em; border-radius: 50%; background: var(--lime); }
+.g-strip .g-mem.out .g-wdot, .g-strip .g-mem.unk .g-wdot { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.g-strip .g-wname { justify-self: start; max-width: 100%; object-fit: contain; object-position: left center; image-rendering: pixelated; }   /* its height: the name's own, a game px to 1/15 em (grind.js) */
+.g-strip .g-wcl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125em; color: var(--muted); }
+.g-strip .g-wsl { font-size: .875em; font-weight: 600; white-space: nowrap; }
+.g-strip .g-whint { margin: 0; padding: .25em 0 .1em; font-size: .8125em; color: var(--muted); }
 .g-strip .g-mobrow { display: flex; flex-wrap: wrap; gap: .3em; padding: .3em 0; }
 .g-strip .g-mchip { margin: 0; padding: .2em .6em; border: 1px solid var(--g-line); border-radius: var(--r-pill); background: none; color: var(--muted); font: 500 .75em/1.3 var(--font-body); cursor: pointer; }
 .g-strip .g-mchip[aria-pressed="true"] { border-color: var(--lime); color: var(--ink); }
@@ -3431,7 +3441,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-13b',
+  version: '2026-12-13c',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
