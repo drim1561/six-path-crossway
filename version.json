@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-12b",
-  "note": "Home is six windows in two columns, so it all fits on one screen",
+  "version": "2026-12-13a",
+  "note": "Open the Grind pop-out with the arrow to see Run, Party or Drops right over the game",
   "past": [
+    {
+      "version": "2026-12-12b",
+      "note": "Home is six windows in two columns, so it all fits on one screen"
+    },
     {
       "version": "2026-12-12a",
       "note": "Home opens on your character from ClassicRank: picture, level, ranks, up to three characters"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-08d",
       "note": "Your Path now says if your next gear set is worth buying or if you should wait"
-    },
-    {
-      "version": "2026-12-08c",
-      "note": "The run rating now says where its Lemons came from"
     }
   ]
 }

@@ -544,6 +544,10 @@ function mount(root, deps) {
     return P;
   };
   SP.pots = [potTile(), potTile()];
+  // the sections ▾ opens to (one panel step 2): the one picked is kept on the device, Run the first time; Party only in a party
+  const SECS = [['run', 'Run'], ['party', 'Party'], ['drops', 'Drops']], KEY_SEC = 'grind.popSection';
+  SP.secB = {};
+  let secPick = SECS.some(([k]) => k === store.get(KEY_SEC)) ? store.get(KEY_SEC) : 'run';
   // ⇆ Layout: a click flips to the other layout (Rimmah, 2026-12-01, now that there are two). Hovering it still shows the three layouts as pictures with their
   // names, the one showing lit. It opens a moment after the mouse arrives, so
   // passing over ⇆ on the way to ⚙ doesn't flash it, and shuts a moment after the mouse leaves, so the way over to the
@@ -626,11 +630,17 @@ function mount(root, deps) {
       // Profit and Mesos per 1% over its three parts, then Kills a minute (the 5m 10m run switch and Start fresh left)
       kTile('lv', 'Level in'), kTile('profit', 'Mesos/hr'),
       hid(kTile('mhr', 'Mesos/hr')), hid(kTile('sold', 'If you sold everything')),
+      // one panel step 2 (spec 2026-12-12-one-panel): ▾ opens the section row and the one section picked, Tile only. Run is
+      // today's open rows (.g-grid, as they were), Party and Drops are the big page's numbers (renderSecParty, renderSecDrops)
+      SP.secRow = el('div', { class: 'g-secrow', role: 'group', 'aria-label': 'Sections' }, ...SECS.map(([k, w]) => SP.secB[k] = el('button', { type: 'button', class: 'g-secb', 'aria-pressed': 'false', onclick: () => pickSec(k) }, w))),
+      SP.sec = el('div', { class: 'g-sec' },
       SP.grid = el('div', { class: 'g-grid' }, hid(kTile('gain', 'EXP gained')), hid(kTile('ksf', 'Kills so far')), hid(perTile()),
         kTile('ptot', 'Profit'), kTile('phr', 'Mesos per 1%'),
         SP.partsBox = el('div', { class: 'g-parts' }, ...[['pMesos', 'Mesos'], ['pLoot', 'Loot'], ['pPots', 'Potions']].map(([k, w]) => el('div', { class: 'g-part' }, el('span', { class: 'g-pl' }, w), SP[k] = el('b', { class: 'g-pn' }, '·')))),
         kTile('kills', 'Kills/min'),
         SP.town = el('div', { class: 'g-town', hidden: '' })),
+        SP.sParty = el('div', { class: 'g-ssec g-sparty' }, el('h3', { class: 'g-sh' }, el('span', {}, 'Party'))),
+        SP.sDrops = el('div', { class: 'g-ssec g-sdrops' })),
       SP.tilesBox = el('div', { class: 'g-tiles' }, SP.pots[0].box, SP.quip = el('div', { class: 'g-quip', hidden: '' }, SP.quipB = el('b', {}), SP.quipS = el('span', {}))),
       SP.sumLink),
     SP.l3 = el('div', { class: 'g-l3 g-alert', hidden: '' }),
@@ -682,6 +692,19 @@ function mount(root, deps) {
     overlay.fit();
   }
   syncOpen();
+  // the section showing: the one picked, or Run while Party is picked out of a party (the pick is kept for the next party)
+  function syncSec() {
+    const k = secPick === 'party' && SP.secB.party.hidden ? 'run' : secPick;
+    if (strip.dataset.sec !== k) strip.dataset.sec = k;
+    for (const [s] of SECS) SP.secB[s].setAttribute('aria-pressed', String(s === k));
+  }
+  function pickSec(k) {
+    secPick = k; store.set(KEY_SEC, k);
+    syncSec(); SP.sec.scrollTop = 0;
+    overlay.fit();
+  }
+  SP.secB.party.hidden = true;   // until a party shows (renderSecParty)
+  syncSec();
   // the map and run time: Tile puts them under EXP an hour's switch (round 8), Bar in its right cell as one line under the
   // light and the icons (2026-11-24). The run buttons: Tile's foot, Bar's right cell under that line
   function placeEl() {
@@ -2032,7 +2055,9 @@ function mount(root, deps) {
     const P = s ? GS().profitOf(s, saved ? s.tLast : now) : null;
     renderMeso(P);
     // the app window's bar: the run's length beside the light and Profit an hour, the pop-out's own number (a saved run's come from endedOf)
-    if (appView && !saved) appView.live({ len: s ? fmtDur(o.mins) : '', mins: s ? o.mins : 0, profit: !s ? '' : P.perHr != null ? sgnK(P.perHr) : '·', tone: !s || !P.perHr ? '' : P.perHr > 0 ? 'pos' : 'neg', party: s ? partyOf(s, o) : null });
+    const po = s && !saved ? partyOf(s, o) : null;
+    if (appView && !saved) appView.live({ len: s ? fmtDur(o.mins) : '', mins: s ? o.mins : 0, profit: !s ? '' : P.perHr != null ? sgnK(P.perHr) : '·', tone: !s || !P.perHr ? '' : P.perHr > 0 ? 'pos' : 'neg', party: po });
+    renderSecParty(po);
     // Kills a minute (opened): EXP an hour's number, over the map's average EXP a kill. No map known, no average: a dot. A saved run has no window
     const avg = s ? avgExp(mapOfNow(s)) : null, kp = !saved && avg ? killsPerMin(ep.value, avg) : null;
     show(SP.killsBox, !saved && !isEnd);
@@ -2060,6 +2085,20 @@ function mount(root, deps) {
     show(SP.profitBox, !isEnd);
     renderEnded(isEnd ? stats : null);
     if (endChanged) overlay.fit();
+  }
+  // Party in the panel (one panel step 2): one block of four rows with no lines, only in a party (Rimmah, 2026-12-12: no
+  // party count and no even split here). Its word in the section row comes and goes with it
+  let sPartyKey = null;
+  function renderSecParty(po) {
+    const was = SP.secB.party.hidden, n = po && po.nums;
+    SP.secB.party.hidden = !po;
+    if (was !== !po) syncSec();
+    const rows = n ? [['Your share', n[0].v, ''], ['From party kills', n[1].v, ''], ['From the party', n[2].v === '·' ? '·' : n[2].v + '/hr', ''],
+      ['Party power', n[3].v + (n[3].n ? ' ' + n[3].n : ''), n[3].tone]] : [];
+    const key = JSON.stringify(rows);
+    if (key !== sPartyKey) { sPartyKey = key;
+      SP.sParty.replaceChildren(SP.sParty.firstChild, ...rows.map(([l, v, t]) => el('div', { class: 'g-srow' }, el('span', { class: 'g-kl' }, l), el('b', { class: 'g-kn' + (t ? ' ' + t : '') }, v)))); }
+    if (was !== !po) overlay.fit();
   }
   // the ended view's numbers: how it went in Lemons (one for showing up, up to three against your usual at this map, one when it
   // paid for itself), Mesos an hour after potions, and If you sold everything (loot at FM where its picture is one item)
@@ -2361,7 +2400,7 @@ function mount(root, deps) {
   function partyOf(s, o) {
     const so = shareOf(s); if (!so) return null;
     const f = partyMemo.P.fromParty, pw = partyPowerOf(s, false);
-    const power = pw ? { v: pw.state === 'surge' ? '▲ Surging' : pw.state === 'slow' ? '▼ Slowing' : 'Steady', tone: pw.state === 'surge' ? 'pos' : pw.state === 'slow' ? 'neg' : '',
+    const power = pw ? { v: pw.state === 'surge' ? '▲ Surging' : pw.state === 'slow' ? '▼ Slowing' : 'Steady', tone: pw.state === 'surge' ? 'pos' : pw.state === 'slow' ? 'neg' : '', n: pw.state === 'steady' ? '' : sgnK(pw.delta),
       label: sgnK(pw.delta) + ' an hour ' + (pw.delta < 0 ? 'under' : 'over') + ' your usual here' }
       : { v: '·', label: keptMinutesHere(s).length ? 'Party power needs a few more minutes' : 'Party power needs a run here to compare' };
     return { head: 'A party of ' + so.size, folded: 'Your share ' + so.you, nums: [
@@ -2699,9 +2738,35 @@ function mount(root, deps) {
      
       mobs: mapMobs, mobIds: mapMobs.map(m => m.id), D: drops, sprites: mobSprites, L: lootIdx, cls: classId, level: levelNow(),
       noMap: !mapId, lemon: pictures.Icons[LEMON_IDS[0]] || null });
+    const log = PICKUPS && session && !viewing ? GS().logOf(session) : null;
+    renderSecDrops(log);
     if (appView) appView.update({ session: !!session, sharing: st.sharing, noMap: !mapId, mobs: mapMobs, D: drops, cls: classId, level: levelNow(), lootOn,
-      log: PICKUPS && session && !viewing ? GS().logOf(session) : null, total: session && !viewing ? lootTotal : null,
+      log, total: session && !viewing ? lootTotal : null,
       ended: viewing ? endedOf(viewing) : ended && !session ? { empty: true, onNew: startNew } : null });
+  }
+  // Drops in the panel (one panel step 2): the page's Drops here at panel width with the NPC column left out. Monster chips when
+  // more than one lives here, then Item, Got and FM for the one picked; five rows, then Show more (the part scrolls past 20em)
+  let sDropsKey = null, sMob = null, sMore = false, sLog = null;
+  function renderSecDrops(log) {
+    sLog = log;
+    const N = window.GrindNow, mobs = mapMobs, caught = log && log.rows ? new Map(log.rows.map(r => [r.id, r.count])) : null;
+    const L = drops && mobs.length ? N.dropList(mobs.map(m => m.id), drops, classId, levelNow(), caught) : null;
+    if (!mobs.some(m => m.id === sMob)) { sMob = mobs.length ? mobs[0].id : null; sMore = false; }
+    const i = mobs.findIndex(m => m.id === sMob), rows = L && i >= 0 ? L.groups[i].rows : [], mob = mobs[i];
+    const key = JSON.stringify([sMob, sMore, mobs.map(m => m.id), rows.map(r => [r.id, r.n, r.price, r.you]), !!drops, !!lootIdx, !!caught]);
+    if (key === sDropsKey) return;
+    sDropsKey = key;
+    const again = () => renderSecDrops(sLog);
+    const pic = id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null;
+    SP.sDrops.replaceChildren(...[
+      el('h3', { class: 'g-sh' }, el('span', {}, 'Drops here'), mob && rows.length ? el('small', {}, mob.name + ' · ' + (caught ? rows.filter(r => r.n > 0).length + ' of ' + rows.length + ' seen' : rows.length + ' drops')) : null),
+      mobs.length > 1 ? el('div', { class: 'g-mobrow' }, ...mobs.map(m => el('button', { type: 'button', class: 'g-mchip', 'aria-pressed': String(m.id === sMob), onclick: () => { sMob = m.id; sMore = false; SP.sec.scrollTop = 0; again(); } }, m.name))) : null,
+      !mobs.length ? el('p', { class: 'g-snote' }, 'Pick your map to see what drops here.')
+        : !rows.length ? el('p', { class: 'g-snote' }, drops ? 'No drops logged for this one yet.' : '·')
+        : window.GrindNow.table({ el, fmtK }, ['Got', 'FM'], (sMore ? rows : rows.slice(0, 5)).map(r => ({ id: r.id, src: pic(r.id), name: r.short, got: r.n,
+          fm: r.cozy ? r.price : null, cozy: r.cozy, tag: r.you ? el('span', { class: 'k-tag y' }, 'For you') : null }))),
+      rows.length > 5 && !sMore ? el('div', { class: 'g-sfoot' }, el('span', {}, '5 of ' + rows.length), el('button', { type: 'button', class: 'g-smore', onclick: () => { sMore = true; again(); } }, 'Show more')) : null].filter(Boolean));
+    if (popOpenNow && strip.dataset.sec === 'drops') overlay.fit();
   }
   const startNew = () => newRun().then(() => Object.keys(folds).forEach(id => setFold(id, false)));
   // How it went in the app: the Run summary's own numbers (renderEndSum), one row each, for the run that just ended or a saved one

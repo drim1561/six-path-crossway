@@ -1780,7 +1780,7 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-part { display: grid; justify-items: center; min-width: 0; }
 .g-pn { font-family: var(--font-num); font-size: 1.3em; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--ink); }
 /* closed: the rest (Profit's parts, EXP gained, Kills so far, Per 1%, In town) waits behind the ▾ button */
-.g-strip[data-open="0"] .g-body :is(.g-grid, .g-quip) { display: none; }
+.g-strip[data-open="0"] .g-body :is(.g-sec, .g-secrow, .g-quip) { display: none; }
 /* EXP gained, Kills so far and Per 1% left the pop-out (Grind refresh): still filled, never shown */
 .g-strip .g-k[hidden] { display: none; }
 .g-k-lv { grid-area: lv; } .g-k-profit { grid-area: profit; }
@@ -1893,7 +1893,7 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
    potions; then rows, name on the left and number on the right (Level in, Mesos an hour, opened Profit with its three parts as
    one quiet line under it, Mesos per 1%, Kills a minute), a hairline between rows; the alert; the run buttons.
    The panel itself is the grid here (.g-body steps out of the way) */
-.g-strip[data-layout="tile"] { grid-template: "top" auto "exp" auto "tiles" auto "lv" auto "profit" auto "grid" auto "alert" 1fr "runs" auto / minmax(0, 1fr); gap: 0; padding: 0; }
+.g-strip[data-layout="tile"] { grid-template: "top" auto "exp" auto "tiles" auto "lv" auto "profit" auto "secrow" auto "grid" auto "alert" 1fr "runs" auto / minmax(0, 1fr); gap: 0; padding: 0; }
 /* after End run (round 7): map and how long, the Lemons, EXP an hour, Mesos an hour, if you sold everything, the way to the
    Run summary, the run buttons */
 .g-strip[data-layout="tile"][data-ended="1"] { grid-template: "top" auto "el" auto "rate" auto "exp" auto "mhr" auto "sold" auto "link" auto "alert" 1fr "runs" auto / minmax(0, 1fr); }
@@ -1949,6 +1949,41 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 /* Bar: Profit's small line wraps inside its tile, even at its longest ("about, checked 59 min ago") */
 .g-strip[data-layout="bar"] .g-k-profit .g-ks { justify-self: stretch; contain: inline-size; white-space: normal; overflow-wrap: anywhere; }
 .g-strip[data-layout="tile"] .g-runs { grid-area: runs; padding: .75em 1em; border-top: 1px solid var(--g-line); }
+/* one panel step 2 (spec 2026-12-12-one-panel): ▾ opens the section row (Run, Party, Drops) and the one section picked under it,
+   Tile only. The section's part is at most 20em (320px at 100% size) and scrolls inside past that. Party and Drops take no
+   width of their own, so the panel's text keeps its size. Bar and the rest keep today's open rows (.g-sec steps out of the way) */
+.g-sec { display: contents; }
+.g-secrow, .g-ssec { display: none; }
+.g-strip[data-layout="tile"] .g-secrow { grid-area: secrow; display: flex; gap: .15em; padding: .4em .6em; border-top: 1px solid var(--g-line); }
+.g-strip[data-layout="tile"] .g-secb { margin: 0; padding: .3em .55em; border: 0; border-radius: var(--r-b); background: none; color: var(--muted); font: 400 .8125em/1.25 var(--font-body); cursor: pointer; }
+.g-strip[data-layout="tile"] .g-secb:hover { background-color: var(--hover); color: var(--ink); }
+.g-strip[data-layout="tile"] .g-secb[aria-pressed="true"] { color: var(--lime); font-weight: 500; }
+.g-strip[data-layout="tile"] .g-sec { grid-area: grid; display: block; max-height: 20em; overflow-y: auto; overscroll-behavior: contain; }
+.g-strip[data-layout="tile"] .g-ssec { contain: inline-size; padding: 0 1em .5em; border-top: 1px solid var(--g-line); }
+.g-strip[data-layout="tile"]:not([data-sec="run"]) .g-sec > .g-grid { display: none; }
+.g-strip[data-layout="tile"][data-sec="party"] .g-sparty, .g-strip[data-layout="tile"][data-sec="drops"] .g-sdrops { display: block; }
+.g-strip .g-sh { display: flex; justify-content: space-between; gap: .5em; margin: 0; padding: .6em 0 .15em; font: 500 .8125em/1.3 var(--font-body); color: var(--muted); }
+.g-strip .g-sh small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1em; }
+.g-strip .g-srow { display: flex; align-items: baseline; justify-content: space-between; gap: .75em; padding: .25em 0; }
+.g-strip .g-srow .g-kl { font: 400 .8125em/1.25 var(--font-body); color: var(--muted); }
+.g-strip .g-srow .g-kn { font-size: 1.125em; line-height: 1.2; white-space: nowrap; }
+.g-strip .g-mobrow { display: flex; flex-wrap: wrap; gap: .3em; padding: .3em 0; }
+.g-strip .g-mchip { margin: 0; padding: .2em .6em; border: 1px solid var(--g-line); border-radius: var(--r-pill); background: none; color: var(--muted); font: 500 .75em/1.3 var(--font-body); cursor: pointer; }
+.g-strip .g-mchip[aria-pressed="true"] { border-color: var(--lime); color: var(--ink); }
+.g-strip .g-snote { margin: 0; padding: .4em 0; font-size: .8125em; color: var(--muted); }
+.g-strip .ga-t { column-gap: .6em; font-size: .8125em; }
+.g-strip .ga-t > :is(.ga-th, .ga-tr) { padding: .3em 0; }
+.g-strip .ga-t > .ga-tr { border-top: 1px solid var(--g-line); }
+.g-strip .ga-t > .ga-th { font: 400 .9em/1.3 var(--font-body); }
+.g-strip .ga-t .g-nnm { gap: .4em; min-width: 0; font-size: 1em; }
+.g-strip .ga-t .g-nn { overflow-wrap: anywhere; font: 400 1em/1.3 var(--font-body); color: var(--ink); }
+.g-strip .ga-t .ga-pic { width: 1.5em; height: 1.5em; }
+.g-strip .ga-t .ga-pic img { max-width: 100%; max-height: 100%; }
+.g-strip .ga-t > .ga-tr > .ga-c { font: 600 1em/1.25 var(--font-num); }
+.g-strip .ga-t .k-tag { margin-left: .4em; padding: 0 .4em; font-size: .8em; line-height: 1.5; }
+.g-strip .g-sfoot { display: flex; justify-content: space-between; align-items: baseline; gap: .5em; padding: .45em 0 0; border-top: 1px solid var(--g-line); font-size: .8125em; color: var(--muted); }
+.g-strip .g-smore { margin: 0; padding: 0; border: 0; background: none; color: var(--num-big); font: inherit; cursor: pointer; }
+.g-strip .g-smore:hover { text-decoration: underline; }
 /* after End run: the map and how long up top, the Lemons with their words, EXP an hour, then rows: Mesos an hour, if you sold
    everything, and the way to the Run summary */
 .g-strip[data-layout="tile"] .g-body > .g-el { grid-area: el; justify-content: flex-start; padding: 0 1em .4em; text-align: left; }
@@ -2108,7 +2143,7 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="bar"] .g-alert > :is(button, .g-l3b) { float: none; margin-left: auto; }
 /* after End run every layout drops the live numbers: Kills a minute, Level in, Mesos an hour, the bottles, the usual and
    the opened row */
-.g-strip[data-ended="1"][data-layout] .g-body :is(.g-k-kills, .g-k-lv, .g-k-profit, .g-tiles, .g-grid, .g-chip, .g-us) { display: none; }
+.g-strip[data-ended="1"][data-layout] .g-body :is(.g-k-kills, .g-k-lv, .g-k-profit, .g-tiles, .g-sec, .g-secrow, .g-chip, .g-us) { display: none; }
 /* Settings (grind-settings.js), opened by ⚙ Settings on the top strip: under the panel inside the pop-out, which grows to
    fit it. On the glass in the site's theme (the tokens, no colors of its own): a title row on the glass, flat buttons, flat
    switches. Its sections stack as in the mockup, and sit side by side when the window is wide. Fonts as longhands, as on
@@ -3384,7 +3419,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-12b',
+  version: '2026-12-13a',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
