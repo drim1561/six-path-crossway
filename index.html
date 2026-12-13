@@ -915,6 +915,18 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #home-tabs { display: flex; flex-wrap: wrap; gap: var(--gap); }
 #home-tabs .k-btn[aria-pressed="true"] { --face: var(--lime); --face-hi: var(--lime-hi); --face-lo: var(--lime-lo); color: var(--lime-ink); }
 #home-root > .home-p { display: grid; gap: var(--gap); }
+/* Home in one pattern (2026-12-12): six blocks, each a k-win with its k-bar, in two columns so each is close to the panel's width */
+#home-p-record { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.home-col { display: grid; gap: var(--gap); align-content: start; min-width: 0; }
+.home-col > * { min-width: 0; }
+@media (max-width: 640px) { #home-p-record { grid-template-columns: minmax(0, 1fr); } }
+#home-root .k-bar h2 { margin: 0; font: inherit; }
+#home-rec:not(:has(#home-record > :not([hidden]), #home-welcome:not([hidden]))) { display: none; }
+#home-record .g-stop::before { content: none; }
+#home-record #g-alltime > .k-bar h2 { display: none; }
+#home-record #g-alltime > .k-bar { flex-wrap: wrap; row-gap: 4px; white-space: normal; }
+#view-home #home-p-eater .g-at-stamps { grid-template-columns: repeat(5, 44px); }
+#home-doors { display: flex; flex-wrap: wrap; gap: var(--gap); padding: 0 12px; }
 /* the Frequent Eater tab: the card centered in its window, then the cards you filled in the row pattern (Claims uses the same rows) */
 .g-at-eater .g-at-card { display: grid; justify-items: center; gap: 6px; text-align: center; color: var(--ink); }
 .g-at-eater .g-at-card h3 { font-size: var(--tt-l); }
@@ -929,8 +941,8 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 .hc-row > .hc-st.ok { color: var(--lime); }
 .hc-row > .hc-q { grid-column: 2 / 4; font: 400 var(--fs-sm) var(--font-body); color: var(--muted); }
 /* Home's ClassicRank card (2026-12-12): the row pattern, the photo pixelated, the level the big amber number, small print foot */
-#home-rank { display: grid; gap: 10px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
-#home-rank:not(:has(> :not([hidden]):not(:empty))) { display: none; }
+#home-rank { display: grid; gap: 10px; }
+#home-rank:not(:has(> :not(.k-bar, [hidden], :empty))) { display: none; }
 .hr-big { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; }
 .hr-big img, .hr-mini img { width: 64px; height: 64px; image-rendering: pixelated; object-fit: contain; border-radius: var(--r-card); background: var(--card); }
 .hr-nm { display: grid; min-width: 0; }
@@ -960,11 +972,13 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 .hr-one { display: grid; gap: 10px; }
 .hr-nopic { width: 64px; height: 64px; border-radius: var(--r-card); background: var(--card); }
 .hr-mini .hr-nopic { width: 48px; height: 48px; flex: none; }
-#home-welcome { margin: 0; color: var(--muted); }
-#home-boxes { padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
+#home-welcome { margin: 0; padding: 0 12px; color: var(--muted); }
+/* Boxes opened is a title row and nothing else: the name in the bar's face, the count or the sign in line on the right */
+#home-boxes { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+#home-boxes > :first-child { padding: 0 12px; white-space: nowrap; color: var(--num); font: 400 var(--tt-m)/1 var(--font-title); }
+#home-boxes > .num { padding-right: 12px; color: var(--num); font: 700 var(--fs-lg) var(--font-num); font-variant-numeric: tabular-nums; }
 #home-boxes[role=button] { cursor: pointer; }
-#home-boxes > .muted { font: 400 var(--fs-sm) var(--font-body); color: var(--muted); }
-#home-doors { display: flex; flex-wrap: wrap; gap: var(--gap); }
+#home-boxes > .muted { padding-right: 12px; font: 400 var(--fs-sm) var(--font-body); color: var(--muted); }
 /* Home's board (2026-11-29): the row pattern, the place in a small ring, your own row lit; the Potion Shop a step bigger than on Grind */
 #home-board h2 { margin: 0; font: inherit; }
 #home-board-rows { display: grid; }
@@ -980,8 +994,9 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #home-board-ign { width: 12em; max-width: 100%; min-height: 30px; padding: 0 8px; border: 2px solid var(--field-e); border-radius: var(--r-card); background: var(--card); color: var(--ink); font: 600 var(--fs-md) var(--font-body); }
 #home-board-ign:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 #home-board-err { font: 600 var(--fs-sm) var(--font-body); color: var(--ink); }
-#view-home .g-at-bill td { font-size: var(--n-m); }
+@media (max-width: 640px) { #view-home .g-at-bill td { font-size: var(--n-m); } }   /* one column: room for bigger numbers; in two columns they keep Grind's size so a big total stays on the paper */
 #view-home .g-at-bill td:first-child { font-size: var(--fs-lg); white-space: normal; }
+#home-record .g-at-tab { padding-inline: 0; }   /* the receipt takes the block's whole width */
 #view-home .g-at-bill img { height: 28px; }
 /* the receipt takes the whole column and the card goes under it, its ten stamps in a row: side by side the bigger bill ran off the paper */
 #view-home .g-at-tab { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
@@ -3031,7 +3046,13 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
 </main>
 <main id="view-home" role="tabpanel" aria-labelledby="tab-home" hidden>
   <div id="home-root">
-    <section id="home-rank" aria-label="Your character on ClassicRank">
+    <div id="home-tabs" role="group" aria-label="Rimmah's claims" hidden>
+      <button id="home-t-claims" type="button" class="k-btn sm" aria-pressed="false">Claims</button>
+    </div>
+    <div id="home-p-record" class="home-p">
+    <div class="home-col">
+    <section id="home-rank" class="k-win" aria-label="Your character on ClassicRank">
+      <div class="k-bar"><h2>Your character</h2><small class="push">ClassicRank</small></div>
       <div id="hr-card"></div>
       <div id="hr-minis"></div>
       <div id="hr-ask" hidden><label for="hr-ign">Your character on ClassicRank</label><input id="hr-ign" type="text" maxlength="12" autocomplete="off" placeholder="Character name"><button id="hr-look" type="button" class="k-btn sm">Look up</button><button id="hr-cancel" type="button" class="k-btn sm" hidden>Not now</button></div>
@@ -3040,14 +3061,14 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
       <button id="hr-add" type="button" class="linkish" hidden>Add a character</button>
       <p id="hr-world" hidden></p>
     </section>
-    <div id="home-tabs" role="group" aria-label="What Home shows" hidden>
-      <button id="home-t-record" type="button" class="k-btn sm" data-tab="record" aria-pressed="true">Your record</button>
-      <button id="home-t-eater" type="button" class="k-btn sm" data-tab="eater" aria-pressed="false" hidden>Frequent Eater</button>
-      <button id="home-t-claims" type="button" class="k-btn sm" data-tab="claims" aria-pressed="false" hidden>Claims</button>
+    <section id="home-rec" class="k-win" aria-labelledby="home-rec-h">
+      <div class="k-bar"><h2 id="home-rec-h">Your record</h2></div>
+      <div id="home-record"></div>
+      <p id="home-welcome" hidden>Your record starts with your first run.</p>
+    </section>
+    <div id="home-p-eater" hidden></div>
     </div>
-    <div id="home-p-record" class="home-p">
-    <div id="home-record"></div>
-    <p id="home-welcome" hidden>Your record starts with your first run.</p>
+    <div class="home-col">
     <section id="home-board" class="k-win" aria-labelledby="home-board-h" hidden>
       <div class="k-bar"><h2 id="home-board-h">Top eaters</h2></div>
       <div class="k-pad">
@@ -3062,14 +3083,17 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
         </div>
       </div>
     </section>
-    <div id="home-boxes" class="k-row" hidden></div>
-    <div id="home-doors">
-      <button id="home-go-grind" type="button" class="k-btn key">Grind</button>
-      <button id="home-go-recipes" type="button" class="k-btn">Recipes</button>
-      <button id="home-go-boxes" type="button" class="k-btn">NX Crates</button>
+    <section id="home-boxes" class="k-win" hidden></section>
+    <section id="home-next" class="k-win" aria-labelledby="home-next-h">
+      <div class="k-bar"><h2 id="home-next-h">Where to next</h2></div>
+      <div id="home-doors">
+        <button id="home-go-grind" type="button" class="k-btn key">Grind</button>
+        <button id="home-go-recipes" type="button" class="k-btn">Recipes</button>
+        <button id="home-go-boxes" type="button" class="k-btn">NX Crates</button>
+      </div>
+    </section>
     </div>
     </div>
-    <div id="home-p-eater" class="home-p" hidden></div>
     <div id="home-p-claims" class="home-p" hidden>
       <div id="home-cl-chips" role="group" aria-label="Which claims">
         <button type="button" class="k-btn sm" data-cl="open" aria-pressed="true">Open</button>
@@ -3360,7 +3384,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-12a',
+  version: '2026-12-12b',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4483,18 +4507,17 @@ async function rankYes() {
   await rankSave(a.filter((x, i) => i === a.findIndex(y => y.toLowerCase() === x.toLowerCase())));   // one card per character
   paintRank();
 }
-// Home's sub tabs: Your record (the default), Frequent Eater (the card, once Grind has built it) and Claims (Rimmah only; the database
-// is what keeps others out). The tabs show only when there's more than one
+// Home is six blocks in two columns (2026-12-12, one panel spec). Frequent Eater shows once Grind has built the card. Claims (Rimmah
+// only; the database is what keeps others out) is the one chip left: on, it shows in place of the blocks
 let homeTab = 'record';
 function paintHomeTabs() {
-  const g = reporters.grind, has = { record: true, eater: !!(g && g.allTime && g.allTime.card), claims: !!state.admin };
-  if (!has[homeTab]) homeTab = 'record';
-  for (const t in has) {
-    $('home-t-' + t).hidden = !has[t];
-    $('home-t-' + t).setAttribute('aria-pressed', String(t === homeTab));
-    $('home-p-' + t).hidden = t !== homeTab;
-  }
-  $('home-tabs').hidden = !has.eater && !has.claims;
+  const g = reporters.grind, eater = !!(g && g.allTime && g.allTime.card);
+  if (!state.admin) homeTab = 'record';
+  $('home-tabs').hidden = !state.admin;
+  $('home-t-claims').setAttribute('aria-pressed', String(homeTab === 'claims'));
+  $('home-p-claims').hidden = homeTab !== 'claims';
+  $('home-p-record').hidden = homeTab === 'claims';
+  $('home-p-eater').hidden = !eater;
 }
 function setHomeTab(t) { homeTab = t; paintHomeTabs(); if (t === 'claims') loadClaims(); }
 // Claims: every claim from eater_claims_admin (newest first, 200 at most) with the #claims post's numbers; Paid, Reject and Undo
@@ -4543,8 +4566,13 @@ $('home-cl-rows').addEventListener('click', async e => {
   finally { claimBusy = false; }
 });
 // the Potion Shop's pointer, from Grind or from Home's own record
-function toEaterCard() { homeTab = 'eater'; if (viewNow() === 'home') paintHomeTabs(); else location.hash = '#home'; }
-$('home-tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setHomeTab(b.dataset.tab); });
+let eaterAsked = false;
+function toEaterCard() {
+  homeTab = 'record';
+  if (viewNow() !== 'home') { eaterAsked = true; location.hash = '#home'; return; }
+  paintHomeTabs(); $('home-p-eater').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+$('home-t-claims').addEventListener('click', () => setHomeTab(homeTab === 'claims' ? 'record' : 'claims'));
 async function showHome() {
   paintBoard(); paintHomeTabs(); if (sessionKnown) paintRank();
   try { await loadGrind(); } catch { paintBoxes(); return; }   // Grind didn't load: Home still has its doors and boxes row
@@ -4552,9 +4580,11 @@ async function showHome() {
   if (!w || viewNow() !== 'home') return;
   $('home-record').append(w.el);
   if (w.setHome) w.setHome(true);   // on Home it opens on the Potion Shop, holds still and names five potions
-  if (w.card && !w.card.parentNode) $('home-p-eater').append(w.card);   // the card's home since 2026-12-06; it never goes back
+  // the card's home since 2026-12-06, it never goes back; its own window gets Home's title row
+  if (w.card && !w.card.parentNode) { w.card.prepend(el('div', { class: 'k-bar' }, el('h2', {}, 'Frequent Eater'))); $('home-p-eater').append(w.card); }
   if (!homeWatch) { homeWatch = new MutationObserver(paintHome); homeWatch.observe(w.el, { attributes: true, attributeFilter: ['hidden'] }); }
   paintHome(); paintBoxes(); paintHomeTabs();
+  if (eaterAsked) { eaterAsked = false; $('home-p-eater').scrollIntoView({ block: 'nearest' }); }
   if (state.admin) loadClaims();   // the tab's count of open claims
   if (g.listed) g.listed.catch(() => {}).then(() => { homeListed = true; paintHome(); });
 }

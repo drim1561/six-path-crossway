@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-12a",
-  "note": "Home opens on your character from ClassicRank: picture, level, ranks, up to three characters",
+  "version": "2026-12-12b",
+  "note": "Home is six windows in two columns, so it all fits on one screen",
   "past": [
+    {
+      "version": "2026-12-12a",
+      "note": "Home opens on your character from ClassicRank: picture, level, ranks, up to three characters"
+    },
     {
       "version": "2026-12-11b",
       "note": "Grind has a Party section, and its tables are cleaner"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-08c",
       "note": "The run rating now says where its Lemons came from"
-    },
-    {
-      "version": "2026-12-08b",
-      "note": "Grind: mesos spent or made during a long break no longer count in your run's profit"
     }
   ]
 }
