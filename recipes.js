@@ -394,5 +394,69 @@
     };
   }
 
-  window.Recipes = { mount: mount, costOf: costOf, make: make, best: best, plan: plan, levelUp: levelUp, usedIn: usedIn };
+  // ---------- Recipes in Grind's panel (step 5.2, spec 2026-12-13-panel-more-sections) ----------
+  // A Find a recipe line, Most profit five then Show more (the page's own Most profit: open levels, THIN or more sold), a tap
+  // for what a recipe needs with make, sells and profit at the foot, and Back. Rows wear the Crates section's classes (bx-sr).
+  // opts: data, app (the app's panel can't open a window: the page asks for the link and the app hands it to the browser)
+  function panel(root, opts) {
+    var d = opts.data, ICONS = d.icons || {}, CZ = (d.prices && d.prices.cozy) || {}, OPEN = +d.open || 9;
+    var st = { q: '', all: false, one: null }, outs = {};
+    function name(id) { return (d.items[id] || { n: 'Item ' + id }).n; }
+    function pic(id) { var ic = ICONS[id]; return ic ? '<img src="' + ic[0] + '" alt="">' : '<i></i>'; }
+    function signed(n) { return (n >= 0 ? '+' : '') + mes(n); }
+    function pf(c, tag) { return c.profit == null ? '<' + tag + ' class="num"></' + tag + '>' : '<' + tag + ' class="num ' + (c.profit >= 0 ? 'rc-up' : 'rc-down') + '">' + signed(c.profit) + '</' + tag + '>'; }
+    function row(id, nm, right, small, attr) {
+      var t = attr ? 'button' : 'div';
+      return '<' + t + (attr ? ' type="button" class="bx-sr pick" ' + attr : ' class="bx-sr"') + '>' + pic(id) + '<span class="nm">' + esc(nm) + '</span>' + right +
+        (small ? '<small>' + esc(small) + '</small>' : '') + '</' + t + '>';
+    }
+    d.recipes.forEach(function (r) { outs[r.out] = (outs[r.out] || 0) + 1; });
+    var cards = d.recipes.map(function (r, i) {
+      var cost = costOf(d, r), fm = buy(d, r.out), n = sold(d, r.out);
+      return { r: r, i: i, cost: cost, fm: fm, sold: n, profit: cost != null && fm != null ? fm * r.qty - cost : null, low: name(r.out).toLowerCase() };
+    });
+    var top = cards.filter(function (c) { return c.r.lv <= OPEN && c.profit != null && c.sold >= THIN; }).sort(function (a, b) { return b.profit - a.profit; });
+    // "make 12K, sells 30K", the page's mark when under THIN sold
+    function sums(c) {
+      var r = c.r;
+      return (c.cost == null ? 'no FM price for a material' : 'make ' + mes(c.cost)) + (c.fm == null ? ', nobody sells it yet' : ', sells ' + mes(c.fm * r.qty) + (c.sold < THIN ? ', a guess' : '')) +
+        (r.qty > 1 ? ' · makes ' + num(r.qty) : '') + (outs[r.out] > 1 ? ' · ' + d.tabs[r.tab] : '') + (r.lv > OPEN ? ' · not open yet' : '');
+    }
+    function view() {
+      var c = st.one != null ? cards[st.one] : null;
+      if (c) {
+        var r = c.r;
+        return '<h3 class="g-sh"><span class="rc-sn">' + esc(name(r.out)) + '</span><button type="button" class="g-smore" data-back>Back</button></h3>' +
+          r.ing.map(function (g) {
+            var b = best(d, g[0]), u = CZ[g[0]] ? 'https://cozy.markets/items/' + CZ[g[0]] : '', p = b ? mes(b.p * g[1]) : 'no price';
+            return row(g[0], name(g[0]) + ' ×' + num(g[1]), u && b ? '<a class="num" href="' + u + '" target="_blank" rel="noopener" title="Open on Cozy Market">' + p + '</a>' : '<span class="num">' + p + '</span>', b && b.made ? 'made, cheaper than buying' : '');
+          }).join('') + (r.fee ? row(null, 'Fee', '<span class="num">' + num(r.fee) + '</span>') : '') +
+          '<div class="g-sfoot"><span>' + esc(sums(c)) + '</span>' + pf(c, 'b') + '</div>';
+      }
+      var q = st.q.trim().toLowerCase(), list = q ? cards.filter(function (x) { return x.low.indexOf(q) >= 0; })
+        .sort(function (a, b) { return (b.profit == null ? -Infinity : b.profit) - (a.profit == null ? -Infinity : a.profit); }) : top;
+      return '<h3 class="g-sh"><span>' + (q ? 'Found ' + list.length : 'Most profit') + '</span></h3>' + (list.length
+        ? (st.all ? list : list.slice(0, 5)).map(function (x) { return row(x.r.out, name(x.r.out), pf(x, 'span'), sums(x), 'data-r="' + x.i + '"'); }).join('') +
+          (list.length > 5 && !st.all ? '<div class="g-sfoot"><span>5 of ' + list.length + '</span><button type="button" class="g-smore" data-all>Show more</button></div>' : '')
+        : '<p class="g-snote">' + (q ? 'No recipe by that name.' : 'Nothing has both a material price and a selling price yet.') + '</p>');
+    }
+    root.innerHTML = '<input class="bx-find" type="search" placeholder="Find a recipe" aria-label="Find a recipe" autocomplete="off"><div class="rc-sbody"></div>';
+    var find = root.firstChild, body = root.lastChild;
+    function draw() { find.hidden = st.one != null; body.innerHTML = view(); }
+    find.addEventListener('input', function () { st.q = find.value; st.all = false; draw(); });
+    root.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t.closest) return;
+      var a = t.closest('a[href]'), pick = t.closest('[data-r]');
+      if (a) { if (opts.app) { e.preventDefault(); window.open(a.href, '_blank'); } return; }
+      if (t.closest('[data-all]')) st.all = true;
+      else if (t.closest('[data-back]')) st.one = null;
+      else if (pick) st.one = +pick.dataset.r;
+      else return;
+      draw();
+    });
+    draw();
+  }
+
+  window.Recipes = { mount: mount, panel: panel, costOf: costOf, make: make, best: best, plan: plan, levelUp: levelUp, usedIn: usedIn };
 })();

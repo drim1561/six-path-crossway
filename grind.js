@@ -547,8 +547,8 @@ function mount(root, deps) {
   };
   SP.pots = [potTile(), potTile()];
   // the sections ▾ opens to (one panel steps 2 and 3): the one picked is kept on the device, Run the first time; Party only in a party
-  // step 5 (spec 2026-12-13-panel-more-sections): a dots button after Home opens a second row, MORE (Crates, filled by box.js through pop.sec)
-  const SECS = [['run', 'Run'], ['party', 'Party'], ['drops', 'Drops'], ['loot', 'Loot'], ['home', 'Home']], MORE = [['crates', 'Crates']], KEY_SEC = 'grind.popSection';
+  // step 5 (spec 2026-12-13-panel-more-sections): a dots button after Home opens a second row, MORE (Crates, filled by box.js through pop.sec; Recipes, recipes.js's panel through deps.recipes)
+  const SECS = [['run', 'Run'], ['party', 'Party'], ['drops', 'Drops'], ['loot', 'Loot'], ['home', 'Home']], MORE = [['crates', 'Crates'], ['recipes', 'Recipes']], KEY_SEC = 'grind.popSection';
   SP.secB = {};
   let secPick = [...SECS, ...MORE].some(([k]) => k === store.get(KEY_SEC)) ? store.get(KEY_SEC) : 'run', moreOpen = false;
   // ⇆ Layout: a click flips to the other layout (Rimmah, 2026-12-01, now that there are two). Hovering it still shows the three layouts as pictures with their
@@ -652,7 +652,7 @@ function mount(root, deps) {
         // End run's place in Tile while a run is going (step 3, Rimmah 2026-12-13: as the spec says): Run's foot, not the panel's (placeEl)
         SP.runFoot = el('div', { class: 'g-sfoot g-runfoot' }),
         SP.sParty = el('div', { class: 'g-ssec g-sparty' }, el('h3', { class: 'g-sh' }, el('span', {}, 'Party'))),
-        SP.sDrops = el('div', { class: 'g-ssec g-sdrops' }), SP.sLoot = el('div', { class: 'g-ssec g-sloot' }), SP.sHome = el('div', { class: 'g-ssec g-shome' }), SP.sCrates = el('div', { class: 'g-ssec g-scrates' })),
+        SP.sDrops = el('div', { class: 'g-ssec g-sdrops' }), SP.sLoot = el('div', { class: 'g-ssec g-sloot' }), SP.sHome = el('div', { class: 'g-ssec g-shome' }), SP.sCrates = el('div', { class: 'g-ssec g-scrates' }), SP.sRecipes = el('div', { class: 'g-ssec g-srecipes' })),
       SP.tilesBox = el('div', { class: 'g-tiles' }, SP.pots[0].box, SP.quip = el('div', { class: 'g-quip', hidden: '' }, SP.quipB = el('b', {}), SP.quipS = el('span', {}))),
       SP.sumLink),
     SP.l3 = el('div', { class: 'g-l3 g-alert', hidden: '' }),
@@ -724,6 +724,7 @@ function mount(root, deps) {
     const more = moreOpen || MORE.some(([s]) => s === k);
     SP.secRow2.hidden = !more; SP.dots.setAttribute('aria-expanded', String(more));
     if (k === 'crates' && deps.crates) deps.crates();   // box.js loads the first time Crates shows (index.html's loadBoxes, once)
+    if (k === 'recipes' && deps.recipes) deps.recipes(SP.sRecipes);   // recipes.js the same way (loadRecipes)
   }
   function pickSec(k) {
     secPick = k; store.set(KEY_SEC, k);

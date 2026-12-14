@@ -1985,7 +1985,7 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="tile"]:not([data-sec="run"]) .g-sec > .g-grid { display: none; }
 .g-strip[data-layout="tile"][data-sec="party"] .g-sparty, .g-strip[data-layout="tile"][data-sec="drops"] .g-sdrops,
 .g-strip[data-layout="tile"][data-sec="loot"] .g-sloot, .g-strip[data-layout="tile"][data-sec="home"] .g-shome,
-.g-strip[data-layout="tile"][data-sec="crates"] .g-scrates { display: block; }
+.g-strip[data-layout="tile"][data-sec="crates"] .g-scrates, .g-strip[data-layout="tile"][data-sec="recipes"] .g-srecipes { display: block; }
 /* Crates (box.js secView): a find line, then rows of picture, name, a price that links to Cozy, one quiet line under */
 .g-strip .bx-find { box-sizing: border-box; width: 100%; margin: .6em 0 .2em; padding: .3em .5em; border: 1px solid var(--g-line); border-radius: var(--r-b); background: color-mix(in srgb, var(--page) 55%, transparent); color: var(--ink); font: 400 .8125em/1.3 var(--font-body); }
 .g-strip .bx-find::placeholder { color: var(--muted); }
@@ -2003,6 +2003,12 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip .bx-scost { display: flex; flex-wrap: wrap; align-items: center; gap: .3em; padding: .4em 0; border-top: 1px solid var(--g-line); font-size: .8125em; color: var(--muted); }
 .g-strip .bx-scost .g-mchip { font-size: .92em; }
 .g-strip .bx-sfoot { align-items: center; padding: .3em 0; }
+/* Recipes (recipes.js panel) wears the Crates rows; profit lime or red as on the Recipes page */
+.g-strip .bx-sr .num.rc-up, .g-strip .g-sfoot b.rc-up { color: var(--lime); }
+.g-strip .bx-sr .num.rc-down, .g-strip .g-sfoot b.rc-down { color: var(--bad); }
+.g-strip .g-srecipes .g-sfoot { align-items: center; padding: .3em 0; }
+.g-strip .rc-sn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.g-strip .bx-find[hidden] { display: none; }
 .g-strip .g-srow .g-kl small { display: block; font-size: .9em; color: var(--muted); }
 .g-strip .g-sfoot b { color: var(--num-big); font-weight: 600; }
 /* step 3 (Rimmah, 2026-12-13): in Tile a run that's going has no run buttons at the panel's foot, End run sits in Run's own foot; with
@@ -3482,7 +3488,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-13g',
+  version: '2026-12-13h',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4770,7 +4776,7 @@ function loadBoxes() {
 }
 // recipes.js and data/recipes.json (npm run craft:book) load the first time someone opens Recipes. Picking an item moves
 // the hash to #recipes/<id>, so an item can be linked; leaving it goes back to #recipes.
-let recipesLoading = null, recipesView = null;
+let recipesLoading = null, recipesView = null, recipesData = null;
 function loadRecipes() {
   if (recipesLoading) return recipesLoading;
   const script = new Promise((resolve, reject) => {
@@ -4778,6 +4784,7 @@ function loadRecipes() {
   });
   const data = fetch('data/recipes.json').then(r => { if (!r.ok) throw new Error('recipes.json'); return r.json(); });
   recipesLoading = Promise.all([script, data]).then(([, d]) => {
+    recipesData = d;
     recipesView = reporters.recipes = window.Recipes.mount($('recipes-root'), { el, store, data: d, item: recipesItem(),
       onItem: id => { const h = id == null ? '#recipes' : '#recipes/' + id; if (location.hash !== h) location.hash = h; } });
   }).catch(() => {
@@ -4826,7 +4833,9 @@ function loadGrind() {
       signOut: () => api.signOut().catch(() => {}).then(() => setSession(null)), app: APP,
       // the flag on the pop out: the small report form, its pictures taken now
       report: (close, done) => loadFlag().then(() => window.Flag.quick({ api, el, config: CONFIG, view: 'grind', reporter: reporters.grind, game: window.Reader && window.Reader.grab ? window.Reader.grab() : null, gameAt: null, session: state.session, onDone: sent => { done(sent); close(); } })), appDownload: CONFIG.appDownload,
-      claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl, board: askBoard, crates: () => loadBoxes() });   // crates: the panel's Crates section (box.js) loads NX Crates. board: the pop-out's Home asks through Home's own 5 minute keep
+      claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl, board: askBoard, crates: () => loadBoxes(),
+      // recipes: the panel's Recipes section (recipes.js panel) over the data the Recipes tab loads
+      recipes: box => loadRecipes().then(() => { if (box.dataset.on) return; if (!recipesData) { box.innerHTML = '<p class="g-snote">Recipes didn\'t load. Pick Recipes again to try once more.</p>'; return; } box.dataset.on = '1'; window.Recipes.panel(box, { data: recipesData, app: !!APP }); }) });   // crates: the panel's Crates section (box.js) loads NX Crates. board: the pop-out's Home asks through Home's own 5 minute keep
     const at = reporters.grind.allTime;
     if (at && at.pointer) at.pointer.addEventListener('click', toEaterCard);
   }).catch(() => {
