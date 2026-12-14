@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-13h",
-  "note": "Recipes is in the panel too: press the dots, find a recipe or see what makes the most profit",
+  "version": "2026-12-14a",
+  "note": "Get the app now shows with pictures how to keep the download when your browser warns you",
   "past": [
+    {
+      "version": "2026-12-13h",
+      "note": "Recipes is in the panel too: press the dots, find a recipe or see what makes the most profit"
+    },
     {
       "version": "2026-12-13g",
       "note": "Crates in the panel: press the dots after Home, find any NX item and see what your crates give"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-12a",
       "note": "Home opens on your character from ClassicRank: picture, level, ranks, up to three characters"
-    },
-    {
-      "version": "2026-12-11b",
-      "note": "Grind has a Party section, and its tables are cleaner"
     }
   ]
 }
