@@ -1,5 +1,5 @@
 {
-  "made": "2026-12-03",
+  "made": "2026-12-13",
   "guides": {
     "mage": {
       "id": "mage",
@@ -38,16 +38,16 @@
             "line": "Ice holds monsters still and Lightning hits a crowd, so a crowded map goes fast.",
             "roads": [
               {
-                "id": "beam",
-                "name": "Beam first",
-                "hours": 57.5,
-                "lemons": 30251
-              },
-              {
                 "id": "qchaos",
                 "name": "Beam, then Teleport",
-                "hours": 59.5,
-                "lemons": 29633
+                "hours": 56.2,
+                "lemons": 25333
+              },
+              {
+                "id": "beam",
+                "name": "Beam first",
+                "hours": 57,
+                "lemons": 29723
               }
             ]
           },
@@ -58,28 +58,28 @@
             "line": "Heal hits the undead and keeps a party up, so Clerics are wanted everywhere.",
             "roads": [
               {
+                "id": "arrow",
+                "name": "Holy Arrow first",
+                "hours": 56.8,
+                "lemons": 32883
+              },
+              {
                 "id": "heal",
                 "name": "Heal first",
                 "hours": 57,
                 "lemons": 31893
               },
               {
-                "id": "arrow",
-                "name": "Holy Arrow first",
-                "hours": 59.5,
-                "lemons": 36756
+                "id": "meso",
+                "name": "Meso saver",
+                "hours": 60.9,
+                "lemons": 27705
               },
               {
                 "id": "teleport",
                 "name": "Teleport first",
-                "hours": 63.2,
-                "lemons": 25847
-              },
-              {
-                "id": "meso",
-                "name": "Meso saver",
-                "hours": 63.4,
-                "lemons": 29188
+                "hours": 62.5,
+                "lemons": 29531
               }
             ]
           }
@@ -101,8 +101,8 @@
                     "from": 10,
                     "to": 20,
                     "mob": "Jr. Necki",
-                    "map": "Warning Street : Dangerous Croko I",
-                    "mapId": 10003093,
+                    "map": "Warning Street : The Swamp of Despair III",
+                    "mapId": 10003092,
                     "expHour": 21200
                   }
                 ],
@@ -207,8 +207,8 @@
                     "from": 20,
                     "to": 30,
                     "mob": "Jr. Necki",
-                    "map": "Warning Street : Dangerous Croko I",
-                    "mapId": 10003093,
+                    "map": "Warning Street : The Swamp of Despair III",
+                    "mapId": 10003092,
                     "expHour": 57800
                   }
                 ],
@@ -312,8 +312,8 @@
                     "from": 30,
                     "to": 37,
                     "mob": "Jr. Necki",
-                    "map": "Warning Street : Dangerous Croko I",
-                    "mapId": 10003093,
+                    "map": "Warning Street : The Swamp of Despair III",
+                    "mapId": 10003092,
                     "expHour": 76700
                   },
                   {
@@ -673,7 +673,7 @@
                 }
               ],
               "hours": 21,
-              "lemons": 8213
+              "lemons": 8191
             },
             {
               "road": "qchaos",
@@ -689,19 +689,27 @@
                 "stages": [
                   {
                     "from": 30,
-                    "to": 38,
+                    "to": 36,
                     "mob": "Jr. Necki",
-                    "map": "Warning Street : Dangerous Croko I",
-                    "mapId": 10003093,
+                    "map": "Warning Street : The Swamp of Despair III",
+                    "mapId": 10003092,
                     "expHour": 76700
                   },
                   {
-                    "from": 39,
+                    "from": 37,
+                    "to": 39,
+                    "mob": "Glowshroom",
+                    "map": "Hidden Street : Hanging Gardens of Rot",
+                    "mapId": 10006022,
+                    "expHour": 91500
+                  },
+                  {
+                    "from": 40,
                     "to": 40,
-                    "mob": "Jr. Wraith",
-                    "map": "Kerning City Subway : Line 2 <Area 1>",
-                    "mapId": 10003066,
-                    "expHour": 97400
+                    "mob": "Tortie",
+                    "map": "Florina Road : Hot Sand",
+                    "mapId": 10007040,
+                    "expHour": 103900
                   }
                 ],
                 "tryNext": {
@@ -788,8 +796,8 @@
                   "cozy": 1467
                 }
               ],
-              "hours": 22.1,
-              "lemons": 9541
+              "hours": 20.4,
+              "lemons": 6303
             }
           ]
         },
@@ -905,8 +913,8 @@
                   "cozy": 1491
                 }
               ],
-              "hours": 36.5,
-              "lemons": 22038
+              "hours": 36,
+              "lemons": 21532
             },
             {
               "road": "qchaos",
@@ -922,43 +930,27 @@
                 "stages": [
                   {
                     "from": 40,
-                    "to": 41,
+                    "to": 45,
                     "mob": "Tortie",
                     "map": "Florina Road : Hot Sand",
                     "mapId": 10007040,
-                    "expHour": 98000
+                    "expHour": 106200
                   },
                   {
-                    "from": 42,
-                    "to": 43,
-                    "mob": "Fire Boar",
-                    "map": "Warning Street : The Burnt Land V",
-                    "mapId": 10004115,
-                    "expHour": 118000
-                  },
-                  {
-                    "from": 44,
-                    "to": 46,
-                    "mob": "Tortie",
-                    "map": "Florina Road : Hot Sand",
-                    "mapId": 10007040,
-                    "expHour": 125700
-                  },
-                  {
-                    "from": 47,
+                    "from": 46,
                     "to": 49,
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 139300
+                    "expHour": 134600
                   },
                   {
                     "from": 50,
                     "to": 50,
                     "mob": "Duskmander",
-                    "map": "Shallow Passage : Forbidden Entrance",
-                    "mapId": 10006080,
-                    "expHour": 155200
+                    "map": "Deep Passage : Rotting Shaft II",
+                    "mapId": 10006142,
+                    "expHour": 157000
                   }
                 ],
                 "tryNext": {
@@ -1052,8 +1044,8 @@
                   "cozy": 1491
                 }
               ],
-              "hours": 37.4,
-              "lemons": 20092
+              "hours": 35.8,
+              "lemons": 19030
             }
           ]
         },
@@ -1078,8 +1070,8 @@
                     "from": 30,
                     "to": 36,
                     "mob": "Jr. Necki",
-                    "map": "Warning Street : Dangerous Croko I",
-                    "mapId": 10003093,
+                    "map": "Warning Street : The Swamp of Despair III",
+                    "mapId": 10003092,
                     "expHour": 76700
                   },
                   {
@@ -1209,8 +1201,8 @@
                     "from": 30,
                     "to": 32,
                     "mob": "Jr. Necki",
-                    "map": "Warning Street : Dangerous Croko I",
-                    "mapId": 10003093,
+                    "map": "Warning Street : The Swamp of Despair III",
+                    "mapId": 10003092,
                     "expHour": 76700
                   },
                   {
@@ -1318,8 +1310,8 @@
                     "from": 30,
                     "to": 39,
                     "mob": "Jr. Necki",
-                    "map": "Warning Street : Dangerous Croko I",
-                    "mapId": 10003093,
+                    "map": "Warning Street : The Swamp of Despair III",
+                    "mapId": 10003092,
                     "expHour": 76700
                   },
                   {
@@ -1408,8 +1400,8 @@
                   "cozy": 1467
                 }
               ],
-              "hours": 20.7,
-              "lemons": 9359
+              "hours": 19.5,
+              "lemons": 7224
             },
             {
               "road": "meso",
@@ -1428,8 +1420,8 @@
                     "from": 30,
                     "to": 32,
                     "mob": "Jr. Necki",
-                    "map": "Warning Street : Dangerous Croko I",
-                    "mapId": 10003093,
+                    "map": "Warning Street : The Swamp of Despair III",
+                    "mapId": 10003092,
                     "expHour": 76700
                   },
                   {
@@ -1603,8 +1595,8 @@
                   "cozy": 1467
                 }
               ],
-              "hours": 21.2,
-              "lemons": 9089
+              "hours": 20.9,
+              "lemons": 6380
             }
           ]
         },
@@ -1627,25 +1619,25 @@
                 "stages": [
                   {
                     "from": 40,
-                    "to": 45,
+                    "to": 44,
                     "mob": "Zombie Mushroom",
                     "map": "Dungeon : Ant Tunnel III",
                     "mapId": 10005062,
                     "expHour": 95000
                   },
                   {
-                    "from": 46,
+                    "from": 45,
                     "to": 50,
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 134600
+                    "expHour": 121000
                   }
                 ],
                 "tryNext": {
-                  "name": "Skeledog",
-                  "level": 44,
-                  "map": "Victoria Road : Remains <Tomb> I"
+                  "name": "Zombie Lupin",
+                  "level": 41,
+                  "map": "Hidden Street : Monkey Swamp III"
                 }
               },
               "ap": [
@@ -1719,8 +1711,8 @@
                   "cozy": 1491
                 }
               ],
-              "hours": 40.9,
-              "lemons": 19987
+              "hours": 40.2,
+              "lemons": 23671
             },
             {
               "road": "heal",
@@ -1752,9 +1744,9 @@
                   }
                 ],
                 "tryNext": {
-                  "name": "Skeledog",
-                  "level": 44,
-                  "map": "Victoria Road : Remains <Tomb> I"
+                  "name": "Zombie Lupin",
+                  "level": 41,
+                  "map": "Hidden Street : Monkey Swamp III"
                 }
               },
               "ap": [
@@ -1845,33 +1837,25 @@
                 "stages": [
                   {
                     "from": 40,
-                    "to": 41,
-                    "mob": "Zombie Lupin",
-                    "map": "Hidden Street : Monkey Swamp III",
-                    "mapId": 10003097,
-                    "expHour": 105000
+                    "to": 46,
+                    "mob": "Tortie",
+                    "map": "Florina Road : Hot Sand",
+                    "mapId": 10007040,
+                    "expHour": 107400
                   },
                   {
-                    "from": 42,
-                    "to": 44,
-                    "mob": "Skeledog",
-                    "map": "Victoria Road : Remains <Tomb> I",
-                    "mapId": 10004134,
-                    "expHour": 115700
-                  },
-                  {
-                    "from": 45,
+                    "from": 47,
                     "to": 50,
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 124500
+                    "expHour": 141600
                   }
                 ],
                 "tryNext": {
-                  "name": "Skeledog",
-                  "level": 44,
-                  "map": "Victoria Road : Remains <Tomb> I"
+                  "name": "Zombie Lupin",
+                  "level": 41,
+                  "map": "Hidden Street : Monkey Swamp III"
                 }
               },
               "ap": [
@@ -1952,8 +1936,8 @@
                   "cozy": 1491
                 }
               ],
-              "hours": 38.8,
-              "lemons": 27397
+              "hours": 37.3,
+              "lemons": 25659
             },
             {
               "road": "meso",
@@ -1970,11 +1954,19 @@
                 "stages": [
                   {
                     "from": 40,
-                    "to": 45,
+                    "to": 43,
                     "mob": "Jr. Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 1>",
                     "mapId": 10003066,
                     "expHour": 105600
+                  },
+                  {
+                    "from": 44,
+                    "to": 45,
+                    "mob": "Mummydog",
+                    "map": "Victoria Road : Remains <Tomb> III",
+                    "mapId": 10004136,
+                    "expHour": 109200
                   },
                   {
                     "from": 46,
@@ -1982,13 +1974,13 @@
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 115100
+                    "expHour": 125100
                   }
                 ],
                 "tryNext": {
-                  "name": "Skeledog",
-                  "level": 44,
-                  "map": "Victoria Road : Remains <Tomb> I"
+                  "name": "Zombie Lupin",
+                  "level": 41,
+                  "map": "Hidden Street : Monkey Swamp III"
                 }
               },
               "ap": [
@@ -2083,8 +2075,8 @@
                   "cozy": 1491
                 }
               ],
-              "hours": 42.2,
-              "lemons": 20099
+              "hours": 40,
+              "lemons": 21325
             }
           ]
         }
@@ -2096,8 +2088,8 @@
       },
       "pick": {
         "cleric": [
-          "heal",
-          "arrow"
+          "arrow",
+          "heal"
         ]
       },
       "foot": "Estimates from the game's numbers at the typical pace the Planner uses before a Grind run tunes it. The Planner gives the same guide for your own stats."

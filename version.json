@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-14c",
-  "note": "Path is in the panel now: press the dots, then Path, for where to train and Read stats",
+  "version": "2026-12-14d",
+  "note": "New Cozy prices from Dec 13 and the Dec 9 patch numbers, so some training and damage figures changed",
   "past": [
+    {
+      "version": "2026-12-14c",
+      "note": "Path is in the panel now: press the dots, then Path, for where to train and Read stats"
+    },
     {
       "version": "2026-12-14b",
       "note": "A Grind run now ends by itself 5 minutes after you leave the map, and party quests are handled"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-13b",
       "note": "Open the Grind pop-out to see what you picked up and your record, and End run now sits in Run"
-    },
-    {
-      "version": "2026-12-13a",
-      "note": "Open the Grind pop-out with the arrow to see Run, Party or Drops right over the game"
     }
   ]
 }
