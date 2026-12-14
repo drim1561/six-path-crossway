@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-13d",
-  "note": "Getting the Grind panel ready for the next app update",
+  "version": "2026-12-13e",
+  "note": "App: drag the small button to move it, and quit with the new power button",
   "past": [
+    {
+      "version": "2026-12-13d",
+      "note": "Getting the Grind panel ready for the next app update"
+    },
     {
       "version": "2026-12-13c",
       "note": "Party now lists each member and who is out of the party EXP. Turn on Count my loot."
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-10d",
       "note": "Safer limits on reports and claims, plus extra page security headers"
-    },
-    {
-      "version": "2026-12-10c",
-      "note": "Report a problem got a small safety fix behind the scenes"
     }
   ]
 }

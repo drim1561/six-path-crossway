@@ -614,6 +614,8 @@ function mount(root, deps) {
         // one panel step 4: an app that opens to the panel has a shrink to a button (setMini) where ✕ was (Full window is in
         // Settings). The site's pop-out can't be that small
         app && app.panel ? el('button', { type: 'button', class: 'g-shrink k-sq', title: 'Shrink to a button', 'aria-label': 'Shrink to a button', onclick: () => setMini(true) }, lineIcon('min')) : null,
+        // and a power button: the app quits from here, not only from the tray (Rimmah, 2026-12-13: the full window is going)
+        app && app.panel && typeof app.quit === 'function' ? el('button', { type: 'button', class: 'g-power k-sq', title: 'Quit the app', 'aria-label': 'Quit the app', onclick: () => Promise.resolve().then(() => app.quit()).catch(() => {}) }, lineIcon('power')) : null,
         // the app's overlay has no frame: ✕ closes just it and brings the main window up, the session goes on (Show the
         // overlay brings it back). The site's pop-out has the browser's own ✕
         app && !app.panel ? el('button', { type: 'button', class: 'g-close g-x k-sq', title: 'Back to the main window', 'aria-label': 'Back to the main window', onclick: () => backToMain() }, lineIcon('close')) : null))),

@@ -197,21 +197,21 @@ function create(o) {
       else if (holding && !back) back = setTimeout(giveBack, GIVE_BACK);
       if (!over) { over = true; solidNow(); }
     });
-    for (const t of [d, d.documentElement]) t.addEventListener('mouseleave', () => { if (pipWin === win) { giveBack(); over = false; solidNow(); } });
+    for (const t of [d, d.documentElement]) t.addEventListener('mouseleave', () => { if (pipWin === win && !strip.classList.contains('g-moving')) { giveBack(); over = false; solidNow(); } });
     // (during focusout the focus is on its way, so activeElement is the body: the focusin after it looks again)
     for (const t of ['focusin', 'focusout']) d.addEventListener(t, () => { if (pipWin === win) solidNow(); });
     movable(win);
     const check = setInterval(() => { if (pipWin !== win) clearInterval(check); else if (win.closed) gone(win); }, 1000);
     return Promise.resolve(win);
   }
-  // the app's overlay has no frame (Rimmah, 2026-11-04: move it from anywhere): a press anywhere on it but a button, moved
-  // a few pixels, takes the window with the mouse. Under that it's still a click. Ends on letting go, and on a move with no
+  // the app's overlay has no frame (Rimmah, 2026-11-04: move it from anywhere): a press anywhere on it but a button (the
+  // shrunk panel's own button too), moved a few pixels, takes the window with the mouse. Under that it's still a click. Ends on letting go, and on a move with no
   // button down (a press that ended where the page didn't see it, say outside the window). The app places it (app.moveOverlay; it keeps where it's left): Chromium keeps a page's own window.moveTo on its
   // screen, so the overlay stopped at the screen's edge and never reached a second one. While a move is on its way, only
   // the latest spot waits to go next. An app built before it had moveOverlay: window.moveTo
   function movable(win) {
     const d = win.document;
-    let drag = null, busy = false, next = null;
+    let drag = null, busy = false, next = null, dragged = false;
     const end = () => { drag = null; strip.classList.remove('g-moving'); };
     function place(x, y) {
       if (!o.app || typeof o.app.moveOverlay !== 'function') { try { win.moveTo(x, y); } catch (err) { end(); } return; }
@@ -221,7 +221,9 @@ function create(o) {
       call(o.app, 'moveOverlay', a, b).catch(() => {}).then(() => { busy = false; if (next) place(...next); });
     }
     d.addEventListener('pointerdown', e => {
-      if (pipWin !== win || e.button !== 0 || !e.isPrimary || (e.target.closest && e.target.closest('button, a, input, select, textarea, label'))) return;
+      dragged = false;
+      const hit = e.target.closest && e.target.closest('button, a, input, select, textarea, label');
+      if (pipWin !== win || e.button !== 0 || !e.isPrimary || (hit && !hit.matches('.g-minib'))) return;
       drag = { x: e.screenX, y: e.screenY, wx: win.screenX, wy: win.screenY, on: false };
       try { e.target.setPointerCapture(e.pointerId); } catch (err) { /* moves still come while the button is down */ }
     });
@@ -230,10 +232,12 @@ function create(o) {
       if (!(e.buttons & 1)) return end();
       const dx = e.screenX - drag.x, dy = e.screenY - drag.y;
       if (!drag.on && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
-      drag.on = true; strip.classList.add('g-moving');
+      drag.on = dragged = true; strip.classList.add('g-moving');
       place(drag.wx + dx, drag.wy + dy);
     });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) d.addEventListener(t, end);
+    // the click a drag ends in opens nothing (the button's own click would bring the panel back)
+    d.addEventListener('click', e => { if (dragged) { dragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
   }
   function hold(on) {
     if (on === holding) return;
