@@ -1404,7 +1404,8 @@ function mount(root, deps) {
     guard('the map', () => followMap(src, S, h));
     guard('the buffs', () => { if (st.buffsReady && session) GS().add(session, { t: Date.now(), buffs: S.readBuffs(src) }); });
     guard('by person', () => readPerson(src, S));
-    const reading = { t: Date.now(), exp: exp.ok ? exp.exp : null, pct: exp.ok ? exp.pct : null, level: null, counts: [], party: null, map: st.mapHere };
+    // here: the map this read shows, null with none (a town, a covered minimap), which grace time goes by
+    const reading = { t: Date.now(), exp: exp.ok ? exp.exp : null, pct: exp.ok ? exp.pct : null, level: null, counts: [], party: null, map: st.mapHere, here: st.mapOk ? st.mapHere : null };
     if (exp.est) reading.est = true;
     if (st.m) {
       if (st.ticks >= st.levelAt) {
@@ -1487,13 +1488,28 @@ function mount(root, deps) {
   }
   // one reading into the run: the first one starts it, except after End run, when nothing starts until New run
   function takeReading(reading, mesos) {
-    if ((reading.exp != null || reading.counts.length) && !(ended && !session)) {
+    // a party quest (grind.json pq): no grind run in its stages and no New run there. Its bonus stage is a grind whose first
+    // kill starts a run by itself, after End run too (Rimmah, 2026-12-13: walking through to leave starts nothing)
+    const P = reading.here != null && (data.pq || []).find(q => q.maps.includes(+reading.here)), bonus = !!P && +reading.here === P.bonus;
+    reading.pq = !!P && !(bonus && session && session.bonus);
+    for (const b of [newRunBtn, SP.newRun]) if (b && b.hidden !== (!!P && !bonus)) b.hidden = !!P && !bonus;
+    const prev = st.lastRead;
+    if (reading.exp != null) st.lastRead = reading;
+    if (bonus && !session && prev && prev.exp != null && reading.exp > prev.exp && reading.t - prev.t <= GS().CFG.maxGapMs) {
+      ended = null; viewing = null; sinceFor = null;
+      session = GS().create({ mapId: +reading.here, t: prev.t, prices, eat: eatCfg(), bonus: P.name }); session.mode = lootOn ? 'loot' : 'track';
+      GS().add(session, Object.assign({}, prev, { pq: false })); reading.pq = false;   // the read before the kill, so the kill's EXP counts
+      setStatus('Bonus stage. Counting it as a run of its own until you leave.');
+    }
+    if ((reading.exp != null || reading.counts.length) && !(ended && !session) && !(P && !session)) {
       if (!session) { session = GS().create({ mapId, t: reading.t, prices, eat: eatCfg() }); session.mode = lootOn ? 'loot' : 'track'; }
       GS().add(session, reading); st.reads++;
       if (reading.exp != null) beat();
       if (reading.exp != null) { if (st.prevExp != null && reading.exp !== st.prevExp) st.movedT = reading.t; st.prevExp = reading.exp; }
       // once the EXP number has named the level, that's the level everywhere, and digits it no longer needs can't turn the lantern red
       if (session.levelByExp) { st.level = session.level; mark('level', true); setCheck('level', 'done', 'Level ' + st.level); }
+      // grace time ran out (or a party quest began): the run already stopped where you left, so it ends there
+      if (session.over != null && !session.ending) { session.ending = true; endRun(session.bonus ? 'Bonus stage run saved.' : "You left the map, so the run ended when you left. Press New run when you're ready."); }
     }
     // the last 10 readings, for a Something off? report (an 84 read as 684 shows up here)
     st.recent.push({ t: reading.t, exp: reading.exp, pct: reading.pct, level: reading.level, mesos: mesos == null ? reading.mesos : mesos,
@@ -1736,7 +1752,7 @@ function mount(root, deps) {
   }
   // End run: the run is saved and stays on show, and nothing counts until New run. A run with no EXP saves nothing (a row an
   // earlier minute save kept on the device, or one waiting its turn for the account, goes too) and still ends
-  function endRun() {
+  function endRun(why) {
     if (!session) return Promise.resolve();
     const row = GS().toRow(session), keep = row.exp > 0;
     const done = () => {
@@ -1744,7 +1760,7 @@ function mount(root, deps) {
       session = null; store.set(KEY_OPEN, '');
       st.notes = []; st.noted = {}; notesOpen = false; renderNotices();
       render();
-      setStatus("Run ended. Press New run when you're ready for the next one.");
+      setStatus(why || "Run ended. Press New run when you're ready for the next one.");
       if (keep) setFold('g-detail', true);   // the run just ended opens in Run summary
     };
     if (keep) return save(true).then(done);

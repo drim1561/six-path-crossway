@@ -29,8 +29,9 @@ function uuid() {
 // prices: { [itemId]: price } corrections the player made; they win over a reading's default price. eat: { lemon,
 // meat: item ids, meatHp } for the session's Lemon and Meat tiles. mode: 'track' (mesos only) or 'loot' (Count my
 // loot, set by grind.js)
-function create({ mapId, t, prices, eat } = {}) {
-  return { id: uuid(), mapId: mapId || null, t0: t, tLast: t, prices: prices || {}, eat: eat || null, mode: 'track', dated: true,
+// bonus: a party quest's bonus stage run (the party quest's name), which ends as soon as you leave its map
+function create({ mapId, t, prices, eat, bonus } = {}) {
+  return { id: uuid(), mapId: mapId || null, bonus: bonus || null, t0: t, tLast: t, prices: prices || {}, eat: eat || null, mode: 'track', dated: true,
     level: null, levelStart: null, levels: 0, sizes: {}, last: null, pend: null,
     gainExp: 0, gainPct: 0, deaths: 0, lostExp: 0, lostPct: 0, activeMs: 0, lastValidT: null, expFrom: null, expTo: null, grindMs: 0, expFree: 0,
     slots: {}, retired: [], minutes: [], party: [], meso: null, boughtCost: 0, town: { trips: 0, ms: 0, open: null } };
@@ -1211,8 +1212,28 @@ function buffsNow(s, t) {
 }
 // { kind: 'out' | 'soon', id, item } for the mushroom, or null
 function buffNow(s, t) { return buffsNow(s, t)[0] || null; }
+/* ---------- grace time: a run ends by itself when you leave its maps (spec 2026-12-13-party-quests-and-grace-design.md) ---------- */
+
+// r.here: the map read now, null when no map reads (a town, or a covered minimap); r.pq: here is a party quest map.
+// s.used: the maps the run has had kills in. Out of all of them for 3 seconds running (one misread can't do it) and the run
+// waits: back within 5 minutes, or a kill anywhere but a party quest, and it carries on; else it ends at the moment it left.
+// A party quest map ends it after the 3 seconds, and so does leaving a bonus stage run's map
+const GRACE_MS = 5 * 60000, LEAVE_HOLD_MS = 3000;
+function takeHere(s, t, r) {
+  const used = s.used || [], here = r.here == null ? null : String(r.here);
+  if (!used.length || (!r.pq && here != null && used.includes(here))) { s.leave = null; return; }
+  const L = s.leave || (s.leave = { t, active: s.activeMs, pqT: null });
+  L.pqT = r.pq ? (L.pqT != null ? L.pqT : t) : null;
+  if ((L.pqT != null && t - L.pqT >= LEAVE_HOLD_MS) || t - L.t >= (s.bonus ? LEAVE_HOLD_MS : GRACE_MS)) endAt(s, L);
+}
+// the run as it was when it left: its clock, its last minute, and nothing after (s.over tells the page to end it)
+function endAt(s, L) {
+  s.over = L.t; s.tLast = L.t; s.activeMs = L.active; s.leave = null;
+  s.minutes.length = Math.min(s.minutes.length, minuteOf(s, L.t) + 1);
+}
 function add(s, r) {
   const t = r.t;
+  if (s.over != null) return s;   // left for good: the page ends it, nothing more counts
   if (r.buffs) { takeBuffs(s, t, r.buffs); if (Object.keys(r).every(k => k === 't' || k === 'buffs')) return s; }
   if (r.pickup) { takePickup(s, t, r.pickup); if (Object.keys(r).every(k => k === 't' || k === 'pickup')) return s; }
   // a running session kept from before the EXP clock (no expFrom at all): the clock covers all of it, as its EXP does
@@ -1229,6 +1250,7 @@ function add(s, r) {
   if (s.levelStart == null && s.level) s.levelStart = s.level;
   // the map the game shows: with no EXP yet the run follows it, after that the run is the map with the most EXP (creditMap)
   if (r.map != null) { s.mapNow = r.map; if (!s.mapExp) s.mapId = r.map; }
+  if ('here' in r) { takeHere(s, t, r); if (s.over != null) return s; }
   const b = bucket(s, t);
   if (r.exp != null && r.pct != null) {
     // over 30 seconds since the last EXP read (the share stopped, the page reloaded, the bar out of sight) is a pause:
@@ -1263,6 +1285,8 @@ function add(s, r) {
         s.expTo = s.activeMs; s.lastKillT = t; { const tw = townIn(s); if (tw.open != null) { tw.ms += Math.max(0, s.activeMs - tw.open); tw.trips++; tw.open = null; } } }
       if (e.dExp) { b.exp += e.dExp; b.pct += e.dPct; b.idle = false; }
       if (e.dExp > 0) { creditMap(s, e.dExp); const h = hereOf(s); if (h !== NO_MAP) b.map = +h; }   // the minute keeps where its EXP came from
+      // a kill keeps the run (a new map joins it, a covered minimap is still here), except one in a party quest map
+      if (e.dExp > 0 && !r.pq) { s.leave = null; if (r.here != null && !(s.used || (s.used = [])).includes(String(r.here))) s.used.push(String(r.here)); }
       if (e.died) b.died = true;
     }
   }
@@ -1700,6 +1724,7 @@ function toRow(s) {
   if (card.loot && card.loot.items.length > 40) card.loot = Object.assign({}, card.loot, { items: card.loot.items.slice(0, 40) });
   // a rough run keeps its pickup log (40 rows at most) so the saved card can show it
   if (card.sure && !card.log) { const rows = logOf(s).rows.slice(0, 40); if (rows.length) card.log = rows; }
+  if (s.bonus) card.bonus = s.bonus;   // a party quest's bonus stage run, told apart from a grind
   return trimRow({ id: s.id, map_id: s.mapId, started_at: iso(s.t0), ended_at: iso(s.tLast), level_start: s.levelStart, level_end: s.level,
     // counted with loot only once the bag had some to count; before that the Just track way (the usual compares like with like)
     loot_mode: card.mode === 'loot' && !card.loot ? 'track' : card.mode, result: card.total, result_min: card.window ? Math.round(card.window.mins * 1000) / 1000 : null, card,
@@ -1724,7 +1749,7 @@ function fromRow(row, eat) {
   // a saved session keeps only the etc value and its minutes: stand them in as one item worth 1 a piece
   if (row.etc_value != null) s.etcs = { looks: 2, pend: null, first: { t: s.t0, key: '', items: { v: { n: 0, price: 1 } } }, last: { t: s.t0 + row.etc_min * 60000, key: 'v', items: { v: { n: row.etc_value, price: 1 } } } };
   s.minutes = (row.minutes || []).map(([m, exp, pct, party, used, g, own, map]) => Object.assign({ m, exp, pct, party, used: used || {}, idle: !exp, g: (g || 0) * 1000, own: own != null ? own : null }, map != null ? { map } : {}));
-  s.mode = row.loot_mode || 'track';
+  s.mode = row.loot_mode || 'track'; s.bonus = (row.card && row.card.bonus) || null;
   if (row.card && row.card.mode) s.savedCard = row.card;   // it opens to the card it showed
   else if (row.mesos_earned != null) s.savedCard = olderCard(s, row);
   return s;
