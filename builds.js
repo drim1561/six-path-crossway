@@ -2097,6 +2097,53 @@ function renderOverview(g, cls) {
   loadMobPics(); loadPics();
 }
 
+// ---------- Path in Grind's panel (step 5.3, spec 2026-12-13-panel-more-sections) ----------
+// The Overview's own numbers made small: level and class, the Best step, the top three monsters (EXP an hour, the ladder as
+// one line of words, the map), the Next gear set verdict, and Read stats: Read from game pressed from the panel.
+function panel(box) { ui.panelBox = box; loadMobPics(); drawPanel(); }
+// "2 at +22 to +50 magic": the casts it gets to, half the time at the first +, every time at the second
+function ladder(r, b) {
+  const w = STRIP_WORD[b.stat];
+  if (!r.strip) return 'every time';
+  if (r.every !== null) return r.half ? r.target + ' at +' + r.half + ' to +' + r.every + ' ' + w : r.target + ' half the time now, every time at +' + r.every + ' ' + w;
+  if (r.half !== null) return r.target + ' half the time at +' + r.half + ' ' + w;
+  return r.starts !== null ? 'nothing until +' + r.starts : 'nothing by +' + BRACKET_TOP;
+}
+// a monster's first frame fit to the row's picture cell; the address in full, since the panel's window has no page of its own
+function mobIcon(id) {
+  const m = ui.mobs && ui.mobs[id];
+  if (!m) return E('i');
+  const k = Math.min(1, 20 / Math.max(m[0], m[1]));
+  return E('i', { style: 'justify-self:center;width:' + m[0] * k + 'px;height:' + m[1] * k + 'px;background:url(' + new URL('sprites/mobs/' + id + '.png', location.href).href + ') 0 0/' + m[0] * m[2] * k + 'px ' + m[1] * k + 'px no-repeat;image-rendering:pixelated' });
+}
+function readStats() {
+  ui.panelAsk = true; drawPanel();
+  openReader().then(() => {
+    const b = ui.root.querySelector('#r-share');
+    if (!b) { rd.status = "The reader didn't load. Press Read stats to try again."; drawPanel(); } else if (!b.hidden && !b.disabled) b.click();
+  });
+}
+function drawPanel() {
+  const box = ui.panelBox;
+  if (!box || !ui.pg) return;
+  const [g, cls] = ui.pg, read = ui.form.from === 'read' || ui.form.from === 'mine', note = ui.panelAsk && rd.status;
+  const btn = E('button', { type: 'button', class: 'g-smore', 'data-read': '', onclick: readStats }, 'Read stats');
+  const head = E('h3', { class: 'g-sh' }, E('span', {}, 'Your Path'), E('small', {}, g.ok && read ? 'Lv ' + g.stats.level + ' ' + cls.name : ''));
+  if (!g.ok || !read) return box.replaceChildren(head, E('p', { class: 'g-snote' }, note || 'Open your stat window and press Read stats.'), E('div', { class: 'g-sfoot' }, E('span'), btn));
+  const b = g.bracket, skill = b.rows[0] ? ui.data.skills[b.rows[0].skill].name : 'cast', word = STRIP_WORD[b.stat];
+  const hr = pace => perHour(expHour(pace, g.sec)).replace('/hr', '');
+  const best = b.best ? ['Best step: +' + b.best.add + ' ' + word + ' gets ' + b.best.name + ' in ' + castWord(b.best.target, skill) + ', ', E('b', {}, hr(b.best.pace))]
+    : ['Nothing within +' + BRACKET_TOP + ' ' + word + ' takes a cast off these yet. Leveling is your step.'];
+  const row = r => { const mob = DATA.mobs.find(m => m.id === r.id);
+    return E('div', { class: 'bx-sr' }, mobIcon(r.id), E('span', { class: 'nm' }, r.name), E('span', { class: 'num' }, hr(r.pace)),
+      E('small', {}, (r.other ? r.casts + ', sometimes ' + r.other : castWord(r.casts, skill)) + ' · ' + ladder(r, b)), mob ? E('small', {}, mob.maps[0][0].split(' : ').pop()) : null); };
+  const ns = g.nextSet, verdict = ns && ns.rows.length ? (ns.best ? 'Worth it now' : 'Wait') : 'not read';
+  box.replaceChildren(head, E('p', { class: 'g-snote' }, ...best),
+    ...(b.rows.length ? b.rows.slice(0, 3).map(row) : [E('p', { class: 'g-snote' }, 'Nothing you can kill yet.')]),
+    ...(note ? [E('p', { class: 'g-snote' }, note)] : []),
+    E('div', { class: 'g-sfoot' }, E('span', {}, 'Next gear set: ', E('b', {}, verdict)), btn));
+}
+
 // EXP an hour in short: 118K/hr.
 const perHour = x => x >= 10000 ? Math.round(x / 1000) + 'K/hr' : x >= 1000 ? (x / 1000).toFixed(1) + 'K/hr' : x + '/hr';
 // The clock EXP an hour runs on: tuned from the player's own saved Grind sessions when the build is theirs (from My
@@ -2521,7 +2568,7 @@ function paintMob(e) {
 function loadMobPics() {
   if (ui.mobs !== undefined) return;
   ui.mobs = null;
-  fetch('data/mob-sprites.json').then(r => r.json()).then(M => { ui.mobs = M; ui.root.querySelectorAll('[data-mob]').forEach(paintMob); }, () => {});
+  fetch('data/mob-sprites.json').then(r => r.json()).then(M => { ui.mobs = M; ui.root.querySelectorAll('[data-mob]').forEach(paintMob); drawPanel(); }, () => {});
 }
 // Skill pictures for the Skill paths roads: the client's own icons (data/skill-icons.*, npm run boss:icons, the sheet the
 // reader matches against), { size, icons: { id: { x, y } } } in pixels, loaded lazily like loadMobPics.
@@ -2843,7 +2890,7 @@ function goStats() {
 function renderGuide() {
   const cls = CLASSES[ui.form.cls], msg = ui.root.querySelector('#b-msg'), out = ui.root.querySelector('#b-guide');
   const g = buildGuide(rawStats(), ui.form.cls, ui.data, roadsFor(ui.form.cls));
-  ui.wornCount = g.ok ? g.wornCount : null;
+  ui.wornCount = g.ok ? g.wornCount : null; ui.pg = [g, cls];
   msg.className = '';
   if (!g.ok) {
     // no guide yet (a beginner, no level, a number turned down): the window stays up with just the two tabs that still work, the stat
@@ -2858,6 +2905,7 @@ function renderGuide() {
     ui.root.querySelector('#b-estimated').hidden = true;
     if (g.beginner) { msg.className = 'note'; msg.textContent = 'Your 1st job starts at level ' + g.advance + '. Talk to ' + g.npc + ' then come back for a guide.'; }
     else { msg.className = 'error'; msg.textContent = g.errors.join(' '); }
+    drawPanel();
     return g;
   }
   out.hidden = false;
@@ -2878,6 +2926,7 @@ function renderGuide() {
   if (ui.quests === undefined) loadQuests();
   g.questPlan = renderQuests(g, cls);
   renderOverview(g, cls);
+  drawPanel();
   return g;
 }
 
@@ -3086,6 +3135,7 @@ function checklist() {
 const allDone = () => Object.values(checklist()).every(x => x.state === 'done');
 
 function renderReader() {
+  drawPanel();
   const box = ui.root.querySelector('#r-check');
   if (!box) return;
   const ck = checklist(), lines = [], ask = [], scroll = [];
@@ -3165,7 +3215,7 @@ function tuckReader(tuck) {
 }
 // In the app: find MapleStory and pick it (the first one when there are several, as Box Odds does). None: say so, ask for nothing.
 async function findGameForReader() {
-  const app = window.sixPathApp, none = () => { rd.status = "Can't find MapleStory. Open the game, then press Share again."; renderReader(); return false; };
+  const app = window.sixPathApp, none = () => { rd.status = "Can't find MapleStory. Open the game, then try again."; renderReader(); return false; };
   let wins = [];
   try { wins = (await app.findGame()) || []; } catch (e) { /* the same as none */ }
   if (!wins.length) return none();
@@ -3175,14 +3225,15 @@ async function findGameForReader() {
 function openReader() {
   const panel = ui.root.querySelector('#b-reader'), btn = ui.root.querySelector('#b-readbtn'), note = panel.querySelector('#b-readnote');
   // read again: the panel is already built, so open it back up for a fresh read
-  if (ui.capture) { rd = newSession(); rd.status = ''; renderReader(); tuckReader(false); showTab('points'); return; }
+  if (ui.capture) { rd = newSession(); rd.status = ''; renderReader(); tuckReader(false); showTab('points'); return Promise.resolve(); }
   panel.hidden = false; showTab('points');
   btn.disabled = true; note.textContent = 'Loading the reader...';
-  loadReader().then(() => {
+  return loadReader().then(() => {
     btn.hidden = true; note.textContent = "Open your Character Stat window with DETAIL, then your Skill window, and click through your 1st and 2nd job tabs. Every box it fills is marked so you can check it. For your gear, open your Equipment window while sharing and hover each item. Reading happens on your computer, and your game pictures stay there unless you send one with a Something off? report.";
     const area = E('div', { class: 'r-area' });
     panel.append(area, E('ul', { id: 'r-check' }), E('p', { id: 'r-status' }), E('div', { id: 'r-msg' }), E('div', { id: 'r-gear', class: 'b-gstrip' }));
-    ui.capture = window.Reader.capture(area, { el: (t, a, ...k) => E(t, t === 'button' ? { ...a, class: 'k-btn sm' } : a, ...k), onImage,
+    // join: reads Grind's share with no picker and leaves it running; keepWhenHidden: Read stats in the panel reads with Your Path out of sight
+    ui.capture = window.Reader.capture(area, { el: (t, a, ...k) => E(t, t === 'button' ? { ...a, class: 'k-btn sm' } : a, ...k), onImage, join: true, keepWhenHidden: true,
       // the Windows app shares only a window it picked just before (its shim refuses the rest), so find the game first, as Grind does
       beforeStart: window.sixPathApp && typeof window.sixPathApp.findGame === 'function' ? findGameForReader : null,
       say: t => { rd.status = t; renderReader(); },
@@ -3190,6 +3241,7 @@ function openReader() {
         if (state === 'sharing') { rd = newSession(); rd.status = 'Watching your game window. It stops by itself once everything is read.'; loadGear().catch(() => {}); }
         else rd.status = { done: 'All read. Check the marked boxes, then save.', time: 'Stopped sharing after 2 minutes. Press Share the game window to try again.',
           stop: 'Stopped sharing.', ended: 'Stopped sharing.', hidden: 'Stopped sharing because you left the Builds tab.' }[why] || '';
+        if (why === 'done') ui.panelAsk = false;
         renderReader();
       } });
     renderReader();
@@ -3459,7 +3511,7 @@ function mount(root, deps) {
 }
 const estimatedNote = () => E('p', { id: 'b-estimated', class: 'k-foot b-badge', hidden: '' }, E('b', {}, 'Estimated. '), "Damage for this weapon comes from meowdb's table and hasn't been checked against a real stat window yet.");
 
-window.Builds = { bracket, planSkills, skillsFor, skillsAt, slotOf, comparePaths, resetLine, roadBar, modelRoads, MODEL_ATTACKS, roadLine, ROADS, roadIds, roadState, recognize, ZERO_OK, REACH, HOLD, ROAD_KILLS, roadTarget, mainAttack, crowdHits, rankWith, attackModel, statsAt, planAP, pathClass, firstJobSkills, indieMagic, roadStats, tuneSeconds, expMinOf, EXP_TABLE, STEP_SEC, expHour, hoursTo, healRange, HEAL, standingText, KILL_GAP, CLASSES, BRANCHES, branchOf, weaponsFor, mastery, physRange, spellRange, weaponAttackFromMax, WEAPONS, CHECKED_WEAPONS, windowRange, levelScale, hitChance, defend, elemMult, makeRng, castsToKill,
+window.Builds = { panel, bracket, planSkills, skillsFor, skillsAt, slotOf, comparePaths, resetLine, roadBar, modelRoads, MODEL_ATTACKS, roadLine, ROADS, roadIds, roadState, recognize, ZERO_OK, REACH, HOLD, ROAD_KILLS, roadTarget, mainAttack, crowdHits, rankWith, attackModel, statsAt, planAP, pathClass, firstJobSkills, indieMagic, roadStats, tuneSeconds, expMinOf, EXP_TABLE, STEP_SEC, expHour, hoursTo, healRange, HEAL, standingText, KILL_GAP, CLASSES, BRANCHES, branchOf, weaponsFor, mastery, physRange, spellRange, weaponAttackFromMax, WEAPONS, CHECKED_WEAPONS, windowRange, levelScale, hitChance, defend, elemMult, makeRng, castsToKill,
   validateStats, rankMobs, rankMaps, mapRuns, whereList, buildGuide, pointsPlan, mount, fill, refresh, signedOut, shrinkImage, take, classOf,
   dropGroups, findItems, droppers, meowMap, wearers, kindOf, gainRange, trusted, bestScroll, money, plural, mobFit, wornFrom, keepWorn, wearable, wornSlots, wornCount, nextSet, swapRows };
 })();

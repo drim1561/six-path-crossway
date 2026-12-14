@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-14b",
-  "note": "A Grind run now ends by itself 5 minutes after you leave the map, and party quests are handled",
+  "version": "2026-12-14c",
+  "note": "Path is in the panel now: press the dots, then Path, for where to train and Read stats",
   "past": [
+    {
+      "version": "2026-12-14b",
+      "note": "A Grind run now ends by itself 5 minutes after you leave the map, and party quests are handled"
+    },
     {
       "version": "2026-12-14a",
       "note": "Get the app now shows with pictures how to keep the download when your browser warns you"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-13a",
       "note": "Open the Grind pop-out with the arrow to see Run, Party or Drops right over the game"
-    },
-    {
-      "version": "2026-12-12b",
-      "note": "Home is six windows in two columns, so it all fits on one screen"
     }
   ]
 }

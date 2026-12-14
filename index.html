@@ -1985,7 +1985,8 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="tile"]:not([data-sec="run"]) .g-sec > .g-grid { display: none; }
 .g-strip[data-layout="tile"][data-sec="party"] .g-sparty, .g-strip[data-layout="tile"][data-sec="drops"] .g-sdrops,
 .g-strip[data-layout="tile"][data-sec="loot"] .g-sloot, .g-strip[data-layout="tile"][data-sec="home"] .g-shome,
-.g-strip[data-layout="tile"][data-sec="crates"] .g-scrates, .g-strip[data-layout="tile"][data-sec="recipes"] .g-srecipes { display: block; }
+.g-strip[data-layout="tile"][data-sec="crates"] .g-scrates, .g-strip[data-layout="tile"][data-sec="recipes"] .g-srecipes,
+.g-strip[data-layout="tile"][data-sec="path"] .g-spath { display: block; }
 /* Crates (box.js secView): a find line, then rows of picture, name, a price that links to Cozy, one quiet line under */
 .g-strip .bx-find { box-sizing: border-box; width: 100%; margin: .6em 0 .2em; padding: .3em .5em; border: 1px solid var(--g-line); border-radius: var(--r-b); background: color-mix(in srgb, var(--page) 55%, transparent); color: var(--ink); font: 400 .8125em/1.3 var(--font-body); }
 .g-strip .bx-find::placeholder { color: var(--muted); }
@@ -2006,7 +2007,11 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 /* Recipes (recipes.js panel) wears the Crates rows; profit lime or red as on the Recipes page */
 .g-strip .bx-sr .num.rc-up, .g-strip .g-sfoot b.rc-up { color: var(--lime); }
 .g-strip .bx-sr .num.rc-down, .g-strip .g-sfoot b.rc-down { color: var(--bad); }
-.g-strip .g-srecipes .g-sfoot { align-items: center; padding: .3em 0; }
+.g-strip .g-srecipes .g-sfoot, .g-strip .g-spath .g-sfoot { align-items: center; padding: .3em 0; }
+/* Path (builds.js panel): the Best step's EXP an hour in the number colour */
+.g-strip .g-spath .g-snote b { font: 600 1em/1 var(--font-num); color: var(--num-big); }
+.g-strip .g-spath .bx-sr { padding: .2em 0; }
+.g-strip .g-spath .bx-sr small + small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g-strip .rc-sn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .g-strip .bx-find[hidden] { display: none; }
 .g-strip .g-srow .g-kl small { display: block; font-size: .9em; color: var(--muted); }
@@ -3493,7 +3498,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-14b',
+  version: '2026-12-14c',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4840,7 +4845,9 @@ function loadGrind() {
       report: (close, done) => loadFlag().then(() => window.Flag.quick({ api, el, config: CONFIG, view: 'grind', reporter: reporters.grind, game: window.Reader && window.Reader.grab ? window.Reader.grab() : null, gameAt: null, session: state.session, onDone: sent => { done(sent); close(); } })), appDownload: CONFIG.appDownload,
       claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl, board: askBoard, crates: () => loadBoxes(),
       // recipes: the panel's Recipes section (recipes.js panel) over the data the Recipes tab loads
-      recipes: box => loadRecipes().then(() => { if (box.dataset.on) return; if (!recipesData) { box.innerHTML = '<p class="g-snote">Recipes didn\'t load. Pick Recipes again to try once more.</p>'; return; } box.dataset.on = '1'; window.Recipes.panel(box, { data: recipesData, app: !!APP }); }) });   // crates: the panel's Crates section (box.js) loads NX Crates. board: the pop-out's Home asks through Home's own 5 minute keep
+      recipes: box => loadRecipes().then(() => { if (box.dataset.on) return; if (!recipesData) { box.innerHTML = '<p class="g-snote">Recipes didn\'t load. Pick Recipes again to try once more.</p>'; return; } box.dataset.on = '1'; window.Recipes.panel(box, { data: recipesData, app: !!APP }); }),
+      // path: the panel's Path section (builds.js panel), the Your Path page's own guide; Read stats there is its Read from game
+      path: box => loadBuilds().then(() => { if (window.Builds && window.Builds.panel) window.Builds.panel(box); else box.innerHTML = '<p class="g-snote">Your Path didn\'t load. Pick Path again to try once more.</p>'; }) });   // crates: the panel's Crates section (box.js) loads NX Crates. board: the pop-out's Home asks through Home's own 5 minute keep
     const at = reporters.grind.allTime;
     if (at && at.pointer) at.pointer.addEventListener('click', toEaterCard);
   }).catch(() => {
