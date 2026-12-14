@@ -1972,11 +1972,37 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="tile"] .g-secb { margin: 0; padding: .3em .55em; border: 0; border-radius: var(--r-b); background: none; color: var(--muted); font: 400 .8125em/1.25 var(--font-body); cursor: pointer; }
 .g-strip[data-layout="tile"] .g-secb:hover { background-color: var(--hover); color: var(--ink); }
 .g-strip[data-layout="tile"] .g-secb[aria-pressed="true"] { color: var(--lime); font-weight: 500; }
+/* step 5 (spec 2026-12-13-panel-more-sections): the dots after Home open a second row under the first (Crates) */
+.g-strip[data-layout="tile"] .g-secrow { flex-wrap: wrap; align-items: center; }
+.g-strip[data-layout="tile"] .g-secmore { display: grid; place-items: center; width: 1.6em; height: 1.6em; margin: 0 0 0 auto; padding: 0; border: 0; border-radius: var(--r-b); background: none; color: var(--muted); cursor: pointer; }
+.g-strip[data-layout="tile"] .g-secmore:hover { background-color: var(--hover); color: var(--ink); }
+.g-strip[data-layout="tile"] .g-secmore[aria-expanded="true"] { color: var(--lime); }
+.g-strip[data-layout="tile"] .g-secmore .li { width: 1.1em; height: 1.1em; stroke-width: 3; }
+.g-strip[data-layout="tile"] .g-secrow2 { display: flex; flex: 1 0 100%; gap: .15em; contain: inline-size; }   /* adds no width: the text keeps its size */
+.g-strip[data-layout="tile"] .g-secrow2[hidden] { display: none; }
 .g-strip[data-layout="tile"] .g-sec { grid-area: grid; display: block; max-height: 20em; overflow-y: auto; overscroll-behavior: contain; }
 .g-strip[data-layout="tile"] .g-ssec { contain: inline-size; padding: 0 1em .5em; border-top: 1px solid var(--g-line); }
 .g-strip[data-layout="tile"]:not([data-sec="run"]) .g-sec > .g-grid { display: none; }
 .g-strip[data-layout="tile"][data-sec="party"] .g-sparty, .g-strip[data-layout="tile"][data-sec="drops"] .g-sdrops,
-.g-strip[data-layout="tile"][data-sec="loot"] .g-sloot, .g-strip[data-layout="tile"][data-sec="home"] .g-shome { display: block; }
+.g-strip[data-layout="tile"][data-sec="loot"] .g-sloot, .g-strip[data-layout="tile"][data-sec="home"] .g-shome,
+.g-strip[data-layout="tile"][data-sec="crates"] .g-scrates { display: block; }
+/* Crates (box.js secView): a find line, then rows of picture, name, a price that links to Cozy, one quiet line under */
+.g-strip .bx-find { box-sizing: border-box; width: 100%; margin: .6em 0 .2em; padding: .3em .5em; border: 1px solid var(--g-line); border-radius: var(--r-b); background: color-mix(in srgb, var(--page) 55%, transparent); color: var(--ink); font: 400 .8125em/1.3 var(--font-body); }
+.g-strip .bx-find::placeholder { color: var(--muted); }
+.g-strip .bx-sr { display: grid; grid-template-columns: 1.5em minmax(0, 1fr) auto; column-gap: .5em; align-items: center; padding: .3em 0; border-top: 1px solid var(--g-line); font-size: .8125em; }
+.g-strip .g-sh + .bx-sr { border-top: 0; }
+.g-strip .bx-sr > img, .g-strip .bx-sr > i { width: 1.5em; height: 1.5em; object-fit: contain; image-rendering: pixelated; }
+.g-strip .bx-sr .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.g-strip .bx-sr .num { font: 600 1em/1.25 var(--font-num); color: var(--num); white-space: nowrap; }
+.g-strip .bx-sr small { grid-column: 2 / 4; font-size: .95em; color: var(--muted); }
+.g-strip .bx-sr a.num { text-decoration: none; border-bottom: 1px dotted var(--muted); }
+.g-strip .bx-sr a.num:hover { color: var(--lime); }
+.g-strip .bx-sr.pick { width: 100%; margin: 0; border-left: 0; border-right: 0; border-bottom: 0; background: none; font-family: var(--font-body); text-align: left; cursor: pointer; }
+.g-strip .bx-sr.pick:hover { background-color: var(--hover); }
+.g-strip .bx-scr { margin: 0; padding: 0; border: 0; border-bottom: 1px dotted var(--muted); background: none; color: var(--ink); font: inherit; font-weight: 500; cursor: pointer; }
+.g-strip .bx-scost { display: flex; flex-wrap: wrap; align-items: center; gap: .3em; padding: .4em 0; border-top: 1px solid var(--g-line); font-size: .8125em; color: var(--muted); }
+.g-strip .bx-scost .g-mchip { font-size: .92em; }
+.g-strip .bx-sfoot { align-items: center; padding: .3em 0; }
 .g-strip .g-srow .g-kl small { display: block; font-size: .9em; color: var(--muted); }
 .g-strip .g-sfoot b { color: var(--num-big); font-weight: 600; }
 /* step 3 (Rimmah, 2026-12-13): in Tile a run that's going has no run buttons at the panel's foot, End run sits in Run's own foot; with
@@ -1986,8 +2012,8 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="tile"][data-going="1"] .g-runs { display: none; }
 .g-strip[data-layout="tile"] .g-runs { grid-template-columns: minmax(0, 1fr); }
 .g-upd > .g-reload { margin-left: .6em; }
-.g-runfoot > .g-endrun, .g-upd > .g-reload { margin-top: 0; margin-bottom: 0; padding: .3em .8em; border: 1px solid var(--g-line); border-radius: var(--r-b); background: none; color: var(--ink); font: 500 1em/1.25 var(--font-body); white-space: nowrap; cursor: pointer; }
-.g-runfoot > .g-endrun:not(:disabled):hover, .g-upd > .g-reload:hover { background-color: var(--hover); }
+.g-runfoot > .g-endrun, .g-upd > .g-reload, .g-strip .bx-sdone { margin-top: 0; margin-bottom: 0; padding: .3em .8em; border: 1px solid var(--g-line); border-radius: var(--r-b); background: none; color: var(--ink); font: 500 1em/1.25 var(--font-body); white-space: nowrap; cursor: pointer; }
+.g-runfoot > .g-endrun:not(:disabled):hover, .g-upd > .g-reload:hover, .g-strip .bx-sdone:hover { background-color: var(--hover); }
 .g-runfoot > .g-endrun:disabled { color: var(--muted); cursor: default; }
 .g-strip .g-sh { display: flex; justify-content: space-between; gap: .5em; margin: 0; padding: .6em 0 .15em; font: 500 .8125em/1.3 var(--font-body); color: var(--muted); }
 .g-strip .g-sh small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1em; }
@@ -3456,7 +3482,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-13f',
+  version: '2026-12-13g',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4800,7 +4826,7 @@ function loadGrind() {
       signOut: () => api.signOut().catch(() => {}).then(() => setSession(null)), app: APP,
       // the flag on the pop out: the small report form, its pictures taken now
       report: (close, done) => loadFlag().then(() => window.Flag.quick({ api, el, config: CONFIG, view: 'grind', reporter: reporters.grind, game: window.Reader && window.Reader.grab ? window.Reader.grab() : null, gameAt: null, session: state.session, onDone: sent => { done(sent); close(); } })), appDownload: CONFIG.appDownload,
-      claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl, board: askBoard });   // board: the pop-out's Home asks through Home's own 5 minute keep
+      claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl, board: askBoard, crates: () => loadBoxes() });   // crates: the panel's Crates section (box.js) loads NX Crates. board: the pop-out's Home asks through Home's own 5 minute keep
     const at = reporters.grind.allTime;
     if (at && at.pointer) at.pointer.addEventListener('click', toEaterCard);
   }).catch(() => {

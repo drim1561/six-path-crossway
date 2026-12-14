@@ -547,9 +547,10 @@ function mount(root, deps) {
   };
   SP.pots = [potTile(), potTile()];
   // the sections ▾ opens to (one panel steps 2 and 3): the one picked is kept on the device, Run the first time; Party only in a party
-  const SECS = [['run', 'Run'], ['party', 'Party'], ['drops', 'Drops'], ['loot', 'Loot'], ['home', 'Home']], KEY_SEC = 'grind.popSection';
+  // step 5 (spec 2026-12-13-panel-more-sections): a dots button after Home opens a second row, MORE (Crates, filled by box.js through pop.sec)
+  const SECS = [['run', 'Run'], ['party', 'Party'], ['drops', 'Drops'], ['loot', 'Loot'], ['home', 'Home']], MORE = [['crates', 'Crates']], KEY_SEC = 'grind.popSection';
   SP.secB = {};
-  let secPick = SECS.some(([k]) => k === store.get(KEY_SEC)) ? store.get(KEY_SEC) : 'run';
+  let secPick = [...SECS, ...MORE].some(([k]) => k === store.get(KEY_SEC)) ? store.get(KEY_SEC) : 'run', moreOpen = false;
   // ⇆ Layout: a click flips to the other layout (Rimmah, 2026-12-01, now that there are two). Hovering it still shows the three layouts as pictures with their
   // names, the one showing lit. It opens a moment after the mouse arrives, so
   // passing over ⇆ on the way to ⚙ doesn't flash it, and shuts a moment after the mouse leaves, so the way over to the
@@ -639,8 +640,10 @@ function mount(root, deps) {
       hid(kTile('mhr', 'Mesos/hr')), hid(kTile('sold', 'If you sold everything')),
       // one panel step 2 (spec 2026-12-12-one-panel): ▾ opens the section row and the one section picked, Tile only. Run is
       // today's open rows (.g-grid, as they were), Party and Drops are the big page's numbers (renderSecParty, renderSecDrops)
-      SP.secRow = el('div', { class: 'g-secrow', role: 'group', 'aria-label': 'Sections' }, ...SECS.map(([k, w]) => SP.secB[k] = el('button', { type: 'button', class: 'g-secb', 'aria-pressed': 'false', onclick: () => pickSec(k) }, w))),
-      SP.sec = el('div', { class: 'g-sec' },
+      SP.secRow = el('div', { class: 'g-secrow', role: 'group', 'aria-label': 'Sections' }, ...SECS.map(([k, w]) => SP.secB[k] = el('button', { type: 'button', class: 'g-secb', 'aria-pressed': 'false', onclick: () => pickSec(k) }, w)),
+        SP.dots = el('button', { type: 'button', class: 'g-secmore', title: 'More sections', 'aria-label': 'More sections', 'aria-expanded': 'false', onclick: () => { moreOpen = !moreOpen; syncSec(); overlay.fit(); } }, lineIcon('dots')),
+        SP.secRow2 = el('div', { class: 'g-secrow2', role: 'group', 'aria-label': 'More sections', hidden: '' }, ...MORE.map(([k, w]) => SP.secB[k] = el('button', { type: 'button', class: 'g-secb', 'aria-pressed': 'false', onclick: () => pickSec(k) }, w)))),
+      SP.sec =el('div', { class: 'g-sec' },
       SP.grid = el('div', { class: 'g-grid' }, hid(kTile('gain', 'EXP gained')), hid(kTile('ksf', 'Kills so far')), hid(perTile()),
         kTile('ptot', 'Profit'), kTile('phr', 'Mesos per 1%'),
         SP.partsBox = el('div', { class: 'g-parts' }, ...[['pMesos', 'Mesos'], ['pLoot', 'Loot'], ['pPots', 'Potions']].map(([k, w]) => el('div', { class: 'g-part' }, el('span', { class: 'g-pl' }, w), SP[k] = el('b', { class: 'g-pn' }, '·')))),
@@ -649,7 +652,7 @@ function mount(root, deps) {
         // End run's place in Tile while a run is going (step 3, Rimmah 2026-12-13: as the spec says): Run's foot, not the panel's (placeEl)
         SP.runFoot = el('div', { class: 'g-sfoot g-runfoot' }),
         SP.sParty = el('div', { class: 'g-ssec g-sparty' }, el('h3', { class: 'g-sh' }, el('span', {}, 'Party'))),
-        SP.sDrops = el('div', { class: 'g-ssec g-sdrops' }), SP.sLoot = el('div', { class: 'g-ssec g-sloot' }), SP.sHome = el('div', { class: 'g-ssec g-shome' })),
+        SP.sDrops = el('div', { class: 'g-ssec g-sdrops' }), SP.sLoot = el('div', { class: 'g-ssec g-sloot' }), SP.sHome = el('div', { class: 'g-ssec g-shome' }), SP.sCrates = el('div', { class: 'g-ssec g-scrates' })),
       SP.tilesBox = el('div', { class: 'g-tiles' }, SP.pots[0].box, SP.quip = el('div', { class: 'g-quip', hidden: '' }, SP.quipB = el('b', {}), SP.quipS = el('span', {}))),
       SP.sumLink),
     SP.l3 = el('div', { class: 'g-l3 g-alert', hidden: '' }),
@@ -716,7 +719,11 @@ function mount(root, deps) {
   function syncSec() {
     const k = secPick === 'party' && SP.secB.party.hidden ? 'run' : secPick;
     if (strip.dataset.sec !== k) strip.dataset.sec = k;
-    for (const [s] of SECS) SP.secB[s].setAttribute('aria-pressed', String(s === k));
+    for (const [s] of [...SECS, ...MORE]) SP.secB[s].setAttribute('aria-pressed', String(s === k));
+    // the second row shows while one of its words is picked (the dots don't hide it then) or the dots opened it
+    const more = moreOpen || MORE.some(([s]) => s === k);
+    SP.secRow2.hidden = !more; SP.dots.setAttribute('aria-expanded', String(more));
+    if (k === 'crates' && deps.crates) deps.crates();   // box.js loads the first time Crates shows (index.html's loadBoxes, once)
   }
   function pickSec(k) {
     secPick = k; store.set(KEY_SEC, k);
@@ -2585,6 +2592,11 @@ function mount(root, deps) {
     show: g => overlay.showGuest(g), hide: () => overlay.hideGuest(), close: () => overlay.close(),
     grinding: () => !!st.sharing,
     onGone: cb => { popGone.push(cb); },
+    // step 5: the Crates section, box.js's to fill. can(): the panel has sections (Tile, not ended). on(): Crates is showing in
+    // the window. show(): open the panel on Crates, false where it can't
+    sec: { el: SP.sCrates, can: () => strip.dataset.layout === 'tile' && strip.dataset.ended !== '1',
+      on: () => !!overlay.win() && popOpenNow && strip.dataset.sec === 'crates' && pop.sec.can(),
+      show: () => { if (!pop.sec.can()) return false; if (!popOpenNow) toggleOpen(); if (secPick !== 'crates') pickSec('crates'); return true; } },
   };
   // in the app the overlay opens by itself when the share starts (and from Show the overlay), in the last layout
   function popOut() {

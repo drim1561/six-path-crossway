@@ -792,13 +792,16 @@
     var pop = { el: null, up: false, failed: false, pulled: null, last: null, mine: false, html: '', leaving: false, quiet: 0, deco: false };
     var taken = function () { return !!round && pop.pulled === round.round && roundPulls().length > 0; };
     function drawPop() {
+      secDraw();
       if (!P || !pop.el || !P.isOpen()) { pop.up = false; return; }
       if (pop.mine && P.grinding()) pop.mine = false;   // Grind joined: the window is Grind's from here on
       // mine: opened for crates alone, so it has the rows from the start, while the browser still asks for the game.
-      // pop.deco: a My Deco scan, which takes the window until it's done
-      var scanning = pop.deco && (read.on || pop.mine);
-      var on = scanning || ((read.on || pop.mine) && (taken() || !P.grinding()));
-      if (!on) { if (pop.up) { pop.up = false; P.hide(); } return; }
+      // pop.deco: a My Deco scan, which takes the window until it's done. With Grind's panel in Tile the rows are its
+      // Crates section (secView), not a guest
+      var scanning = pop.deco && (read.on || pop.mine), inSec = P.grinding() && P.sec.can();
+      var on = scanning || (!inSec && (read.on || pop.mine) && (taken() || !P.grinding()));
+      // Grind joined while the rows were up: the panel takes the window, opened on Crates so the round stays in sight
+      if (!on) { if (pop.up) { pop.up = false; P.hide(); if (inSec && taken()) P.sec.show(); } return; }
       // the app's overlay has no frame: without Grind's panel in it, the rows carry its Close
       var x = !!o.app && !P.grinding();
       var h = scanning ? decoPopView(deco && deco.status(), x, read.on) : taken() ? popView(roundPulls(), byKey.get(round.crate), read.missed, false, x, (picked() || {}).id)
@@ -816,6 +819,7 @@
       Promise.resolve(w).then(function (ok) {
         if (!ok) { fail(); return; }
         if (!was && !P.grinding()) pop.mine = true;
+        if (P.grinding()) P.sec.show();   // Start opening with Grind reading opens the panel on Crates
         drawPop(); popButton();
       }, fail);
     }
@@ -856,12 +860,117 @@
       });
       P.onGone(popGone);
       window.addEventListener('pagehide', function () { pop.leaving = true; }, { once: true });
+      if (P.sec) secSetup();
+    }
+
+    // ---------- Crates in Grind's panel (step 5, spec 2026-12-13-panel-more-sections) ----------
+    // P.sec (grind.js): el, can(), on(), show(). A find line over every crate's items, then the crate showing (the round's
+    // while one is open) dearest first; while crates are opened its pulls newest first, the Cost chips, the total and Done.
+    // Every price links to the item on Cozy Market (cozyUrl)
+    var sec = { q: '', all: false, picking: false, html: '', body: null, held: false };
+    var EVERY = [];
+    CRATES.forEach(function (c) { c.items.forEach(function (i) { EVERY.push({ i: i, c: c }); }); });
+    var worth = function (i) { var p = priceFor(i); return p.price == null ? null : priceText(p.price, p.est); };
+    function secRow(i, price, small) {
+      var u = cozyUrl(i.cz), t = price == null ? (u ? 'Cozy' : '') : price;
+      return '<div class="bx-sr">' + (i.icon ? '<img src="' + i.icon + '" alt="">' : '<i></i>') + '<span class="nm">' + esc(i.name) + '</span>' +
+        (u ? '<a class="num" href="' + u + '" target="_blank" rel="noopener" title="Open on Cozy Market">' + esc(t) + '</a>' : '<span class="num">' + esc(t) + '</span>') +
+        (small ? '<small>' + esc(small) + '</small>' : '') + '</div>';
+    }
+    // five, then Show more (the panel's Drops way)
+    function five(list, f) {
+      return (sec.all ? list : list.slice(0, 5)).map(f).join('') + (list.length > 5 && !sec.all
+        ? '<div class="g-sfoot"><span>5 of ' + list.length + '</span><button type="button" class="g-smore" data-all>Show more</button></div>' : '');
+    }
+    function secView() {
+      var q = sec.q.trim().toLowerCase();
+      if (q) {
+        var hit = EVERY.filter(function (x) { return x.i.name.toLowerCase().indexOf(q) >= 0; });
+        return '<h3 class="g-sh"><span>Found ' + hit.length + '</span><small>in all ' + CRATES.length + ' crates</small></h3>' + (hit.length
+          ? five(hit, function (x) { return secRow(x.i, worth(x.i), x.i.rate + '% chance · ' + x.c.short); }) : '<p class="g-snote">No NX item by that name.</p>');
+      }
+      if (sec.picking) {
+        return '<h3 class="g-sh"><span>Pick a crate</span></h3>' + ordered.map(function (c) {
+          return '<button type="button" class="bx-sr pick" data-c="' + esc(c.key) + '">' + (c.icon ? '<img src="' + c.icon + '" alt="">' : '<i></i>') +
+            '<span class="nm">' + esc(c.short) + ' crate</span><span></span><small>' + esc(statusOf(c, Date.now()).label) + '</small></button>';
+        }).join('');
+      }
+      var pulls = roundPulls(), c = pulls.length ? byKey.get(round.crate) : crate();
+      var head = '<h3 class="g-sh"><button type="button" class="bx-scr" title="Pick another crate">' + esc(c.short) + ' crate</button><small>' +
+        (pulls.length ? pulls.length + ' opened' : c.items.length + ' items') + '</small></h3>';
+      if (!pulls.length) {
+        var top = c.items.slice().sort(function (a, b) { return (priceFor(b).price || 0) - (priceFor(a).price || 0) || a.name.localeCompare(b.name); });
+        return head + five(top, function (i) { return secRow(i, worth(i), i.rate + '% chance'); }) + '<p class="g-snote">' +
+          (!session ? 'Sign in to log the crates you open.' : P.grinding() ? 'Open a crate in the game and it logs here.' : 'Crates you open log here while the game is read.') + '</p>';
+      }
+      var byId = {}, n = pulls.length, pick = (picked() || {}).id;
+      c.items.forEach(function (i) { byId[i.id] = i; });
+      var list = pulls.slice().sort(function (a, b) { return b.ts - a.ts; });
+      var cost = costChoices(c, n).map(function (ch) {
+        return '<button type="button" class="g-mchip bx-pick" data-pick="' + ch.id + '" aria-pressed="' + (ch.id === pick) + '">' + (ch.id === 'pack' ? 'Pack ' : '') + fmt(ch.cost) + ' NX</button>';
+      }).join('');
+      // the total and Done right under the crate, then the Cost chips, then the pulls: Done stays in sight however many came out
+      return head + '<div class="g-sfoot bx-sfoot"><span>' + n + (n === 1 ? ' crate' : ' crates') + ', worth <b>' + esc(mes(roundTotal(list, byId, false).total)) + '</b></span>' +
+        '<button type="button" class="bx-sdone"' + (busy ? ' disabled' : '') + '>Done</button></div>' +
+        (cost ? '<div class="bx-scost"><span>Cost</span>' + cost + '</div>' : '') +
+        (read.missed ? '<p class="g-snote">Couldn\'t read ' + read.missed + '. Tap ' + (read.missed === 1 ? 'it' : 'them') + ' on the site.</p>' : '') +
+        five(list, function (p) {
+          var it = byId[p.itemId] || { name: 'Unknown item' };
+          return secRow(it, p.mine != null ? 'yours ' + mes(p.mine) : p.price == null ? null : priceText(p.price, p.est === true), it.rate != null ? it.rate + '% chance' : '');
+        });
+    }
+    function secDraw() {
+      if (!sec || !sec.body) return;   // before secSetup, or a render before these lines ran
+      var h = secView();
+      if (h !== sec.html) { sec.body.innerHTML = h; sec.html = h; }
+    }
+    // reading by itself: while Crates shows and Grind reads the game, the crates' share joins Grind's (no picker, no button).
+    // Leaving the section doesn't end it. A share stopped by hand (Stop sharing on NX Crates) stays stopped until Crates is left and shown again
+    function secJoin() {
+      if (!P.sec.on()) { sec.held = false; return; }
+      if (read.on) { sec.held = true; return; }
+      if (sec.held || !read.reader || !session || !P.grinding()) return;
+      var b = $('bx-share');
+      if (b && !b.disabled) b.click();
+    }
+    function secSetup() {
+      var el = P.sec.el;
+      el.innerHTML = '<input class="bx-find" type="search" placeholder="Find any NX item" aria-label="Find any NX item" autocomplete="off"><div class="bx-sbody"></div>';
+      sec.body = el.lastChild;
+      el.firstChild.addEventListener('input', function (e) { sec.q = e.target.value; sec.all = false; secDraw(); });
+      el.addEventListener('click', function (e) {
+        var t = e.target;
+        if (!t.closest) return;
+        var a = t.closest('a[href]');
+        // the app's panel can't open a window of its own: the page asks for the link, and the app hands it to the browser
+        if (a) { if (o.app) { e.preventDefault(); window.open(a.href, '_blank'); } return; }
+        var cb = t.closest('[data-c]');
+        if (t.closest('[data-all]')) sec.all = true;
+        else if (t.closest('.bx-scr')) { sec.picking = !sec.picking; sec.all = false; }
+        else if (cb) { sec.picking = false; sec.all = false; if (cb.dataset.c !== state.crate) { state.crate = cb.dataset.c; saveCrate(); render(); } }
+        else if (t.closest('.bx-sdone')) { done(true); sec.all = false; }
+        else if (t.closest('.bx-pick')) { setPick(t.closest('.bx-pick').dataset.pick); return; }
+        else return;
+        drawPop();
+      });
+      secDraw();
+      setInterval(secJoin, 1000);
     }
     // a pull read off the game goes in like a tap; a save of another kind in flight (an undo) is waited out
     function readIn(id, key, tries) {
       if (key !== state.crate) { read.missed++; readNote(); return; }
       if (session && !adding && !ready() && tries < 20) { setTimeout(function () { readIn(id, key, tries + 1); }, 300); return; }
-      logOne(id, function (saved) { if (saved) { read.count++; if (read.on && round) { pop.pulled = round.round; pop.last = null; } } else read.missed++; readNote(); });
+      logOne(id, function (saved) {
+        if (saved) {
+          read.count++;
+          if (read.on && round) {
+            // a round's first read pull brings the panel to Crates, as the rows took the window before; later ones leave the pick be
+            if (pop.pulled !== round.round && P && P.grinding()) P.sec.show();
+            pop.pulled = round.round; pop.last = null;
+          }
+        } else read.missed++;
+        readNote();
+      });
     }
     function readFrame(src, m) {
       if (deco) { try { deco.frame(src); } catch (e) { /* My Deco never stops the crate read */ } }
@@ -927,7 +1036,7 @@
         // the Windows app finds the game itself; a browser asks the player
         beforeStart: function () {
           if (!session) { signPrompt(); return false; }
-          if (!app) return true;
+          if (!app || (P && P.grinding())) return true;   // joining Grind's share: its game is already picked
           var none = function () { readSay("Can't find MapleStory. Open the game, then try again."); return false; };
           return Promise.resolve().then(function () { return app.findGame(); }).then(function (wins) {
             if (!wins || !wins.length) return none();
@@ -943,6 +1052,8 @@
           // the app: the overlay opens once the game is found and shared, as Grind's does (a window opened in the
           // click would be left over the screen when the game isn't running)
           if (read.on && app && canPop && !P.isOpen()) openPop();
+          // Start opening with Grind reading and its window up: the panel opens on Crates (a My Deco scan keeps its own line)
+          if (read.on && P && P.isOpen() && P.grinding() && !pop.deco) P.sec.show();
           if (!read.on) {
             pop.deco = false; read.decoShare = false;
             // crates alone: the share is over, so a round the reader filled is finished as Done (the page itself

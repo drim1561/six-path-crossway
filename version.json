@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-13f",
-  "note": "App: the panel now has its own Reload button when the site has an update",
+  "version": "2026-12-13g",
+  "note": "Crates in the panel: press the dots after Home, find any NX item and see what your crates give",
   "past": [
+    {
+      "version": "2026-12-13f",
+      "note": "App: the panel now has its own Reload button when the site has an update"
+    },
     {
       "version": "2026-12-13e",
       "note": "App: drag the small button to move it, and quit with the new power button"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-11a",
       "note": "A Grind run over more than one map now splits its EXP by map"
-    },
-    {
-      "version": "2026-12-10e",
-      "note": "Safer limits on reports and claims, plus extra page security headers"
     }
   ]
 }
