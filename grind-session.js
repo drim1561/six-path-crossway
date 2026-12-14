@@ -1366,7 +1366,9 @@ function stats(s, t, avgExpPerKill) {
   // what the grinding clock left out, and the plain number over all the time tracked, so the idle is never dropped unseen
   o.idleMins = Math.max(0, mins - expMins);
   o.allHr = mins >= 2 ? s.gainExp / hrs : null;
-  const size = s.sizes[s.level] || (s.last && s.last.pct >= 5 ? s.last.exp / (s.last.pct / 100) : null);
+  // under 5% into a level the percent is too coarse to measure the level's size: the table's, unless the EXP line says otherwise
+  const tab = EXP_TABLE[s.level], fits = tab && s.last && s.last.exp < tab && (s.last.pct < 0.5 || Math.abs(s.last.exp / (s.last.pct / 100) - tab) / tab < 0.03);
+  const size = s.sizes[s.level] || (s.last && s.last.pct >= 5 ? s.last.exp / (s.last.pct / 100) : fits ? tab : null);
   o.expToLevel = size && s.last ? Math.max(0, size - s.last.exp) : null;
   o.hrsToLevel = size && s.last && o.expHr > 0 ? (size - s.last.exp) / o.expHr : null;   // never a time below zero
   // what deaths cost; a session from before this was kept estimates it from the minutes that went backwards

@@ -2201,18 +2201,31 @@ function mount(root, deps) {
     for (const [, i, j] of all.sort((p, q) => q[0] - p[0])) if (!out.has(i) && !usedB.has(j)) { out.set(i, j); usedB.add(j); }
     return out;
   }
+  // the list as just read (one name ink a row) laid over the members known: a row keeps its member by name. The list is
+  // see-through, so a monster walking behind a name makes that row read as nobody for a moment: with the list the same
+  // length, such a row keeps the member (and level) it had, and only MISS_MAX reads in a row make it somebody new. You
+  // stay where you were found last while that member is still in the list
+  const MISS_MAX = 3;
+  function seeList(inks) {
+    const S = MS(), keep = pairNames(inks, BP.members.map(m => m.ink)), same = inks.length === BP.members.length, taken = new Set(keep.values()), meWas = BP.members[BP.me];
+    if (keep.size < BP.members.length / 2) BP.hinted = false;   // most of the list is new: a new party, its quiet line once more
+    BP.members = inks.map((ink, i) => {
+      if (keep.has(i)) return Object.assign(BP.members[keep.get(i)], { ink, miss: 0 });
+      const old = same && !taken.has(i) && keep.size >= inks.length / 2 ? BP.members[i] : null;
+      if (old && (old.miss = (old.miss || 0) + 1) <= MISS_MAX) return old;
+      return { ink, pic: S.inkPic(ink), level: null, job: null };
+    });
+    const me = pairNames([BP.myInk], BP.members.map(m => m.ink));
+    BP.me = me.has(0) ? me.get(0) : BP.members.indexOf(meWas);
+  }
   function readPerson(src, S) {
     const K = session && session.kills;
     if (!byPerson || !st.m || !st.line || !K || K.lastBonusT == null || Date.now() - K.lastBonusT > PARTY_MS || st.ticks < BP.at) return;
     BP.at = st.ticks + PERSON_EVERY;
     const rows = S.readPartyList(src, st.line, st.m);
     if (rows.length >= 2) {   // a list hidden for a moment (a tooltip, a window over it) keeps the rows it had
-      const keep = pairNames(rows.map(r => r.name), BP.members.map(m => m.ink));
-      if (keep.size < BP.members.length / 2) BP.hinted = false;   // most of the list is new: a new party, its quiet line once more
-      BP.members = rows.map((r, i) => keep.has(i) ? Object.assign(BP.members[keep.get(i)], { ink: r.name }) : { ink: r.name, pic: S.inkPic(r.name), level: null, job: null });
       const mine = S.readMyName(src, st.m); if (mine) BP.myInk = mine;
-      const me = pairNames([BP.myInk], BP.members.map(m => m.ink));
-      BP.me = me.has(0) ? me.get(0) : -1;
+      seeList(rows.map(r => r.name));
     }
     const others = BP.members.filter((_, i) => i !== BP.me);
     const missing = others.some(m => !m.level);
@@ -3086,6 +3099,7 @@ function mount(root, deps) {
     overlay: () => (overlay.win() ? Promise.resolve() : popOut()).then(() => !!overlay.win()), pop,
     // By person's members as the readers would leave them: [{ ink: { w, h, a }, level, job }], me your index; hint: the quiet line up
     setByPerson,
+    seeList: (inks, mine) => { if (mine) BP.myInk = mine; seeList(inks); return { me: BP.me, levels: BP.members.map(m => m.level) }; },
     person: (list, me, hint) => { BP.members = list.map(m => Object.assign({ pic: MS().inkPic(m.ink) }, m)); BP.me = me; BP.hint = hint ? Date.now() : null; render(); },
     // End run and New run as their buttons press them; read: one reading through the reading path (a share's frame stood in for)
     endRun, newRun, ended: () => ended, read: r => takeReading(Object.assign({ counts: [] }, r), null),

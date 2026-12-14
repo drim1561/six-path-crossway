@@ -955,7 +955,7 @@ function readPartyList(src, line, m) {
   }
   listX = img.x + rows[0].x0;
   return rows.map(g => {
-    const yc = img.y + (g.y0 + g.y1) / 2, I = inkOf(src, img.x + g.x0 - 73 * k, yc - 8 * k, 70 * k, 16 * k, k);
+    const yc = img.y + (g.y0 + g.y1) / 2, I = inkOf(src, img.x + g.x0 - 78 * k, yc - 8 * k, 75 * k, 16 * k, k);
     return { name: trimInk(I) };
   });
 }
