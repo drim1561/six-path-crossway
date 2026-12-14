@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-13e",
-  "note": "App: drag the small button to move it, and quit with the new power button",
+  "version": "2026-12-13f",
+  "note": "App: the panel now has its own Reload button when the site has an update",
   "past": [
+    {
+      "version": "2026-12-13e",
+      "note": "App: drag the small button to move it, and quit with the new power button"
+    },
     {
       "version": "2026-12-13d",
       "note": "Getting the Grind panel ready for the next app update"
@@ -36,10 +40,6 @@
     },
     {
       "version": "2026-12-10e",
-      "note": "Safer limits on reports and claims, plus extra page security headers"
-    },
-    {
-      "version": "2026-12-10d",
       "note": "Safer limits on reports and claims, plus extra page security headers"
     }
   ]

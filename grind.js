@@ -770,9 +770,13 @@ function mount(root, deps) {
   // the update line's words in the panel, kept up as the page's check finds a newer version or an app release ready. Its
   // width is left out of the measure (hide), so it wraps at the panel's width and only adds its height
   const putUpd = line => {
-    const t = window.UpdateLine ? window.UpdateLine.overlayWords(line) : '';
-    if (SP.upd.textContent !== t) SP.upd.textContent = t;
-    if (SP.upd.hidden !== !t) { SP.upd.hidden = !t; overlay.fit(); }
+    // the panel with no big window in sight has its own Reload for a site update (2026-12-13); it starts reading again itself
+    const reload = !!(app && app.panel && line && line.kind === 'site');
+    const t = reload ? 'New version ready' : window.UpdateLine ? window.UpdateLine.overlayWords(line) : '';
+    if (SP.upd.dataset.t === t) return;
+    SP.upd.dataset.t = t;
+    SP.upd.replaceChildren(t, ...(reload ? [el('button', { type: 'button', class: 'g-reload', onclick: () => location.reload() }, 'Reload')] : []));
+    SP.upd.hidden = !t; overlay.fit();
   };
   window.addEventListener('bt-update', e => putUpd(e.detail));
   putUpd(window.UpdateLine ? window.UpdateLine.current() : null);

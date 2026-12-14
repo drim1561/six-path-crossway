@@ -1985,8 +1985,9 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="tile"][data-going="1"][data-sec="run"] .g-runfoot { display: flex; justify-content: flex-end; margin: 0 1em .6em; }
 .g-strip[data-layout="tile"][data-going="1"] .g-runs { display: none; }
 .g-strip[data-layout="tile"] .g-runs { grid-template-columns: minmax(0, 1fr); }
-.g-runfoot > .g-endrun { margin: 0; padding: .3em .8em; border: 1px solid var(--g-line); border-radius: var(--r-b); background: none; color: var(--ink); font: 500 1em/1.25 var(--font-body); white-space: nowrap; cursor: pointer; }
-.g-runfoot > .g-endrun:not(:disabled):hover { background-color: var(--hover); }
+.g-upd > .g-reload { margin-left: .6em; }
+.g-runfoot > .g-endrun, .g-upd > .g-reload { margin-top: 0; margin-bottom: 0; padding: .3em .8em; border: 1px solid var(--g-line); border-radius: var(--r-b); background: none; color: var(--ink); font: 500 1em/1.25 var(--font-body); white-space: nowrap; cursor: pointer; }
+.g-runfoot > .g-endrun:not(:disabled):hover, .g-upd > .g-reload:hover { background-color: var(--hover); }
 .g-runfoot > .g-endrun:disabled { color: var(--muted); cursor: default; }
 .g-strip .g-sh { display: flex; justify-content: space-between; gap: .5em; margin: 0; padding: .6em 0 .15em; font: 500 .8125em/1.3 var(--font-body); color: var(--muted); }
 .g-strip .g-sh small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1em; }
@@ -3455,7 +3456,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-13e',
+  version: '2026-12-13f',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
