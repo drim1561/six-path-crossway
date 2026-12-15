@@ -689,6 +689,21 @@
     const hits = (boxes || []).filter(b => re.test(chatKey(b.name)) && key.replace(/\?/g, '').length * 3 >= chatKey(b.name).length * 2);
     return hits.length === 1 ? hits[0] : null;
   }
+  // the item a read name is, its own spelling, or null when none or two fit. A ? stands for one or two letters, as above; when nothing
+  // fits so, a letter may also be a lookalike of one the chat letters lack (DEXBcroll: no S taught), the item
+  // with the fewest of those. Two thirds must have read either way
+  function chatName(name, names) {
+    const key = chatKey(name), esc = c => c.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&'), taught = Object.keys((T.chat && T.chat.letters) || {}).join(''), all = new Map();
+    for (const n of names) if (!all.has(chatKey(n))) all.set(chatKey(n), n);
+    if (all.has(key)) return all.get(key);
+    if (key.replace(/\?/g, '').length * 3 < key.length * 2) return null;
+    const fits = (one, enough) => { const re = new RegExp('^' + [...key].map(c => c === '?' ? '.{1,2}' : one(c)).join('') + '$'); 
+      const found = [...all.keys()].map(k => [k, re.exec(k)]).filter(([k, m]) => m && enough(k)).map(([k, m]) => [k, m.slice(1).filter(Boolean).length]), least = Math.min(...found.map(x => x[1]));
+      return found.filter(x => x[1] === least).map(x => x[0]); };
+    let hits = fits(esc, k => key.replace(/\?/g, '').length * 3 >= k.length * 2);
+    if (!hits.length && taught) hits = fits(c => '(?:' + esc(c) + '|([^' + esc(taught) + ']))', k => [...k].filter(c => taught.includes(c)).length * 3 >= k.length * 2);
+    return hits.length === 1 ? all.get(hits[0]) : null;
+  }
   // The box lines among chatLines' lines; boxes: [{ id, name }] (grind.json pq). { box: id, kind: earned or lost, stamp, y }.
   // A lost line counts only for a box ("Glowing Dust x54 has been lost. (Etc)" is noise). A lost box carries reward: the
   // earned lines directly above it with its time stamp, top to bottom ([] when none: not read, never guessed). Another
@@ -744,5 +759,5 @@
     return { words: want.map((t, i) => ({ text: t, x: spans[i][0], w: spans[i][1] - spans[i][0] + 1, rows: ink.map(r => Array.from(r.slice(spans[i][0], spans[i][1] + 1), v => v ? '#' : '.').join('')) })) };
   }
 
-  root.PickupLines = { mesosOn: () => T.mesosGate !== false, stripArea, toGame, rowsOf, readRows, setTemplates, wordsOf, births, createTracker, learnDigits, readMesosInk, mesosInk, readMesos, readExp, readExpInk, expInk, expFaint, learnExpDigits, mergeGlyphs, readItem, matchName, nameInk, learnLetters, nameOf, chatArea, chatLines, chatBoxes, chatKey, readChat, readChatFrame, MESOS_GATE, ROWS, GW, GH, _slide: slide, _tpl: () => T, _rowInk: rowInk, _readItemInk: readItemInk, _itemGroups: (rows) => itemGroups(inkOf(rows)), _xRegion: (rows, d0) => xRegion(inkOf(rows), d0), _dice: dice, _groupsOf: groupsOf };
+  root.PickupLines = { chatName, mesosOn: () => T.mesosGate !== false, stripArea, toGame, rowsOf, readRows, setTemplates, wordsOf, births, createTracker, learnDigits, readMesosInk, mesosInk, readMesos, readExp, readExpInk, expInk, expFaint, learnExpDigits, mergeGlyphs, readItem, matchName, nameInk, learnLetters, nameOf, chatArea, chatLines, chatBoxes, chatKey, readChat, readChatFrame, MESOS_GATE, ROWS, GW, GH, _slide: slide, _tpl: () => T, _rowInk: rowInk, _readItemInk: readItemInk, _itemGroups: (rows) => itemGroups(inkOf(rows)), _xRegion: (rows, d0) => xRegion(inkOf(rows), d0), _dice: dice, _groupsOf: groupsOf };
 })(typeof window !== 'undefined' ? window : globalThis);

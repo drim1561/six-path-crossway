@@ -94,11 +94,14 @@ const plural = name => /s$|^meat$/i.test(name) ? name : name + 's';
 // current run of misses began (null while it works). meso: { at, unclear }: the last inventory look.
 // Returns four checks (ok green, wait amber, bad red), the one thing to do (most important first) and stuck, which lights
 // up Find my game again. Red is kept for what breaks the core numbers; mesos only ever ask.
+const PQ_SAYS = { run: ['In a PQ', 'In a party quest, counting its time and EXP'], bonus: ['In the bonus stage', 'In the bonus stage, counting its EXP'],
+  chat: ['Reading the chat', 'Reading the box lines in the chat window'], wait: ['Watching for a PQ', 'Watching the minimap and the chat for a party quest'] };
 const STUCK_MS = 30000, STALE_MS = 15 * 60000, NO_GAME_TICKS = 20;
 function health(f) {
   const t = f.t, ago = at => { const m = Math.floor((t - at) / 60000); return m < 1 ? 'just now' : m + ' min ago'; };
   const stuckOn = r => !!(r && r.fail != null && t - r.fail >= STUCK_MS);
   const C = {};
+  // f.pq: the party quest view is up. It needs no mesos, bag or potions, so the light only says what the reading is doing
   C.exp = stuckOn(f.exp) ? { state: 'bad', text: "can't see the bar" } : f.exp.ok != null && f.exp.fail == null ? { state: 'ok', text: 'reading' } : { state: 'wait', text: 'looking' };
   // the level is read once a minute, and one read is enough for the session
   C.level = f.level.ok != null ? { state: 'ok', text: f.levelNow ? String(f.levelNow) : 'read' } : stuckOn(f.level) ? { state: 'bad', text: "can't read it" } : { state: 'wait', text: 'looking' };
@@ -129,7 +132,8 @@ function health(f) {
   if (f.cut) return say('bad', app ? 'EXP bar covered' : 'Hide the sharing bar', app ? "Part of the EXP number is covered, so nothing counts. Move whatever sits over the EXP bar"
     : "Part of the EXP number is covered, so nothing counts. Press Hide on the browser's sharing bar, or move whatever sits over the EXP bar");
   if (stuckOn(f.size)) return say('bad', "Can't measure game", app ? "Can't measure the game. Is it minimized, or very small?" : "Can't measure the game. Share the game window itself, at full size");
-  if (C.potions.state === 'bad') return say('bad', "Can't read quickslots", app ? "Can't read your quickslot numbers. Make the game window bigger, or press Find my game again" : "Can't read your quickslot numbers. Make the game window bigger, or start again");
+  if (f.pq && C.level.state !== 'bad' && f.exp.ok != null && f.size.ok != null) return say('ok', ...PQ_SAYS[f.pq]);
+  if (C.potions.state === 'bad' && !f.pq) return say('bad', "Can't read quickslots", app ? "Can't read your quickslot numbers. Make the game window bigger, or press Find my game again" : "Can't read your quickslot numbers. Make the game window bigger, or start again");
   if (C.level.state === 'bad') return say('bad', "Can't read level", "Can't read your level. Try Find my game again");
   if (f.exp.ok == null || f.size.ok == null) return say('wait', 'Looking for game', 'Looking for your game…');
   if (f.slotsHidden) return say('wait', 'Open your quickslots', "Your quickslot bar is closed, so potions can't count. Press the little arrow at the bottom right of the game to open it");
@@ -1333,6 +1337,8 @@ function mount(root, deps) {
   const itemName = id => lootIdx && lootIdx.items[id] ? lootIdx.items[id][1] : null;
   // the party quest you're in: the last map read was one of its maps (a covered minimap or a town keeps it a while, takeReading)
   function pqHere() { return st.pqAt || null; }   // a declaration: syncSec asks before this line runs
+  // what the reading is doing for the party quests (health's f.pq)
+  const pqDoing = () => Date.now() - (st.boxT || 0) < 5000 ? 'chat' : !pqHere() || !streak ? 'wait' : st.pqBonus ? 'bonus' : streak.where === 'stage' && !streak.done ? 'run' : 'wait';
   function readChatBoxes(src, info) {
     const PL = window.PickupLines, pqs = data.pq || [];
     if (!pqs.length || !lootIdx) return;
@@ -1352,6 +1358,17 @@ function mount(root, deps) {
     if (st.m) st.m.tall = st.tall;
     takeChat(r);
   }
+  // a prize as read ({ name, qty }) as the game's own item: { id, name, qty }. An item that is in the game twice under one name (Elixir)
+  // is its first id, everywhere; a name that fits none or two items (PickupLines.chatName) keeps the read, with no id
+  const prizes = new Map();
+  function prize(x) {
+    const PL = window.PickupLines;
+    if (!lootIdx || !PL) return x;
+    if (!itemByKey) { itemByKey = new Map(); for (const [i, [, n]] of Object.entries(lootIdx.items)) { const k = PL.chatKey(n); if (!itemByKey.has(k)) itemByKey.set(k, +i); } }
+    let i = itemByKey.get(PL.chatKey(x.name)) || prizes.get(x.name);
+    if (!i) { const n = PL.chatName(x.name, [...itemByKey.values()].map(itemName)); if (n) prizes.set(x.name, i = itemByKey.get(PL.chatKey(n))); }
+    return { id: i || null, name: i ? itemName(i) : x.name, qty: x.qty };
+  }
   // one read of the chat window (PickupLines.readChat's { lines, boxes }) into the party quest log
   function takeChat(r) {
     const PL = window.PickupLines, pqs = data.pq || [];
@@ -1360,15 +1377,11 @@ function mount(root, deps) {
     if (!chatT) chatT = GS().chatTracker();
     const fresh = chatT.feed(r);
     if (!fresh.length) return;
-    // an item that is in the game twice under one name (Elixir) is its first id, everywhere
-    if (!itemByKey) { itemByKey = new Map(); for (const [i, [, n]] of Object.entries(lootIdx.items)) { const k = PL.chatKey(n); if (!itemByKey.has(k)) itemByKey.set(k, +i); } }
     const L = pqRaw(), now = Date.now(), P = st.pqAt, who = { owner: pqUid() || undefined };
     for (const e of fresh) {
       const q = pqs.find(x => x.box === e.box);
       if (e.kind === 'earned') { if (q === P) { GS().pqFinish(streak, q, now); saveStreak(now); L.fin.push({ id: st.pqFin = crypto.randomUUID(), pq: q.name, t: now, exp: st.pqVisit ? st.pqVisit.exp : null, ...who }); } continue; }
-      const o = GS().boxOpened(e, itemName(q.always[0]));
-      // a name read whole is the item's own spelling; one with an unread glyph keeps the read, never a guess
-      const items = o.items.map(x => { const i = itemByKey.get(PL.chatKey(x.name)); return { id: i || null, name: i ? itemName(i) : x.name, qty: x.qty }; });
+      const o = GS().boxOpened({ ...e, reward: (e.reward || []).map(prize) }, itemName(q.always[0])), items = o.items.map(prize);
       L.box.push({ id: crypto.randomUUID(), ...who, box: e.box, t: now, read: o.read, potion: o.potion, items });
       // opened during a run: none of it is the run's loot, the always potion included
       if (session) GS().add(session, { t: now, boxed: { id: e.box, items: o.potion ? items.concat({ id: q.always[0], name: itemName(q.always[0]), qty: q.always[1] }) : items } });
@@ -1402,7 +1415,9 @@ function mount(root, deps) {
     const L = pqLog(), off = !pqHere() && !L.fin.length && !L.box.length;
     if (SP.secB.pq.hidden !== off) { SP.secB.pq.hidden = off; syncSec(); overlay.fit(); }
     if (off) return;
-    const T = GS().pqTotals(L, data.pq || [], Date.now());
+    // boxes kept before their names were mended are mended here, on every device
+    const T = GS().pqTotals({ fin: L.fin, box: L.box.map(b => (b.items || []).some(x => !x.id) ? { ...b, items: b.items.map(x => x.id ? x : prize(x)) } : b) }, data.pq || [], Date.now(),
+      x => x.id && lootIdx && lootIdx.items[x.id] ? GS().prizeWorth(x.id, x.name, lootIdx.items[x.id][2]) : null);
     const rows = [['PQs run', fmt(T.runs), T.today ? fmt(T.today) + ' today' : ''],
       ['Boxes opened', fmt(T.opened), T.unopened ? fmt(T.unopened) + ' unopened' : '']];
     const key = JSON.stringify([rows, T.items, T.unread, pqMore, !!lootIdx]);
@@ -1412,7 +1427,7 @@ function mount(root, deps) {
     SP.sPq.replaceChildren(...[el('h3', { class: 'g-sh' }, el('span', {}, 'Party quests')),
       ...rows.map(([l, v, sub]) => el('div', { class: 'g-srow' }, el('span', { class: 'g-kl' }, l, sub ? el('small', {}, sub) : null), el('b', { class: 'g-kn' }, v))),
       T.items.length ? el('h3', { class: 'g-sh' }, el('span', {}, 'What the boxes gave')) : null,
-      T.items.length ? window.GrindNow.table({ el, fmtK }, ['Got'], (more ? T.items.slice(0, 5) : T.items).map(x => ({ id: x.id, src: pic(x.id), name: x.name, got: x.qty }))) : null,
+      T.items.length ? window.GrindNow.table({ el, fmtK }, ['Got', 'Worth'], (more ? T.items.slice(0, 5) : T.items).map(x => ({ id: x.id, src: pic(x.id), name: x.name, sub: x.each ? (x.src === 'npc' ? 'NPC ' : '') + fmtK(x.each) + ' each' : '', got: x.qty, worth: x.worth }))) : null,
       T.unread || more ? el('div', { class: 'g-sfoot' }, el('span', {}, T.unread ? fmt(T.unread) + ' not read' : ''),
         more ? el('button', { type: 'button', class: 'g-smore', onclick: () => { pqMore = true; renderSecPq(); } }, 'Show more') : null) : null].filter(Boolean));
     if (popOpenNow && strip.dataset.sec === 'pq') overlay.fit();
@@ -1618,6 +1633,7 @@ function mount(root, deps) {
     streak = GS().pqStreak(streak, reading, inPq || null);
     if (reading.here != null) { const next = inPq && !bonus && inPq.maps[inPq.maps.indexOf(+reading.here) + 1]; st.pqNoMap = !!next && !!st.mapPics && !st.mapPics[next]; }
     const noMap = !!st.pqNoMap && !(streak && streak.done);
+    if (reading.here != null) st.pqBonus = bonus;
     if (inPq) { st.pqAt = inPq; st.pqSeenT = reading.t; }
     else if (reading.here != null || reading.t - (st.pqSeenT || 0) > (noMap ? 600000 : 120000)) st.pqAt = null;
     const P = pqHere();
@@ -2173,12 +2189,13 @@ function mount(root, deps) {
     const savedRun = !!stripView();
     const opening = lootOn && !savedRun ? GS().bagOpening(s) : null;
     const bagNow = opening && !(opening.countedT != null && Date.now() - opening.countedT >= BAG_COUNTED_MS) ? opening : null;
-    const h = lastHealth = health({ t: Date.now(), app: !!app, waiting: !!st.waiting, sharing: st.sharing, stopped: !!st.stopped, hasSession: !!s, ended: !!endView(), noGame: !st.reads && (st.noLine || 0) >= NO_GAME_TICKS, exp: st.h.exp, level: st.h.level, levelNow: st.level,
+    const pq = pqHere() || pqTop() ? pqDoing() : null;
+    const h = lastHealth = health({ t: Date.now(), pq, app: !!app, waiting: !!st.waiting, sharing: st.sharing, stopped: !!st.stopped, hasSession: !!s, ended: !!endView(), noGame: !st.reads && (st.noLine || 0) >= NO_GAME_TICKS, exp: st.h.exp, level: st.h.level, levelNow: st.level,
       size: st.h.size, counts: st.h.counts, potNone: st.potNone, potCount: st.potCount, slotsHidden: !!st.slotsHidden, killed: !!s && (s.gainExp > 0 || s.gainPct > 0), idle: !!s && GS().idleNow(s), timing: !!s && !GS().settled(s), cut: !!(s && s.cut && s.cut.n >= 3),
       meso: { at: s && s.meso && s.meso.last ? s.meso.last.t : null, unclear: !!(st.mesoOpen && st.mesoUnclear && !st.mesoGot) },
       loot: { on: lootOn, pictures: lootReady, started: !!(s && s.bag && s.bag.startT), rough: !!GS().CFG.ROUGH, bagOpen: !!bagNow } });
     // the pill over the buttons goes by what the core numbers need (mesos only ever ask)
-    const core = ['exp', 'level', 'potions'].map(k => h.checks[k].state);
+    const core = (pq ? ['exp', 'level'] : ['exp', 'level', 'potions']).map(k => h.checks[k].state);
     const ps = h.nudge.state === 'idle' ? 'idle' : core.includes('bad') ? 'bad' : core.every(x => x === 'ok') ? 'ok' : 'wait';
     V.pill.className = 'k-lamp g-pill ' + ps + (ps === 'idle' ? ' off' : '');
     // its words are the light's (the pop out says the same), with the level once it's read
@@ -2210,11 +2227,12 @@ function mount(root, deps) {
     }
     // the pop out's light says it all in a colour and a few words, live only; a saved run being looked at is grey
     const jump = s && s.meso && s.meso.jump;
-    const ask = !!jump && !savedRun && h.nudge.state !== 'bad';   // a mesos jump to answer comes before anything amber
+    const ask = !!jump && !pq && !savedRun && h.nudge.state !== 'bad';   // a mesos jump to answer comes before anything amber
     const lamp = endView() ? ['idle', 'Run ended'] : savedRun ? ['idle', 'Saved run'] : ask ? ['wait', 'Check your mesos'] : [h.nudge.state, short];
     const tabs = savedRun || ask ? null : h.nudge.flip ? bagTabStates(s && s.bag) : open ? open.tabs : null;
     // green says nothing but Bag counted and Timing your EXP: the dot alone (its words stay for screen readers and the hover)
-    const timing = lamp[1] === 'Timing your EXP', quiet = lamp[0] === 'ok' && lamp[1] !== 'Bag counted' && !timing;
+    // (and in a party quest, where it says what the reading is doing)
+    const timing = lamp[1] === 'Timing your EXP' || (!!pq && lamp[0] === 'ok'), quiet = lamp[0] === 'ok' && lamp[1] !== 'Bag counted' && !timing;
     // drawn again only when what it says changes: this runs on every frame, and the light is a live region
     const lampKey = lamp.join() + (tabs ? tabs.map(x => x.tab + x.state).join() : '');
     if (SP.lampSays !== lampKey) {
@@ -2318,8 +2336,8 @@ function mount(root, deps) {
     show(SP.lvBox, !!top || (!saved && !isEnd));
     put(SP.lvL, top ? 'Average time' : s && s.level ? 'Lv ' + (s.level + 1) + ' in' : 'Next level in');
     put(SP.lv, top ? (top.avgMs != null ? clock(top.avgMs / 1000) : '·') : !saved && o.hrsToLevel != null ? fmtDur(o.hrsToLevel * 60) : '·');
-    put(SP.lvSub, !top && !saved && o.hrsToLevel != null && o.expToLevel != null ? fmtK(o.expToLevel) + ' to go' : '');
-    hoverText(SP.lvBox, SP.lvSub.textContent ? SP.lvSub.textContent.replace(/ to go$/, ' EXP to go') : '');
+    put(SP.lvSub, top ? (top.avgMs != null ? 'over ' + top.avgN + (top.avgN === 1 ? ' PQ, ' : ' PQs, ') + top.avgOf + ' to finish' : '') : !saved && o.hrsToLevel != null && o.expToLevel != null ? fmtK(o.expToLevel) + ' to go' : '');
+    hoverText(SP.lvBox, !top && SP.lvSub.textContent ? SP.lvSub.textContent.replace(/ to go$/, ' EXP to go') : '');
     // the spare slot's joke line is gone since round 9: Tile puts Profit beside a lone potion instead
     show(SP.quip, false);
     show(SP.profitBox, !isEnd);

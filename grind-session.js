@@ -941,6 +941,11 @@ function worthOf(id, npc, tab) {
   const fm = W && id != null ? W.fm[id] : null;
   return fm != null ? { each: fm, src: 'fm' } : { each: npc || 0, src: 'npc' };
 }
+// what a party quest prize is worth: known by its name alone, so a name two ids share (Elixir) has its FM price too
+function prizeWorth(id, name, npc) {
+  const w = worthOf(id, npc), twin = W && W.twins ? W.twins[String(name).trim().toLowerCase()] : null;
+  return w.src !== 'fm' && twin != null ? { each: twin, src: 'fm' } : w;
+}
 // a bag picture's worth: the lowest worth of the items it can be (a shared picture can't tell them apart), else its NPC price
 function worthKey(it) {
   return it.ids && it.ids.length ? Math.min(...it.ids.map(id => worthOf(id, it.price).each)) : it.price || 0;
@@ -2000,13 +2005,14 @@ function pqMerge(L, rows, uid, keep) {
   return L;
 }
 // what the PQ tab shows of the log (pqMine's): PQs run and today, boxes opened, unopened (finishes without their box opened, a
-// party quest at a time) and not read, and what they gave, one row an item, most first. pqs: grind.json's
-function pqTotals(L, pqs, now) {
+// party quest at a time) and not read, and what they gave, one row an item, the most worth in all first. pqs: grind.json's; worth(item): { each, src } or null
+function pqTotals(L, pqs, now, worth) {
   const day = new Date(now).toDateString(), by = new Map();
   for (const b of L.box) for (const x of b.items || []) { const k = x.id || x.name, r = by.get(k); if (r) r.qty += x.qty; else by.set(k, { id: x.id, name: x.name, qty: x.qty }); }
   return { runs: L.fin.length, today: L.fin.filter(f => new Date(f.t).toDateString() === day).length, opened: L.box.length,
     unopened: pqs.reduce((n, q) => n + Math.max(0, L.fin.filter(f => f.pq === q.name).length - L.box.filter(b => b.box === q.box).length), 0),
-    unread: L.box.filter(b => !b.read).length, items: [...by.values()].sort((a, b) => b.qty - a.qty) };
+    unread: L.box.filter(b => !b.read).length, items: [...by.values()].map(x => { const w = worth && worth(x); return worth ? { ...x, each: w ? w.each : null, src: w ? w.src : null, worth: w ? w.each * x.qty : 0 } : x; })
+      .sort((a, b) => (b.worth || 0) - (a.worth || 0) || b.qty - a.qty) };
 }
 // ---- the pace of party quests back to back (spec 2026-12-15) ----
 // pqStreak(K, r, P): one read into the streak, r as add takes it with here, P the party quest (grind.json pq) r.here is a map of, or
@@ -2014,8 +2020,10 @@ function pqTotals(L, pqs, now) {
 // starts; the other party quest is a new one. K (plain, kept as JSON): where ('stage', 'out' or null), since when reads have come
 // without a break (fromT), the streak's own session s for its EXP (never saved or shown as a run), and runT, when this try began.
 // Towns and some stages (KPQ 2 to 4) have no minimap picture, so a map that doesn't read changes nothing: a new try is the first
-// stage read again after a finish, a later stage or 2 minutes. A try the share started inside has no time (runT null)
-const PQ_AWAY_MS = 10 * 60000;
+// stage read again after a finish, a later stage or 2 minutes, or after a finish any stage before the last one or 2 minutes later (a
+// small minimap window cuts a tall map off, so the first stage may never read). A try the share started inside has no time (runT null).
+// The average time goes on over a break from the same party quest: timed and ms (start to finish), gapN and gapMs (finish to finish)
+const PQ_AWAY_MS = 10 * 60000, PQ_AVG_MS = 12 * 3600000;
 function pqStreak(K, r, P) {
   const t = r.t, id = P ? +r.here : null, stage = !!P && id !== P.bonus && id !== P.exit;
   K = K || { where: null };
@@ -2024,10 +2032,13 @@ function pqStreak(K, r, P) {
   let on = !!K.s && t - K.pqT <= PQ_AWAY_MS;
   if (P) on = on && K.pq === P.name;
   if (stage) {
-    const first = id === P.maps[0];
-    if (!on || K.where !== 'stage' || (first && (K.done || K.map !== id || t - K.pqT > PQ_UNREAD_MS))) {
+    const first = id === P.maps[0], late = t - K.pqT > PQ_UNREAD_MS;
+    if (!on || K.where !== 'stage' || (first && (K.done || K.map !== id || late)) || (K.done && (late || P.maps.indexOf(id) < P.maps.indexOf(K.map)))) {
       const timed = t - K.fromT > CFG.maxGapMs && (first || (K.where === 'out' && t - K.outT <= PQ_UNREAD_MS));
-      if (!on) K = { seenT: t, fromT: K.fromT, pq: P.name, t0: t, s: create({ t }), fins: 0, timed: 0, ms: 0, paceN: 0, paceT: null, finT: null };
+      if (!on) {
+        const avg = K.pq === P.name && t - K.pqT <= PQ_AVG_MS ? K : {};
+        K = { seenT: t, fromT: K.fromT, pq: P.name, t0: t, s: create({ t }), fins: 0, timed: avg.timed || 0, ms: avg.ms || 0, gapN: avg.gapN || 0, gapMs: avg.gapMs || 0, paceN: 0, paceT: null, finT: null };
+      }
       if (K.done) K.expAt = Math.max(0, K.s.gainExp);   // what the finished ones gave, the one starting left out
       K.runT = timed ? t : null; K.done = false;
       if (timed && K.paceT == null) K.paceT = t;
@@ -2048,16 +2059,19 @@ function pqStreak(K, r, P) {
 function pqFinish(K, P, t) {
   if (!K || !K.s || K.pq !== P.name || t - K.pqT > PQ_AWAY_MS) return;
   t = Math.max(t, K.seenT);
+  if (K.finT != null) { K.gapN = (K.gapN || 0) + 1; K.gapMs = (K.gapMs || 0) + t - K.finT; }
   K.fins++; K.finT = t; K.done = true;
   if (K.runT != null) { K.timed++; K.ms += t - K.runT; K.runT = null; }
   if (K.paceT == null) K.paceT = t; else K.paceN++;
 }
-// the streak's numbers, each null until it can be told: avgMs a party quest, perHr and expHr an hour, expPer each
+// the streak's numbers, each null until it can be told: avgMs a party quest over avgN of them (avgOf 'start': start to finish, or while
+// no start was seen 'finish': finish to finish, the wait between in it), perHr and expHr an hour, expPer each
 function pqPace(K) {
   if (!K || !K.s) return null;
   const exp = Math.max(0, K.s.gainExp), ms = K.pqT - K.t0;
-  return { fins: K.fins, avgMs: K.timed ? K.ms / K.timed : null, perHr: K.paceN && K.finT > K.paceT ? K.paceN / ((K.finT - K.paceT) / 3600000) : null,
+  const avg = K.timed ? { avgMs: K.ms / K.timed, avgN: K.timed, avgOf: 'start' } : K.gapN ? { avgMs: K.gapMs / K.gapN, avgN: K.gapN, avgOf: 'finish' } : { avgMs: null };
+  return { fins: K.fins, ...avg, perHr: K.paceN && K.finT > K.paceT ? K.paceN / ((K.finT - K.paceT) / 3600000) : null,
     expHr: ms >= 300000 ? exp / (ms / 3600000) : null, expPer: K.fins ? (K.done || K.expAt == null ? exp : K.expAt) / K.fins : null };
 }
-window.GrindSession = { CFG, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
+window.GrindSession = { CFG, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
 })();

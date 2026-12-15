@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-15b",
-  "note": "The party quests tab: your PQs, their pace and the boxes you opened, counted once each",
+  "version": "2026-12-15c",
+  "note": "Tall maps like The Dimlit Path are read at any scroll, and the party quest panel says more about your pace and boxes",
   "past": [
+    {
+      "version": "2026-12-15b",
+      "note": "The party quests tab: your PQs, their pace and the boxes you opened, counted once each"
+    },
     {
       "version": "2026-12-15a",
       "note": "Party quest boxes are read on more window sizes, and a stale level gives way to the level box"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-13g",
       "note": "Crates in the panel: press the dots after Home, find any NX item and see what your crates give"
-    },
-    {
-      "version": "2026-12-13f",
-      "note": "App: the panel now has its own Reload button when the site has an update"
     }
   ]
 }

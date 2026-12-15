@@ -2484,6 +2484,9 @@ function readBuffs(src, opts = {}) {
 // no picture 0.56 at most. All numbers here are half size pixels.
 const MAP_W = 230, MAP_H = 300, MAP_TOP = 36, MAP_WIDEST = 150;   // the area read, the picture's top, the widest window
 const MAP_SURE = 0.72, MAP_GOOD = 0.9, MAP_LEAD = 0.1, MAP_KEEP = 6, MAP_SPLIT = 1.5, MAP_SPLIT_PX = 20;
+// A picture up to 71 rows tall shows whole; a taller one shows 56 of its rows and scrolls with you (frames of 2026-11-16 to
+// 2026-12-15: 70 and 71 whole, 75 to 86 cut). Such a map is scored on the rows that show: its y is where its own top row would be
+const MAP_WHOLE = 71, MAP_CUT = 56;
 let maps = null, mapSpot = null;
 function loadMaps(sheet, index) {
   const g = ctx2d(sheet.width, sheet.height); g.drawImage(sheet, 0, 0);
@@ -2493,7 +2496,7 @@ function loadMaps(sheet, index) {
       const k = (r * w + c) * 4;
       if (d[k + 3] > 200) { solid.push(k); if (r % 3 === 0 && c % 3 === 0) few.push(k); }
     }
-    return { id: +id, w, h, d, solid, few };
+    return { id: +id, w, h, d, solid, few, cut: h > MAP_WHOLE };
   }).filter(t => t.few.length >= 30);
   mapSpot = null;
 }
@@ -2507,16 +2510,16 @@ function mapArea(src, s, x0 = 0, y0 = 0) {
   f.skip = mapDots(f);
   return f;
 }
-// The dots on a minimap (players red, party yellow, you a blue bullseye, each 10 to 12 px in a grey ring) aren't in the
+// The dots on a minimap (players red, party yellow, NPCs green, you a blue bullseye, each 10 to 12 px in a grey ring) aren't in the
 // picture, and five of them took a real picture from 0.85 to 0.68 (Rimmah's 1024 x 768 shots, 2026-11-13). A dot's middle is
-// a small blob of strong red, yellow or cyan; it and the ring round it are left out of the score. Big blobs (a blue sky) stay.
+// a small blob of strong red, yellow, green or cyan; it and the ring round it are left out of the score. Big blobs (a blue sky) stay.
 const DOT_MAX = 16, DOT_R = 3;
 function mapDots(f) {
   const n = MAP_W * MAP_H, hot = new Uint8Array(n), skip = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const r = f[i * 4], g = f[i * 4 + 1], b = f[i * 4 + 2], hi = Math.max(r, g, b), lo = Math.min(r, g, b);
     if (hi - lo < 90) continue;
-    if ((r === hi && g < r * 0.4 && b < r * 0.4) || (b < Math.min(r, g) * 0.5 && r > 150 && g > 130) || (r < Math.min(g, b) * 0.6 && b > 140)) hot[i] = 1;
+    if ((r === hi && g < r * 0.4 && b < r * 0.4) || (b < Math.min(r, g) * 0.5 && r > 150 && g > 130) || (r < Math.min(g, b) * 0.6 && b > 140) || (g > 170 && r < g * 0.4 && b < g * 0.4)) hot[i] = 1;
   }
   const stack = [], blob = [];
   let any = false;
@@ -2619,43 +2622,75 @@ function windowAround(d, W, H, line, s) {
   return best;
 }
 function mapScore(f, t, list, ox, oy) {
-  if (ox < 0 || oy < 0 || ox + t.w > MAP_W || oy + t.h > MAP_H) return -1;
-  let n = 0, a = 0, b = 0, aa = 0, bb = 0, ab = 0, g = 0, gg = 0;
+  if (ox < 0 || ox + t.w > MAP_W || (!t.cut && (oy < 0 || oy + t.h > MAP_H))) return -1;
+  const lo = t.cut ? MAP_TOP - oy : 0, hi = t.cut ? lo + MAP_CUT : t.h;   // the rows that show
+  let seen = 0, n = 0, a = 0, b = 0, aa = 0, bb = 0, ab = 0, g = 0, gg = 0;
   const skip = f.skip;
   for (const k of list) {
     const i = k >> 2, r = (i / t.w) | 0, at = ((r + oy) * MAP_W + i - r * t.w + ox) * 4;
+    if (r < lo) continue;
+    if (r >= hi) break;
+    seen++;
     if (skip && skip[at >> 2]) continue;
     for (let c = 0; c < 3; c++) { const A = t.d[k + c], B = f[at + c]; a += A; b += B; aa += A * A; bb += B * B; ab += A * B; }
     n += 3; g += f[at + 1]; gg += f[at + 1] * f[at + 1];
   }
   // a flat box (a window over the picture, a black screen) has only the gaps between its channels to correlate with: not a match
   const m = n / 3;
-  if (m < list.length / 2 || gg / m - (g / m) * (g / m) < 40) return 0;
+  if (seen < 30 || m < seen / 2 || gg / m - (g / m) * (g / m) < 40) return 0;
   const den = (n * aa - a * a) * (n * bb - b * b);
   return den > 0 ? (n * ab - a * b) / Math.sqrt(den) : 0;
 }
-// every picture across the row where it could sit, on a ninth of its pixels; the best few again on all of them
+// the middle of the minimap window, from the light strip over its picture: null with no window there
+function mapMid(f) {
+  for (const y of [MAP_TOP - 2, MAP_TOP - 4]) {
+    const lit = x => { const i = (y * MAP_W + x) * 4; return Math.min(f[i], f[i + 1], f[i + 2]) > 170; };
+    let a = 0; while (a < 5 && !lit(a)) a++;
+    let b = a; while (b < MAP_W && lit(b)) b++;
+    if (b - a > 50 && b - a < 175) return (a + b) / 2;
+  }
+  return null;
+}
+// a picture about here, on all of its pixels
+function fineMap(f, q) {
+  let v = -1, x = q.x, y = q.y;
+  for (let oy = q.y - 1; oy <= q.y + 1; oy++) for (let ox = q.x - 2; ox <= q.x + 2; ox++) { const u = mapScore(f, q.t, q.t.solid, ox, oy); if (u > v) { v = u; x = ox; y = oy; } }
+  return { t: q.t, v, x, y };
+}
+// how far a cut off picture is scrolled, at this x
+function scrollOf(f, t, x) {
+  let v = -1, y = MAP_TOP;
+  for (let oy = MAP_TOP; oy >= MAP_TOP + MAP_CUT - t.h; oy--) { const u = mapScore(f, t, t.few, x, oy); if (u > v) { v = u; y = oy; } }
+  return { t, v, x, y };
+}
+// every picture across the row where it could sit, on a ninth of its pixels; the best few again on all of them. A cut off one
+// is tried at every scroll, so only in the middle of the window
 function searchMaps(f) {
+  const mid = mapMid(f);
   return maps.map(t => {
     let v = -1, x = 0;
+    if (t.cut) {
+      if (mid == null) return { t, v, x, y: MAP_TOP };
+      const x0 = Math.round(mid - t.w / 2);
+      return [x0 - 1, x0, x0 + 1].map(x => scrollOf(f, t, x)).sort((a, b) => b.v - a.v)[0];
+    }
     for (let ox = 0, end = Math.max(4, (MAP_WIDEST - t.w) >> 1); ox <= end; ox++) { const u = mapScore(f, t, t.few, ox, MAP_TOP); if (u > v) { v = u; x = ox; } }
-    return { t, v, x };
-  }).sort((a, b) => b.v - a.v).slice(0, MAP_KEEP).map(q => {
-    let v = -1, x = q.x, y = MAP_TOP;
-    for (let oy = MAP_TOP - 1; oy <= MAP_TOP + 1; oy++) for (let ox = q.x - 2; ox <= q.x + 2; ox++) { const u = mapScore(f, q.t, q.t.solid, ox, oy); if (u > v) { v = u; x = ox; y = oy; } }
-    return { t: q.t, v, x, y };
-  }).sort((a, b) => b.v - a.v);
+    return { t, v, x, y: MAP_TOP };
+  }).sort((a, b) => b.v - a.v).slice(0, MAP_KEEP).map(q => fineMap(f, q)).sort((a, b) => b.v - a.v);
 }
 // two pictures this alike (Line 1 Area 3 and Area 4 differ in 9% of their pixels) are told apart on only those pixels.
 // 1: it's a, -1: it's b, 0: can't tell (the same picture, or too close to call)
 function splitMaps(f, a, b) {
   const A = a.t, B = b.t;
   let ea = 0, eb = 0, n = 0;
+  const off = (a.y - b.y) * A.w * 4;   // two cut off pictures can be scrolled differently
   for (const k of A.solid) {
-    if (B.d[k + 3] <= 200 || Math.abs(A.d[k] - B.d[k]) + Math.abs(A.d[k + 1] - B.d[k + 1]) + Math.abs(A.d[k + 2] - B.d[k + 2]) <= 30) continue;
-    const i = k >> 2, r = (i / A.w) | 0, at = ((r + a.y) * MAP_W + i - r * A.w + a.x) * 4;
+    const j = k + off, i = k >> 2, r = (i / A.w) | 0;
+    if (A.cut && (r + a.y < MAP_TOP || r + a.y >= MAP_TOP + MAP_CUT)) continue;
+    if (!(B.d[j + 3] > 200) || Math.abs(A.d[k] - B.d[j]) + Math.abs(A.d[k + 1] - B.d[j + 1]) + Math.abs(A.d[k + 2] - B.d[j + 2]) <= 30) continue;
+    const at = ((r + a.y) * MAP_W + i - r * A.w + a.x) * 4;
     if (f.skip && f.skip[at >> 2]) continue;
-    for (let c = 0; c < 3; c++) { ea += Math.abs(f[at + c] - A.d[k + c]); eb += Math.abs(f[at + c] - B.d[k + c]); }
+    for (let c = 0; c < 3; c++) { ea += Math.abs(f[at + c] - A.d[k + c]); eb += Math.abs(f[at + c] - B.d[j + c]); }
     n++;
   }
   if (n < MAP_SPLIT_PX) return 0;
@@ -2665,7 +2700,7 @@ function splitMaps(f, a, b) {
 function settleMap(f, a, twins) {
   let top = a; const also = [];
   for (const t of twins) {
-    const b = { t, x: a.x, y: a.y }, w = splitMaps(f, top, b);
+    const b = { t, x: a.x, y: t.cut ? fineMap(f, scrollOf(f, t, a.x)).y : a.y }, w = splitMaps(f, top, b);
     if (w < 0) top = b; else if (!w) also.push(t.id);
   }
   return { top, also };
@@ -2677,7 +2712,13 @@ function readMap(src, frameH, opts) {
   if (!maps) return { ok: false, reason: 'no pictures' };
   const W = sizeOf(src).w;
   if (mapSpot && mapSpot.h === frameH && mapSpot.w === W) {
-    const f = mapArea(src, mapSpot.s, mapSpot.x0, mapSpot.y0), { top, also } = settleMap(f, mapSpot, mapSpot.near), v = mapScore(f, top.t, top.t.solid, top.x, top.y);
+    let f = mapArea(src, mapSpot.s, mapSpot.x0, mapSpot.y0), a = mapSpot;
+    if (a.t.cut) {   // scrolled since, maybe by half a row
+      a = fineMap(f, scrollOf(f, mapSpot.t, mapSpot.x));
+      const f2 = mapArea(src, mapSpot.s, mapSpot.x0, mapSpot.y0 + mapSpot.s), b = fineMap(f2, scrollOf(f2, mapSpot.t, mapSpot.x));
+      if (b.v > a.v) { f = f2; a = b; }
+    }
+    const { top, also } = settleMap(f, a, mapSpot.near), v = mapScore(f, top.t, top.t.solid, top.x, top.y);
     if (v >= MAP_SURE) {
       if (top.t !== mapSpot.t) { mapSpot.near = mapSpot.near.filter(t => t !== top.t).concat(mapSpot.t); mapSpot.t = top.t; }
       return { ok: true, id: top.t.id, score: v, also };
@@ -2702,7 +2743,11 @@ function readMap(src, frameH, opts) {
   if (!scales.some(s => Math.abs(s - 1) < 0.03)) scales.push(1);
   let at = null;
   for (const s of scales) {
-    const f = mapArea(src, s, g.x, g.y), rows = searchMaps(f);
+    let f = mapArea(src, s, g.x, g.y), rows = searchMaps(f);
+    if (rows[0].t.cut && rows[0].v < MAP_GOOD) {   // it scrolls by the game's pixel, half a row here: 0.72 to 0.79 on a real one
+      const f2 = mapArea(src, s, g.x, g.y + s), r2 = rows.map(q => fineMap(f2, q)).sort((a, b) => b.v - a.v);
+      if (r2[0].v > rows[0].v) { f = f2; rows = r2; }
+    }
     if (!at || rows[0].v > at.rows[0].v) at = { s, f, rows };
     if (at.rows[0].v >= MAP_GOOD) break;
   }
