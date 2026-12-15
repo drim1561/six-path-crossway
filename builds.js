@@ -2116,7 +2116,15 @@ function mobIcon(id) {
   const k = Math.min(1, 20 / Math.max(m[0], m[1]));
   return E('i', { style: 'justify-self:center;width:' + m[0] * k + 'px;height:' + m[1] * k + 'px;background:url(' + new URL('sprites/mobs/' + id + '.png', location.href).href + ') 0 0/' + m[0] * m[2] * k + 'px ' + m[1] * k + 'px no-repeat;image-rendering:pixelated' });
 }
+// the read's line in the panel's words: its button is Read stats, and it names what is still to open (the page has a checklist for that)
+function panelNote() {
+  const s = rd.status.replace('Press Share the game window', 'Press Read stats'), ck = checklist();
+  const left = CHECK.filter(([k]) => ck[k].state !== 'done' && !ck[k].skip).map(([, n]) => n);
+  return s && left.length ? s + ' Still to read: ' + left.join(', ') + '.' : s;
+}
 function readStats() {
+  const sh = ui.root.querySelector('#r-share');
+  if (ui.capture && sh && sh.hidden) return;   // already reading
   ui.panelAsk = true; drawPanel();
   openReader().then(() => {
     const b = ui.root.querySelector('#r-share');
@@ -2126,7 +2134,7 @@ function readStats() {
 function drawPanel() {
   const box = ui.panelBox;
   if (!box || !ui.pg) return;
-  const [g, cls] = ui.pg, read = ui.form.from === 'read' || ui.form.from === 'mine', note = ui.panelAsk && rd.status;
+  const [g, cls] = ui.pg, read = ui.form.from !== 'friend' && ui.form.from !== 'community', note = ui.panelAsk && panelNote();
   const btn = E('button', { type: 'button', class: 'g-smore', 'data-read': '', onclick: readStats }, 'Read stats');
   const head = E('h3', { class: 'g-sh' }, E('span', {}, 'Your Path'), E('small', {}, g.ok && read ? 'Lv ' + g.stats.level + ' ' + cls.name : ''));
   if (!g.ok || !read) return box.replaceChildren(head, E('p', { class: 'g-snote' }, note || 'Open your stat window and press Read stats.'), E('div', { class: 'g-sfoot' }, E('span'), btn));
@@ -3232,10 +3240,10 @@ function openReader() {
     btn.hidden = true; note.textContent = "Open your Character Stat window with DETAIL, then your Skill window, and click through your 1st and 2nd job tabs. Every box it fills is marked so you can check it. For your gear, open your Equipment window while sharing and hover each item. Reading happens on your computer, and your game pictures stay there unless you send one with a Something off? report.";
     const area = E('div', { class: 'r-area' });
     panel.append(area, E('ul', { id: 'r-check' }), E('p', { id: 'r-status' }), E('div', { id: 'r-msg' }), E('div', { id: 'r-gear', class: 'b-gstrip' }));
-    // join: reads Grind's share with no picker and leaves it running; keepWhenHidden: Read stats in the panel reads with Your Path out of sight
-    ui.capture = window.Reader.capture(area, { el: (t, a, ...k) => E(t, t === 'button' ? { ...a, class: 'k-btn sm' } : a, ...k), onImage, join: true, keepWhenHidden: true,
+    // join: reads Grind's share with no picker and leaves it running; keepWhenHidden: a read asked from the panel (Read stats) goes on with Your Path out of sight, one started on the page stops when the tab is left
+    ui.capture = window.Reader.capture(area, { el: (t, a, ...k) => E(t, t === 'button' ? { ...a, class: 'k-btn sm' } : a, ...k), onImage, join: true, keepWhenHidden: () => !!ui.panelAsk,
       // the Windows app shares only a window it picked just before (its shim refuses the rest), so find the game first, as Grind does
-      beforeStart: window.sixPathApp && typeof window.sixPathApp.findGame === 'function' ? findGameForReader : null,
+      beforeStart: window.sixPathApp && typeof window.sixPathApp.findGame === 'function' ? () => window.Reader.sharing() || findGameForReader() : null,   // joining Grind's share keeps the game it picked
       say: t => { rd.status = t; renderReader(); },
       onState: (state, why) => {
         if (state === 'sharing') { rd = newSession(); rd.status = 'Watching your game window. It stops by itself once everything is read.'; loadGear().catch(() => {}); }

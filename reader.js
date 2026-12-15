@@ -788,7 +788,7 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
       if (o.limit && Date.now() - cur.t0 >= o.limit) return stop('time');
       if (cur.track.readyState === 'ended') return stop('ended');
       // the panel was taken off the page or its tab was left
-      if (!root.isConnected || (!o.keepWhenHidden && !root.getClientRects().length)) return stop('hidden');
+      if (!root.isConnected || (!(typeof o.keepWhenHidden === 'function' ? o.keepWhenHidden() : o.keepWhenHidden) && !root.getClientRects().length)) return stop('hidden');
       var src = cur.feed.frames ? cur.feed.latest : cur.feed.video;
       if (!src || (cur.feed.video && cur.feed.video.readyState < 2)) return;
       cur.busy = true;
@@ -850,6 +850,8 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
     setIcons: function (json, img) { ICONS = iconSet(json, img, function (id) { return jobOf(id) > 0; }); },
     findSkills: findSkills, skillView: skillView, levelBox: levelBox, readSkills: readSkills, readAll: readAll,
     capture: capture,
+    // a joined share is running (Grind's): a capture that joins it needs no game picked first
+    sharing: function () { return !!joinFeed; },
     grab: function () { for (var i = shares.length - 1; i >= 0; i--) { var c = shares[i].grab(); if (c) return c; } return null; },
     setSeeds: function (s) { SEEDS = { glyphs: (s && s.glyphs) || {}, letters: (s && s.letters) || {} }; window.Reader.SEEDS = SEEDS; },
     SEEDS: SEEDS,

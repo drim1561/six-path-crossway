@@ -1986,7 +1986,7 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="tile"][data-sec="party"] .g-sparty, .g-strip[data-layout="tile"][data-sec="drops"] .g-sdrops,
 .g-strip[data-layout="tile"][data-sec="loot"] .g-sloot, .g-strip[data-layout="tile"][data-sec="home"] .g-shome,
 .g-strip[data-layout="tile"][data-sec="crates"] .g-scrates, .g-strip[data-layout="tile"][data-sec="recipes"] .g-srecipes,
-.g-strip[data-layout="tile"][data-sec="path"] .g-spath { display: block; }
+.g-strip[data-layout="tile"][data-sec="path"] .g-spath, .g-strip[data-layout="tile"][data-sec="pq"] .g-spq { display: block; }
 /* Crates (box.js secView): a find line, then rows of picture, name, a price that links to Cozy, one quiet line under */
 .g-strip .bx-find { box-sizing: border-box; width: 100%; margin: .6em 0 .2em; padding: .3em .5em; border: 1px solid var(--g-line); border-radius: var(--r-b); background: color-mix(in srgb, var(--page) 55%, transparent); color: var(--ink); font: 400 .8125em/1.3 var(--font-body); }
 .g-strip .bx-find::placeholder { color: var(--muted); }
@@ -3498,7 +3498,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-14e',
+  version: '2026-12-14f',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -3900,6 +3900,19 @@ function makeSupabaseApi(cfg) {
     },
     async saveGrind(row) { check(await sb.from('grind_sessions').upsert(row, { onConflict: 'id' })); },
     async deleteGrind(id) { check(await sb.from('grind_sessions').delete().eq('id', id)); },
+    // party quest finishes and opened boxes (supabase/pq-log.sql): each made on the device with its own id, so one sent twice saves once
+    async savePq(rows) { check(await sb.from('pq_log').upsert(rows, { onConflict: 'id', ignoreDuplicates: true })); },
+    async listPq() {
+      const { data, error } = await sb.from('pq_log').select('id,kind,pq,box,at,exp,read,potion,items').order('at', { ascending: false }).limit(1000);
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    // everyone's opened boxes counted by item, for Box Odds
+    async pqBoxOdds() {
+      const { data, error } = await sb.rpc('pq_box_odds');
+      if (error) throw new Error(error.message);
+      return data;
+    },
     // The Frequent Eater card (supabase/eater-claims.sql): the player's own claims. The database counts the eating itself and says no in
     // its own words (a raise is code P0001), which the card shows as they are
     async listClaims() {

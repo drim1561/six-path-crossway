@@ -1799,5 +1799,68 @@ function smoothPath(ys, w, h, lo, hi) {
   }
   return { d, end: P[P.length - 1], y };
 }
-window.GrindSession = { CFG, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath };
+// ---- party quests (spec 2026-12-13, task 4): the chat window's box lines, each counted once ----
+// chatTracker().feed(read), read being PickupLines.readChat's { lines, boxes }: the box entries on lines new since the last read.
+// New lines come in under the old ones and push them up, so the new ones are those under the longest run of lines that ends the
+// last read and starts this one (two boxes opened in one minute read the same, their place tells them apart). No such run (a
+// line covered, the window scrolled back, every line new): the lines under the last one the last read had too. The first read
+// counts nothing (what shows may be old), an empty read (the chat closed) changes nothing, and a ? (an unread glyph) fits any.
+// A read that shares no line at all with the last is new lines only when its stamps say so: a page scrolled back, or down again,
+// carries stamps older than the newest one seen (top), and its box lines were counted before. An unread stamp is never held back.
+const stampOf = t => { const m = /^\[(\d\d):(\d\d)\]/.exec(t); return m ? m[1] * 60 + +m[2] : null; };
+const notOlder = (s, top) => s == null || top == null || (s - top + 1440) % 1440 < 720;   // the clock wraps at midnight
+const sameLine = (a, b) => a.length === b.length && [...a].every((c, i) => c === b[i] || c === '?' || b[i] === '?');
+function chatTracker() {
+  let known = null, top = null;
+  return { feed(read) {
+    const lines = (read && read.lines) || [], tx = lines.map(l => l.text);
+    if (!tx.length) return [];
+    const prev = known, was = top; known = tx;
+    for (const x of tx) { const s = stampOf(x); if (s != null && notOlder(s, top)) top = s; }
+    if (!prev) return [];
+    let k = Math.min(prev.length, tx.length);
+    while (k > 0 && !tx.slice(0, k).every((x, i) => sameLine(x, prev[prev.length - k + i]))) k--;
+    let start = k;
+    if (!k) for (let i = tx.length - 1; i >= 0; i--) if (prev.some(p => sameLine(p, tx[i]))) { start = i + 1; break; }
+    const lost = !k && !start, ys = new Set(lines.slice(start).filter(l => !lost || notOlder(stampOf(l.text), was)).map(l => l.y));
+    return ((read && read.boxes) || []).filter(e => ys.has(e.y));
+  } };
+}
+// a lost box line's reward (chatBoxes' e.reward, names as read, without spaces): the always potion (its name, once) kept apart
+// from the random item. No reward lines: not read, never guessed. { box, read, potion, items: [{ name, qty }] }
+function boxOpened(e, always) {
+  const key = window.PickupLines.chatKey, r = e.reward || [], items = []; let potion = false;
+  for (const x of r) if (!potion && key(x.name) === key(always)) potion = true; else items.push({ name: x.name, qty: x.qty });
+  return { box: e.box, read: r.length > 0, potion, items };
+}
+// The party quest log (grind.js's grind.pq, { fin, box }) and the account's pq_log rows (supabase/pq-log.sql). An entry made signed
+// out has no owner and goes to whoever signs in next; one made signed in is only that player's. up: the account has it.
+const pqOwn = (e, uid) => !e.owner || e.owner === uid;
+const pqMine = (L, uid) => ({ fin: L.fin.filter(e => uid ? pqOwn(e, uid) : !e.owner), box: L.box.filter(e => uid ? pqOwn(e, uid) : !e.owner) });
+function pqToSend(L, uid, max = 200) {
+  if (!uid) return [];
+  const row = (e, kind) => ({ id: e.id, kind, pq: kind === 'fin' ? e.pq : null, box: kind === 'box' ? e.box : null, at: new Date(e.t).toISOString(),
+    exp: kind === 'fin' ? e.exp : null, read: kind === 'box' ? !!e.read : null, potion: kind === 'box' ? !!e.potion : null, items: kind === 'box' ? e.items || [] : null });
+  return L.fin.map(e => [e, 'fin']).concat(L.box.map(e => [e, 'box'])).filter(([e]) => e.id && !e.up && pqOwn(e, uid))
+    .sort((a, b) => a[0].t - b[0].t).slice(0, max).map(([e, k]) => row(e, k));
+}
+function pqSent(L, ids, uid) {
+  const s = new Set(ids);
+  for (const e of L.fin.concat(L.box)) if (s.has(e.id)) { e.up = true; e.owner = uid; }
+  return L;
+}
+// the account's rows into the log: the ones this device lacks come in, the ones it has are marked up; the newest keep of each stay
+function pqMerge(L, rows, uid, keep) {
+  const have = new Map(L.fin.concat(L.box).map(e => [e.id, e]));
+  for (const r of rows || []) {
+    const e = have.get(r.id);
+    if (e) { e.up = true; e.owner = uid; continue; }
+    const t = Date.parse(r.at), base = { id: r.id, t, owner: uid, up: true };
+    if (r.kind === 'fin') L.fin.push(Object.assign(base, { pq: r.pq, exp: r.exp == null ? null : +r.exp }));
+    else L.box.push(Object.assign(base, { box: +r.box, read: !!r.read, potion: !!r.potion, items: r.items || [] }));
+  }
+  L.fin = L.fin.sort((a, b) => a.t - b.t).slice(-keep); L.box = L.box.sort((a, b) => a.t - b.t).slice(-keep);
+  return L;
+}
+window.GrindSession = { CFG, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
 })();

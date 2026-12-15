@@ -1,7 +1,7 @@
 // NX Crates on the site (#boxes, #boxes/<crate>): tap what each Mystery Fashion Crate gave, Done, and see the round's worth at
 // Cozy Markets prices. Rounds live in Supabase (box_opens, box_rounds; box-opens.sql and box-rounds.sql) under the Discord
 // sign in. Rates come from Nexon only; the data is data/box.json from npm run box:items.
-// window.BoxOdds = { priceOf, madeWord, parseMesos, rounds, roundTotal, result, allItems, suggestCost, ageOf, statusOf, bestCrate,
+// window.BoxOdds = { pqOdds, priceOf, madeWord, parseMesos, rounds, roundTotal, result, allItems, suggestCost, ageOf, statusOf, bestCrate,
 // orderCrates, popView, mount, mes }.
 (function () {
   'use strict';
@@ -126,6 +126,7 @@
     '<section class="bx-past" id="bx-past" hidden><h3>Past rounds</h3>' +
       '<div class="bx-views" id="bx-past-view" role="group" aria-label="View"></div><p class="bx-past-head" id="bx-past-head"></p>' +
       '<div id="bx-past-list"></div><div class="bx-morerow" id="bx-morerow"></div></section>' +
+    '<section class="bx-past" id="bx-pq" hidden><h3>Party quest boxes</h3><div id="bx-pq-list"></div></section>' +
     '<input id="bx-q" type="search" placeholder="Find an item" aria-label="Find an item" autocomplete="off">' +
     '<div class="bx-list" id="bx-list"></div>' +
     '<p class="bx-empty" id="bx-empty" hidden>No items match.</p>' +
@@ -1081,6 +1082,27 @@
     // the window comes with Grind's code, which may still be loading or fail: the share waits for the answer either way
     if (o.reader && o.el) Promise.resolve(o.pop).then(popSetup, function () {}).then(function () { return o.reader; }).then(readSetup, function () {});
 
+    // party quest boxes (spec 2026-12-13 task 5): what every player's opened boxes gave (pq_box_odds), odds from 50 boxes. The
+    // names come from Grind's item list, fetched only when there is something to show
+    var pqBoxes = [], pqNames = {};
+    function drawPq() {
+      var name = function (id) { return esc(pqNames[id] || 'Item ' + id); };
+      $('bx-pq').hidden = !pqBoxes.length;
+      $('bx-pq-list').innerHTML = pqBoxes.map(function (b) {
+        return '<p class="bx-past-head">' + name(b.box) + ' · ' + fmt(b.boxes) + (b.boxes === 1 ? ' box' : ' boxes') + ' opened by players' +
+          (b.items.length ? '' : ', odds show from 50') + '</p>' + b.items.map(function (x) {
+            return '<div class="bx-it"><span class="name">' + name(x.id) + '</span><span class="rate">' + fmt(x.n) + '</span><span class="num">' + x.pct + '%</span></div>';
+          }).join('');
+      }).join('');
+    }
+    if (api.pqBoxOdds) api.pqBoxOdds().then(function (rows) {
+      pqBoxes = pqOdds(rows);
+      if (!pqBoxes.length) return;
+      return fetch('data/loot-icons.json').then(function (r) { return r.json(); }).then(function (L) {
+        Object.keys(L.items).forEach(function (id) { pqNames[id] = L.items[id][1]; });
+      }, function () {}).then(drawPq);
+    }).catch(function () {});
+
     refresh(session);
     scrollStrip();
     return {
@@ -1194,5 +1216,20 @@
     return { days: Math.max(0, Math.floor(ms / 86400000)), old: ms > 86400000 };
   }
 
-  window.BoxOdds = { priceOf: priceOf, madeWord: madeWord, parseMesos: parseMesos, rounds: rounds, roundTotal: roundTotal, result: result, allItems: allItems, suggestCost: suggestCost, costChoices: costChoices, ageOf: ageOf, statusOf: statusOf, orderCrates: orderCrates, bestCrate: bestCrate, popView: popView, mount: mount, mes: mes };
+  // pq_box_odds rows ({ box, item_id, n, boxes }) into [{ box, boxes, items: [{ id, n, pct }] }], most boxes first and each box's
+  // items most often first; a box under min boxes has no items yet (too few to call odds)
+  function pqOdds(rows, min) {
+    min = min || 50;
+    var by = {};
+    (rows || []).forEach(function (r) {
+      var b = by[r.box] = by[r.box] || { box: +r.box, boxes: +r.boxes, items: [] };
+      b.items.push({ id: +r.item_id, n: +r.n, pct: Math.round(+r.n / +r.boxes * 1000) / 10 });
+    });
+    return Object.keys(by).map(function (k) {
+      var b = by[k];
+      b.items = b.boxes < min ? [] : b.items.sort(function (x, y) { return y.n - x.n; });
+      return b;
+    }).sort(function (x, y) { return y.boxes - x.boxes; });
+  }
+  window.BoxOdds = { pqOdds: pqOdds, priceOf: priceOf, madeWord: madeWord, parseMesos: parseMesos, rounds: rounds, roundTotal: roundTotal, result: result, allItems: allItems, suggestCost: suggestCost, costChoices: costChoices, ageOf: ageOf, statusOf: statusOf, orderCrates: orderCrates, bestCrate: bestCrate, popView: popView, mount: mount, mes: mes };
 })();

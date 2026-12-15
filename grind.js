@@ -652,7 +652,7 @@ function mount(root, deps) {
         // End run's place in Tile while a run is going (step 3, Rimmah 2026-12-13: as the spec says): Run's foot, not the panel's (placeEl)
         SP.runFoot = el('div', { class: 'g-sfoot g-runfoot' }),
         SP.sParty = el('div', { class: 'g-ssec g-sparty' }, el('h3', { class: 'g-sh' }, el('span', {}, 'Party'))),
-        SP.sDrops = el('div', { class: 'g-ssec g-sdrops' }), SP.sLoot = el('div', { class: 'g-ssec g-sloot' }), SP.sHome = el('div', { class: 'g-ssec g-shome' }), SP.sCrates = el('div', { class: 'g-ssec g-scrates' }), SP.sRecipes = el('div', { class: 'g-ssec g-srecipes' }), SP.sPath = el('div', { class: 'g-ssec g-spath' })),
+        SP.sDrops = el('div', { class: 'g-ssec g-sdrops' }), SP.sLoot = el('div', { class: 'g-ssec g-sloot' }), SP.sPq = el('div', { class: 'g-ssec g-spq' }), SP.sHome = el('div', { class: 'g-ssec g-shome' }), SP.sCrates = el('div', { class: 'g-ssec g-scrates' }), SP.sRecipes = el('div', { class: 'g-ssec g-srecipes' }), SP.sPath = el('div', { class: 'g-ssec g-spath' })),
       SP.tilesBox = el('div', { class: 'g-tiles' }, SP.pots[0].box, SP.quip = el('div', { class: 'g-quip', hidden: '' }, SP.quipB = el('b', {}), SP.quipS = el('span', {}))),
       SP.sumLink),
     SP.l3 = el('div', { class: 'g-l3 g-alert', hidden: '' }),
@@ -717,8 +717,9 @@ function mount(root, deps) {
   }
   // the section showing: the one picked, or Run while Party is picked out of a party (the pick is kept for the next party)
   function syncSec() {
-    const k = secPick === 'party' && SP.secB.party.hidden ? 'run' : secPick;
-    if (strip.dataset.sec !== k) strip.dataset.sec = k;
+    const k = secPick === 'party' && SP.secB.party.hidden ? 'run' : secPick, sec = k === 'run' && pqHere() ? 'pq' : k;   // Run in a party quest is its view
+    if (strip.dataset.sec !== sec) strip.dataset.sec = sec;
+    if (sec === 'pq') renderSecPq();
     for (const [s] of [...SECS, ...MORE]) SP.secB[s].setAttribute('aria-pressed', String(s === k));
     // the second row shows while one of its words is picked (the dots don't hide it then) or the dots opened it
     const more = moreOpen || MORE.some(([s]) => s === k);
@@ -735,6 +736,9 @@ function mount(root, deps) {
   }
   SP.secB.party.hidden = true;   // until a party shows (renderSecParty)
   syncSec();
+  // Crates, Recipes and Path draw themselves (box.js, recipes.js, builds.js), often after their data loads: the window follows
+  const secSeen = new MutationObserver(() => { if (popOpenNow) overlay.fit(); });
+  for (const b of [SP.sCrates, SP.sRecipes, SP.sPath]) secSeen.observe(b, { childList: true, subtree: true });
   // the map and run time: Tile puts them under EXP an hour's switch (round 8), Bar in its right cell as one line under the
   // light and the icons (2026-11-24). The run buttons: Tile's foot, Bar's right cell under that line
   function placeEl() {
@@ -1307,6 +1311,106 @@ function mount(root, deps) {
     GS().add(session, { t: now, pickup: { items, mesos, lines: items.length + mesos.length, exp, mobs } });
   }
 
+  /* ----- party quests (spec 2026-12-13, task 4): the chat window's box lines ----- */
+  // A box earned line while in that party quest's maps is one finish, a box lost line anywhere one opened box with what it gave
+  // (GrindSession.chatTracker counts each line once). Kept on this device, the last 500 of each, and saved to the account (pqSend)
+  var KEY_PQ = 'grind.pq', PQ_KEEP = 500;   // var: pqLog runs from renderSecLoot, which can come first
+  let chatT = null, chatTKey = '', chatCv = null, itemByKey = null;
+  function pqRaw() { const L = jget(KEY_PQ, null); return L && Array.isArray(L.fin) && Array.isArray(L.box) ? L : { fin: [], box: [] }; }
+  function pqUid() { const s = deps.session && deps.session(); return s ? s.user_id : null; }
+  // what the panel shows: the signed in player's own and the ones made signed out (GrindSession.pqMine)
+  function pqLog() { return GS().pqMine(pqRaw(), pqUid()); }
+  const itemName = id => lootIdx && lootIdx.items[id] ? lootIdx.items[id][1] : null;
+  // the party quest the panel shows: the last map read was one of its maps (a covered minimap or a town keeps it 2 minutes), not
+  // while its bonus stage run is going (that's a run)
+  function pqHere() { return st.pqAt && !(session && session.bonus) ? st.pqAt : null; }   // a declaration: syncSec asks before this line runs
+  function readChatBoxes(src, info) {
+    const PL = window.PickupLines, pqs = data.pq || [];
+    if (!pqs.length || !lootIdx) return;
+    const a = PL.chatArea(info.w, info.h, st.m && st.m.s), key = info.w + 'x' + info.h;
+    if (!chatT || key !== chatTKey) { chatT = GS().chatTracker(); chatTKey = key; }
+    if (!chatCv) chatCv = document.createElement('canvas');
+    chatCv.width = a.w; chatCv.height = a.h;
+    const g = chatCv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(src, a.x, a.y, a.w, a.h, 0, 0, a.w, a.h);
+    const id = g.getImageData(0, 0, a.w, a.h);
+    takeChat(PL.readChat({ w: id.width, h: id.height, data: id.data }, a.k, pqs.map(q => ({ id: q.box, name: itemName(q.box) }))));
+  }
+  // one read of the chat window (PickupLines.readChat's { lines, boxes }) into the party quest log
+  function takeChat(r) {
+    const PL = window.PickupLines, pqs = data.pq || [];
+    if (!lootIdx) return;   // the box and item names
+    if (!chatT) chatT = GS().chatTracker();
+    const fresh = chatT.feed(r);
+    if (!fresh.length) return;
+    if (!itemByKey) { itemByKey = new Map(); for (const [i, [, n]] of Object.entries(lootIdx.items)) itemByKey.set(PL.chatKey(n), +i); }
+    const L = pqRaw(), now = Date.now(), P = st.pqAt, who = { owner: pqUid() || undefined };
+    for (const e of fresh) {
+      const q = pqs.find(x => x.box === e.box);
+      if (e.kind === 'earned') { if (q === P) { L.fin.push({ id: st.pqFin = crypto.randomUUID(), pq: q.name, t: now, exp: st.pqVisit ? st.pqVisit.exp : null, ...who }); } continue; }
+      const o = GS().boxOpened(e, itemName(q.always[0]));
+      // a name read whole is the item's own spelling; one with an unread glyph keeps the read, never a guess
+      L.box.push({ id: crypto.randomUUID(), ...who, box: e.box, t: now, read: o.read, potion: o.potion, items: o.items.map(x => { const i = itemByKey.get(PL.chatKey(x.name)); return { id: i || null, name: i ? itemName(i) : x.name, qty: x.qty }; }) });
+    }
+    L.fin = L.fin.slice(-PQ_KEEP); L.box = L.box.slice(-PQ_KEEP);
+    jset(KEY_PQ, L);
+    render();
+    if (!st.pqFin) pqSend();   // a finish goes once the read that follows has its EXP (takeReading)
+  }
+  // task 5: to the account (pq_log, supabase/pq-log.sql) like runs: signed in, new entries go up 200 at a time, one send at a time;
+  // ones made signed out go to whoever signs in. The first send after a sign in brings the account's entries down first, so the
+  // panel counts every device's. A refused send stays on the device and goes again in a minute
+  let pqBusy = false, pqT = null, pqDown = null;
+  function pqSend() {
+    const uid = pqUid();
+    if (!uid || pqBusy || pqT || !api.savePq) return;
+    const L = pqRaw();
+    if (L.fin.concat(L.box).some(e => !e.id)) { for (const e of L.fin.concat(L.box)) e.id = e.id || crypto.randomUUID(); jset(KEY_PQ, L); }   // kept before ids
+    pqBusy = true;
+    (pqDown === uid || !api.listPq ? Promise.resolve(null) : api.listPq()).then(rows => {
+      if (rows) { jset(KEY_PQ, GS().pqMerge(pqRaw(), rows, uid, PQ_KEEP)); pqDown = uid; }
+      const out = GS().pqToSend(pqRaw(), uid);
+      return out.length && api.savePq(out).then(() => { jset(KEY_PQ, GS().pqSent(pqRaw(), out.map(r => r.id), uid)); return true; });
+    }).then(more => { pqBusy = false; render(); if (more) pqSend(); },
+      () => { pqBusy = false; pqT = setTimeout(() => { pqT = null; pqSend(); }, 60000); });
+  }
+  // the box rows (the party quest view and Loot): each box finished and not opened yet, then the opened ones newest first with what
+  // each gave and when (the always potion left out), five rows then Show more, how many opened as the foot
+  let boxMore = false;
+  function boxRows(L, again) {
+    if (!L.box.length && !L.fin.length) return [];
+    const pic = id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null, rows = [];
+    for (const q of data.pq || []) {
+      const n = L.fin.filter(f => f.pq === q.name).length - L.box.filter(b => b.box === q.box).length;
+      if (n > 0) rows.push({ id: q.box, src: pic(q.box), name: itemName(q.box) || 'Box', got: n, sub: 'unopened' });
+    }
+    for (const b of L.box.slice().reverse()) {
+      const it = b.items && b.items[0], when = timeOfDay(b.t);
+      rows.push(it ? { id: it.id, src: pic(it.id), name: it.name, got: it.qty, sub: when }
+        : { id: b.box, src: pic(b.box), name: itemName(b.box) || 'Box', got: 1, blank: true, sub: (b.read ? 'Only the potion' : 'Not read') + ' · ' + when });
+    }
+    return [el('h3', { class: 'g-sh' }, el('span', {}, 'Boxes')),
+      window.GrindNow.table({ el, fmtK }, ['Got'], boxMore ? rows : rows.slice(0, 5)),
+      el('div', { class: 'g-sfoot' }, el('span', {}, fmt(L.box.length) + ' opened'),
+        rows.length > 5 && !boxMore ? el('button', { type: 'button', class: 'g-smore', onclick: () => { boxMore = true; again(); } }, 'Show more') : null)];
+  }
+  // the party quest view (the panel's Run while in a party quest): its name, finishes today and all time, the EXP of this visit, the boxes
+  let sPqKey = null;
+  function renderSecPq() {
+    const P = pqHere();
+    if (!P) return;
+    const L = pqLog(), v = st.pqVisit, fins = L.fin.filter(f => f.pq === P.name), today = new Date().toDateString();
+    const key = JSON.stringify([P.name, L.fin.length, L.box.length, v && v.exp, boxMore, !!lootIdx]);
+    if (key === sPqKey) return;
+    sPqKey = key;
+    const row = (label, value, sub) => el('div', { class: 'k-row' }, el('span', { class: 'g-nl' }, label, sub ? el('small', {}, sub) : null), el('span', { class: 'g-nv' }, value));
+    SP.sPq.replaceChildren(el('h3', { class: 'g-sh' }, el('span', {}, P.name), el('small', {}, 'Party quest')),
+      el('div', { class: 'k-rows' }, row('Finished today', fmt(fins.filter(f => new Date(f.t).toDateString() === today).length), fmt(fins.length) + ' all time'),
+        row('EXP this visit', v && v.exp ? '+' + fmt(v.exp) : '·')),
+      ...boxRows(L, () => { sPqKey = null; renderSecPq(); }));
+    if (popOpenNow && strip.dataset.sec === 'pq') overlay.fit();
+  }
+
   /* ----- one frame from the share ----- */
   // The share ticks every 0.5 s. A full read (EXP, level, potions, mesos) runs when 1.4 s have passed since the last one;
   // the ticks between only look at the bag and the shop while they're open, at the spots they were seen, so a page of the
@@ -1327,6 +1431,7 @@ function mount(root, deps) {
     st.lastFull = Date.now();
     if (st.wantSnap) { st.wantSnap = false; saveFrame(src, info); }
     st.ticks++; st.sharing = true;
+    if (PICKUPS) guard('the chat box lines', () => readChatBoxes(src, info));
     const S = MS(), w = info.w, h = info.h;
     if (w !== st.fw || h !== st.fh) { st.fw = w; st.fh = h; st.line = null; S.mesoHome(null); st.homeTried = false; }   // the window changed size
     // the inventory's meso box: checked every tick where it last opened (a few ms, kept on this device for next time);
@@ -1496,6 +1601,25 @@ function mount(root, deps) {
     for (const b of [newRunBtn, SP.newRun]) if (b && b.hidden !== (!!P && !bonus)) b.hidden = !!P && !bonus;
     const prev = st.lastRead;
     if (reading.exp != null) st.lastRead = reading;
+    // the party quest the panel shows, and this visit's EXP (the stages only: a bonus stage run keeps its own)
+    const wasPq = pqHere();
+    if (P) {
+      st.pqAt = P; st.pqSeenT = reading.t;
+      const v = st.pqVisit;
+      if (!v || v.name !== P.name || reading.t - v.tLast > 10 * 60000) st.pqVisit = { name: P.name, exp: 0, tLast: reading.t };
+      else {
+        // the first stage EXP after a finish is the next visit's
+        if (!bonus && prev && prev.exp != null && reading.exp > prev.exp) { if (v.fin) { v.exp = 0; v.fin = false; } v.exp += reading.exp - prev.exp; }
+        v.tLast = reading.t;
+      }
+    } else if (reading.here != null || reading.t - (st.pqSeenT || 0) > 120000) st.pqAt = null;
+    // a finish's chat line is read before the EXP of its frame (the finish's own reward): the finish takes the visit's EXP now
+    if (st.pqFin) {
+      const L = pqRaw(), f = L.fin.find(x => x.id === st.pqFin), v = st.pqVisit;
+      if (f && v && !f.up) { f.exp = v.exp; jset(KEY_PQ, L); }
+      if (v) v.fin = true;
+      st.pqFin = null; pqSend();
+    }
     if (bonus && !session && prev && prev.exp != null && reading.exp > prev.exp && reading.t - prev.t <= GS().CFG.maxGapMs) {
       ended = null; viewing = null; sinceFor = null;
       session = GS().create({ mapId: +reading.here, t: prev.t, prices, eat: eatCfg(), bonus: P.name }); session.mode = lootOn ? 'loot' : 'track';
@@ -1518,6 +1642,7 @@ function mount(root, deps) {
     if (st.recent.length > 10) st.recent.shift();
     // saved before it's drawn, so a drawing bug can't take the save with it
     save(false);
+    if (pqHere() !== wasPq) { syncSec(); overlay.fit(); }   // into or out of a party quest: Run shows its view, or back
     render();
   }
 
@@ -1676,6 +1801,7 @@ function mount(root, deps) {
   function resend() {
     const u = me();
     if (!u) return;
+    pqSend();
     for (const r of jget(KEY_LOCAL, [])) if (r.owner === u && !waiting.has(r.id) && !(sending && sending.id === r.id)) waiting.set(r.id, r);
     if (!nextT) send();
   }
@@ -1884,6 +2010,7 @@ function mount(root, deps) {
   }
   function render() {
     const s = viewing || session;
+    guard('the party quest view', () => renderSecPq());
     nowCard.el.classList.toggle('lit', !!session && !viewing && st.sharing);   // the trail's dot: lime only while a run is going
     // what the session worked out on its own since the last draw: a trade left out that was really potions
     if (session) {
@@ -2949,7 +3076,7 @@ function mount(root, deps) {
   let sLootKey = null, sLootMore = false, sLootArgs = [[], null];
   function renderSecLoot(items, total) {
     sLootArgs = [items, total];
-    const key = JSON.stringify([items, total, sLootMore]);
+    const L = pqLog(), key = JSON.stringify([items, total, sLootMore, L.fin.length, L.box.length, boxMore, !!lootIdx]);
     if (key === sLootKey) return;
     sLootKey = key;
     const n = items ? items.length : 0, K = v => (v < 0 ? '−' : '') + fmtK(Math.abs(v));
@@ -2958,7 +3085,8 @@ function mount(root, deps) {
         : !n ? el('p', { class: 'g-snote' }, 'Nothing picked up yet.')
         : window.GrindNow.table({ el, fmtK: K }, ['Got', 'Worth'], sLootMore ? items : items.slice(0, 5)),
       n ? el('div', { class: 'g-sfoot' }, el('span', {}, 'Worth in all ', el('b', {}, total == null ? '·' : K(total))),
-        n > 5 && !sLootMore ? el('button', { type: 'button', class: 'g-smore', onclick: () => { sLootMore = true; renderSecLoot(...sLootArgs); } }, 'Show more') : null) : null].filter(Boolean));
+        n > 5 && !sLootMore ? el('button', { type: 'button', class: 'g-smore', onclick: () => { sLootMore = true; renderSecLoot(...sLootArgs); } }, 'Show more') : null) : null,
+      ...boxRows(L, () => { sLootKey = null; renderSecLoot(...sLootArgs); })].filter(Boolean));
     if (popOpenNow && strip.dataset.sec === 'loot') overlay.fit();
   }
   // Home in the panel (one panel step 3): your record's lead rows, the Frequent Eater card as a count, your place on Top eaters and
@@ -3094,7 +3222,7 @@ function mount(root, deps) {
   if (PICKUPS) dataFile('loot-worth.json').then(w => { GS().setWorth(w); render(); }, () => {});
   loadSheet().catch(() => {});
   if (session) setStatus('Carrying on your session from ' + timeOfDay(session.t0) + '. Press Start to carry on.');
-  window.Grind.debug = { noteFrame, session: () => session, state: () => ({ reads: st.reads, ticks: st.ticks, line: st.line, m: st.m, level: st.level }),
+  window.Grind.debug = { noteFrame, chat: takeChat, session: () => session, state: () => ({ reads: st.reads, ticks: st.ticks, line: st.line, m: st.m, level: st.level }),
     // the overlay, opened as Start opens it (the app's own test); resolves to whether it's open
     overlay: () => (overlay.win() ? Promise.resolve() : popOut()).then(() => !!overlay.win()), pop,
     // By person's members as the readers would leave them: [{ ink: { w, h, a }, level, job }], me your index; hint: the quiet line up
