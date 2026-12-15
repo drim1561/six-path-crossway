@@ -1931,6 +1931,10 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-spark circle { fill: var(--num-big); stroke: var(--glass); stroke-width: 2; }
 .g-spark .g-usual { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; opacity: .7; }
 .g-strip:has(> .g-l3:not([hidden])) .g-spark, .g-strip[data-ended="1"] .g-spark { display: none !important; }
+/* the party quests' numbers up top (grind.js pqTop): the run's line, chip, party share and map step aside, the two rows in plain ink */
+.g-strip[data-pqtop="1"] :is(.g-spark, .g-chip, .g-party, .g-el > :not(.g-flip)) { display: none !important; }
+.g-strip[data-pqtop="1"] :is(.g-k-lv, .g-k-profit) .g-kn { color: var(--ink); }
+.g-strip[data-layout="tile"][data-pqtop="1"] .g-k-exp .g-us.wait { white-space: nowrap; }
 .g-strip[data-layout="tile"] .g-tiles { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-items: start; column-gap: .5em; padding: .75em 1em; border-top: 1px solid var(--g-line); }
 /* the rows: Level in opens them with a hairline across, the rest have one inside the panel's edge */
 .g-strip[data-layout="tile"] :is(.g-k-lv, .g-k-profit, .g-grid > .g-k, .g-k-mhr, .g-k-sold) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: .75em; padding: .45em 0; text-align: left; border-top: 1px solid var(--g-line); }
@@ -3498,7 +3502,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-15a',
+  version: '2026-12-15b',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

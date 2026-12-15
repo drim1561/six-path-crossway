@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-15a",
-  "note": "Party quest boxes are read on more window sizes, and a stale level gives way to the level box",
+  "version": "2026-12-15b",
+  "note": "The party quests tab: your PQs, their pace and the boxes you opened, counted once each",
   "past": [
+    {
+      "version": "2026-12-15a",
+      "note": "Party quest boxes are read on more window sizes, and a stale level gives way to the level box"
+    },
     {
       "version": "2026-12-14f",
       "note": "Party quests: Grind counts your finishes and what each box gave, read from the chat window"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-13f",
       "note": "App: the panel now has its own Reload button when the site has an update"
-    },
-    {
-      "version": "2026-12-13e",
-      "note": "App: drag the small button to move it, and quit with the new power button"
     }
   ]
 }

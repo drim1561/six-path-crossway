@@ -20,6 +20,7 @@ const SHOP_SEARCH_EVERY = 6, SHOP_SEARCH_TOWN = 2, SHOP_QUIET_MS = 20000;   // t
 // came for 20 s (every 8 s found the Perion store 9 s late and booked its sales as pickups, Excavation run, 2026-11-15), every 8 s otherwise: it's the heaviest thing a tick does
 // sessions kept on this device for all time: up to 200, the newest 20 with their minutes (the charts), older ones without
 const LOCAL_MAX = 200, LOCAL_MINUTES = 20;
+const NO_POTIONS = 'No potions on your quickslot bar yet (potions only count from the bar at the bottom right)';
 const RESUME_MS = 30 * 60000, SAVE_MS = 60000, LEVEL_EVERY = 20, ICON_EVERY = 40, BAR_EVERY = 3, MESO_SEARCH_EVERY = 40, LOST_MS = 15000, BAG_NEAR_MS = 5000;
 // Another potion named on a key that already had one. A cursor or a dragged item part way over the picture reads as a
 // sure wrong potion (aaryn and jokertech, 2026-12-07: Lemons drunk under one booked as Sunrise Dew at 3,000 each), and it
@@ -548,7 +549,7 @@ function mount(root, deps) {
   SP.pots = [potTile(), potTile()];
   // the sections ▾ opens to (one panel steps 2 and 3): the one picked is kept on the device, Run the first time; Party only in a party
   // step 5 (spec 2026-12-13-panel-more-sections): a dots button after Home opens a second row, MORE (Crates, filled by box.js through pop.sec; Recipes, recipes.js's panel through deps.recipes; Path, builds.js's panel through deps.path)
-  const SECS = [['run', 'Run'], ['party', 'Party'], ['drops', 'Drops'], ['loot', 'Loot'], ['home', 'Home']], MORE = [['crates', 'Crates'], ['recipes', 'Recipes'], ['path', 'Path']], KEY_SEC = 'grind.popSection';
+  const SECS = [['run', 'Run'], ['party', 'Party'], ['pq', 'PQ'], ['drops', 'Drops'], ['loot', 'Loot'], ['home', 'Home']], MORE = [['crates', 'Crates'], ['recipes', 'Recipes'], ['path', 'Path']], KEY_SEC = 'grind.popSection';
   SP.secB = {};
   let secPick = [...SECS, ...MORE].some(([k]) => k === store.get(KEY_SEC)) ? store.get(KEY_SEC) : 'run', moreOpen = false;
   // ⇆ Layout: a click flips to the other layout (Rimmah, 2026-12-01, now that there are two). Hovering it still shows the three layouts as pictures with their
@@ -622,7 +623,7 @@ function mount(root, deps) {
         app && !app.panel ? el('button', { type: 'button', class: 'g-close g-x k-sq', title: 'Back to the main window', 'aria-label': 'Back to the main window', onclick: () => backToMain() }, lineIcon('close')) : null))),
     SP.body = el('div', { class: 'g-body' }, SP.rate,
       el('div', { class: 'g-k-exp' },
-        SP.kh = el('div', { class: 'g-kh' }, el('span', { class: 'g-kl' }, 'EXP/hr')),
+        SP.kh = el('div', { class: 'g-kh' }, SP.expL = el('span', { class: 'g-kl' }, 'EXP/hr')),
         // the EXP line (Look C, 2026-12-05): EXP an hour over the run beside the big number, your usual dashed, a dot on now. Tile only
         SP.spark = el('span', { class: 'g-spark', hidden: '' }, sparkSvg()),
         SP.kv = el('div', { class: 'g-kv' }, SP.exp = el('span', { class: 'g-kn' }, '·'),
@@ -674,13 +675,14 @@ function mount(root, deps) {
   // window is 10 minutes. Its small line says whether loot is in it. Opened: Profit and Mesos per 1% (the same total over
   // the EXP % gained, a dot until 1% is gained) over the three parts
   const sgnK = n => (n >= 0 ? '+' : '−') + fmtK(Math.abs(n));
-  function renderMeso(P) {
-    const v = P ? P.perHr : null, pv = v == null ? '·' : sgnK(v);
+  function renderMeso(P, top) {
+    const v = !top && P ? P.perHr : null, pv = top ? (top.perHr != null ? top.perHr.toFixed(1) : '·') : v == null ? '·' : sgnK(v);
+    put(SP.profitL, top ? 'PQs/hr' : 'Mesos/hr');
     put(SP.profit, pv);
     attr(SP.profit, 'class', 'g-kn' + (v == null ? '' : v >= 0 ? ' pos' : ' neg'));
     // the small line only once loot is in it (Rimmah, 2026-11-17: no hints in the tiles, the light says what it wants)
     // (a rough Profit from pickup lines says about and how old its check is from the first pickup)
-    put(SP.profitSub, P && (P.lootCounted || P.sure) ? GS().profitWords(P, Date.now()) : '');
+    put(SP.profitSub, !top && P && (P.lootCounted || P.sure) ? GS().profitWords(P, Date.now()) : '');
     put(SP.ptot, !P || P.total == null ? '·' : Math.abs(P.total) < 1e6 ? signed(P.total) : sgnK(P.total));   // a million and up in K and M, to fit its column
     put(SP.phr, !P || P.perPct == null ? '·' : sgnK(P.perPct));
     // the three parts it is made of, each a word over its number (loot is a dot until a bag is counted)
@@ -706,6 +708,7 @@ function mount(root, deps) {
     syncOpen();
     overlay.fit();
     if (popOpenNow && secPick === 'home') homeAsk();
+    if (strip.dataset.sec === 'pq') render();   // the top changes with it (pqTop)
   }
   syncOpen();
   // the button (one panel step 4, the app only): the panel shrinks to it and comes back the way it was, its top right corner
@@ -715,11 +718,11 @@ function mount(root, deps) {
     strip.classList.toggle('g-mini', on);
     overlay.fit(true);
   }
-  // the section showing: the one picked, or Run while Party is picked out of a party (the pick is kept for the next party)
+  // the section showing: the one picked, or Run while its word is hidden (Party out of a party: the pick is kept for the next one)
   function syncSec() {
-    const k = secPick === 'party' && SP.secB.party.hidden ? 'run' : secPick, sec = k === 'run' && pqHere() ? 'pq' : k;   // Run in a party quest is its view
-    if (strip.dataset.sec !== sec) strip.dataset.sec = sec;
-    if (sec === 'pq') renderSecPq();
+    const pick = SP.secB[secPick].hidden ? 'run' : secPick, k = pick === 'run' && pqHere() ? 'pq' : pick;   // in a party quest PQ takes Run's place
+    if (strip.dataset.sec !== k) strip.dataset.sec = k;
+    if (k === 'pq') renderSecPq();
     for (const [s] of [...SECS, ...MORE]) SP.secB[s].setAttribute('aria-pressed', String(s === k));
     // the second row shows while one of its words is picked (the dots don't hide it then) or the dots opened it
     const more = moreOpen || MORE.some(([s]) => s === k);
@@ -730,11 +733,13 @@ function mount(root, deps) {
   }
   function pickSec(k) {
     secPick = k; store.set(KEY_SEC, k);
+    const was = strip.dataset.sec;
     syncSec(); SP.sec.scrollTop = 0;
+    if ((was === 'pq') !== (strip.dataset.sec === 'pq')) render();   // the top changes with it (pqTop)
     overlay.fit();
     if (k === 'home') { renderLife(); homeAsk(); }   // Home shows the record as it is now, not as of the last 5 second refresh
   }
-  SP.secB.party.hidden = true;   // until a party shows (renderSecParty)
+  SP.secB.party.hidden = SP.secB.pq.hidden = true;   // until a party shows (renderSecParty), and a party quest (renderSecPq)
   syncSec();
   // Crates, Recipes and Path draw themselves (box.js, recipes.js, builds.js), often after their data loads: the window follows
   const secSeen = new MutationObserver(() => { if (popOpenNow) overlay.fit(); });
@@ -746,7 +751,7 @@ function mount(root, deps) {
     if (SP.lampF.parentNode !== SP.el) SP.el.append(SP.lampF);
     const endHome = layout === 'tile' ? SP.runFoot : SP.runs;
     if (SP.endRun.parentNode !== endHome) endHome.append(SP.endRun);
-    if (layout === 'tile' && ended) {
+    if (layout === 'tile' && endView()) {
       // ended: map · how long goes up top, over the Lemon rating (round 7)
       if (SP.el.nextSibling !== SP.rate) SP.rate.before(SP.el);
       if (SP.runs.parentNode !== SP.body || SP.body.lastChild !== SP.runs) SP.body.append(SP.runs);
@@ -1314,16 +1319,20 @@ function mount(root, deps) {
   /* ----- party quests (spec 2026-12-13, task 4): the chat window's box lines ----- */
   // A box earned line while in that party quest's maps is one finish, a box lost line anywhere one opened box with what it gave
   // (GrindSession.chatTracker counts each line once). Kept on this device, the last 500 of each, and saved to the account (pqSend)
-  var KEY_PQ = 'grind.pq', PQ_KEEP = 500;   // var: pqLog runs from renderSecLoot, which can come first
+  // (a new key since 2026-12-15: entries under grind.pq hold boxes counted twice)
+  const KEY_PQ = 'grind.pqLog', PQ_KEEP = 500;   // shortcut: PQs run and the box totals stop at the last 500, raise it with listPq's limit
   let chatT = null, chatTKey = '', chatCv = null, itemByKey = null;
+  // the pace of party quests back to back (GrindSession.pqStreak), on this device only, so a reload doesn't lose it
+  const KEY_STREAK = 'grind.pqStreak';
+  let streak = jget(KEY_STREAK, null), streakSaved = 0;
+  function saveStreak(now) { if (streak && streak.s) { streakSaved = now; jset(KEY_STREAK, streak); } }
   function pqRaw() { const L = jget(KEY_PQ, null); return L && Array.isArray(L.fin) && Array.isArray(L.box) ? L : { fin: [], box: [] }; }
   function pqUid() { const s = deps.session && deps.session(); return s ? s.user_id : null; }
   // what the panel shows: the signed in player's own and the ones made signed out (GrindSession.pqMine)
   function pqLog() { return GS().pqMine(pqRaw(), pqUid()); }
   const itemName = id => lootIdx && lootIdx.items[id] ? lootIdx.items[id][1] : null;
-  // the party quest the panel shows: the last map read was one of its maps (a covered minimap or a town keeps it 2 minutes), not
-  // while its bonus stage run is going (that's a run)
-  function pqHere() { return st.pqAt && !(session && session.bonus) ? st.pqAt : null; }   // a declaration: syncSec asks before this line runs
+  // the party quest you're in: the last map read was one of its maps (a covered minimap or a town keeps it a while, takeReading)
+  function pqHere() { return st.pqAt || null; }   // a declaration: syncSec asks before this line runs
   function readChatBoxes(src, info) {
     const PL = window.PickupLines, pqs = data.pq || [];
     if (!pqs.length || !lootIdx) return;
@@ -1347,17 +1356,22 @@ function mount(root, deps) {
   function takeChat(r) {
     const PL = window.PickupLines, pqs = data.pq || [];
     if (!lootIdx) return;   // the box and item names
+    if (r.boxes.length) st.boxT = Date.now();
     if (!chatT) chatT = GS().chatTracker();
     const fresh = chatT.feed(r);
     if (!fresh.length) return;
-    if (!itemByKey) { itemByKey = new Map(); for (const [i, [, n]] of Object.entries(lootIdx.items)) itemByKey.set(PL.chatKey(n), +i); }
+    // an item that is in the game twice under one name (Elixir) is its first id, everywhere
+    if (!itemByKey) { itemByKey = new Map(); for (const [i, [, n]] of Object.entries(lootIdx.items)) { const k = PL.chatKey(n); if (!itemByKey.has(k)) itemByKey.set(k, +i); } }
     const L = pqRaw(), now = Date.now(), P = st.pqAt, who = { owner: pqUid() || undefined };
     for (const e of fresh) {
       const q = pqs.find(x => x.box === e.box);
-      if (e.kind === 'earned') { if (q === P) { L.fin.push({ id: st.pqFin = crypto.randomUUID(), pq: q.name, t: now, exp: st.pqVisit ? st.pqVisit.exp : null, ...who }); } continue; }
+      if (e.kind === 'earned') { if (q === P) { GS().pqFinish(streak, q, now); saveStreak(now); L.fin.push({ id: st.pqFin = crypto.randomUUID(), pq: q.name, t: now, exp: st.pqVisit ? st.pqVisit.exp : null, ...who }); } continue; }
       const o = GS().boxOpened(e, itemName(q.always[0]));
       // a name read whole is the item's own spelling; one with an unread glyph keeps the read, never a guess
-      L.box.push({ id: crypto.randomUUID(), ...who, box: e.box, t: now, read: o.read, potion: o.potion, items: o.items.map(x => { const i = itemByKey.get(PL.chatKey(x.name)); return { id: i || null, name: i ? itemName(i) : x.name, qty: x.qty }; }) });
+      const items = o.items.map(x => { const i = itemByKey.get(PL.chatKey(x.name)); return { id: i || null, name: i ? itemName(i) : x.name, qty: x.qty }; });
+      L.box.push({ id: crypto.randomUUID(), ...who, box: e.box, t: now, read: o.read, potion: o.potion, items });
+      // opened during a run: none of it is the run's loot, the always potion included
+      if (session) GS().add(session, { t: now, boxed: { id: e.box, items: o.potion ? items.concat({ id: q.always[0], name: itemName(q.always[0]), qty: q.always[1] }) : items } });
     }
     L.fin = L.fin.slice(-PQ_KEEP); L.box = L.box.slice(-PQ_KEEP);
     jset(KEY_PQ, L);
@@ -1381,40 +1395,26 @@ function mount(root, deps) {
     }).then(more => { pqBusy = false; render(); if (more) pqSend(); },
       () => { pqBusy = false; pqT = setTimeout(() => { pqT = null; pqSend(); }, 60000); });
   }
-  // the box rows (the party quest view and Loot): each box finished and not opened yet, then the opened ones newest first with what
-  // each gave and when (the always potion left out), five rows then Show more, how many opened as the foot
-  let boxMore = false;
-  function boxRows(L, again) {
-    if (!L.box.length && !L.fin.length) return [];
-    const pic = id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null, rows = [];
-    for (const q of data.pq || []) {
-      const n = L.fin.filter(f => f.pq === q.name).length - L.box.filter(b => b.box === q.box).length;
-      if (n > 0) rows.push({ id: q.box, src: pic(q.box), name: itemName(q.box) || 'Box', got: n, sub: 'unopened' });
-    }
-    for (const b of L.box.slice().reverse()) {
-      const it = b.items && b.items[0], when = timeOfDay(b.t);
-      rows.push(it ? { id: it.id, src: pic(it.id), name: it.name, got: it.qty, sub: when }
-        : { id: b.box, src: pic(b.box), name: itemName(b.box) || 'Box', got: 1, blank: true, sub: (b.read ? 'Only the potion' : 'Not read') + ' · ' + when });
-    }
-    return [el('h3', { class: 'g-sh' }, el('span', {}, 'Boxes')),
-      window.GrindNow.table({ el, fmtK }, ['Got'], boxMore ? rows : rows.slice(0, 5)),
-      el('div', { class: 'g-sfoot' }, el('span', {}, fmt(L.box.length) + ' opened'),
-        rows.length > 5 && !boxMore ? el('button', { type: 'button', class: 'g-smore', onclick: () => { boxMore = true; again(); } }, 'Show more') : null)];
-  }
-  // the party quest view (the panel's Run while in a party quest): its name, finishes today and all time, the EXP of this visit, the boxes
-  let sPqKey = null;
+  // the PQ section (spec 2026-12-15): PQs run, boxes opened and what they gave, all time (the streak's pace is the panel's top, pqTop). Its word
+  // shows once there is a finish or a box, or while you're in a party quest
+  let sPqKey = null, pqMore = false;
   function renderSecPq() {
-    const P = pqHere();
-    if (!P) return;
-    const L = pqLog(), v = st.pqVisit, fins = L.fin.filter(f => f.pq === P.name), today = new Date().toDateString();
-    const key = JSON.stringify([P.name, L.fin.length, L.box.length, v && v.exp, boxMore, !!lootIdx]);
+    const L = pqLog(), off = !pqHere() && !L.fin.length && !L.box.length;
+    if (SP.secB.pq.hidden !== off) { SP.secB.pq.hidden = off; syncSec(); overlay.fit(); }
+    if (off) return;
+    const T = GS().pqTotals(L, data.pq || [], Date.now());
+    const rows = [['PQs run', fmt(T.runs), T.today ? fmt(T.today) + ' today' : ''],
+      ['Boxes opened', fmt(T.opened), T.unopened ? fmt(T.unopened) + ' unopened' : '']];
+    const key = JSON.stringify([rows, T.items, T.unread, pqMore, !!lootIdx]);
     if (key === sPqKey) return;
     sPqKey = key;
-    const row = (label, value, sub) => el('div', { class: 'k-row' }, el('span', { class: 'g-nl' }, label, sub ? el('small', {}, sub) : null), el('span', { class: 'g-nv' }, value));
-    SP.sPq.replaceChildren(el('h3', { class: 'g-sh' }, el('span', {}, P.name), el('small', {}, 'Party quest')),
-      el('div', { class: 'k-rows' }, row('Finished today', fmt(fins.filter(f => new Date(f.t).toDateString() === today).length), fmt(fins.length) + ' all time'),
-        row('EXP this visit', v && v.exp ? '+' + fmt(v.exp) : '·')),
-      ...boxRows(L, () => { sPqKey = null; renderSecPq(); }));
+    const pic = id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null, more = T.items.length > 5 && !pqMore;
+    SP.sPq.replaceChildren(...[el('h3', { class: 'g-sh' }, el('span', {}, 'Party quests')),
+      ...rows.map(([l, v, sub]) => el('div', { class: 'g-srow' }, el('span', { class: 'g-kl' }, l, sub ? el('small', {}, sub) : null), el('b', { class: 'g-kn' }, v))),
+      T.items.length ? el('h3', { class: 'g-sh' }, el('span', {}, 'What the boxes gave')) : null,
+      T.items.length ? window.GrindNow.table({ el, fmtK }, ['Got'], (more ? T.items.slice(0, 5) : T.items).map(x => ({ id: x.id, src: pic(x.id), name: x.name, got: x.qty }))) : null,
+      T.unread || more ? el('div', { class: 'g-sfoot' }, el('span', {}, T.unread ? fmt(T.unread) + ' not read' : ''),
+        more ? el('button', { type: 'button', class: 'g-smore', onclick: () => { pqMore = true; renderSecPq(); } }, 'Show more') : null) : null].filter(Boolean));
     if (popOpenNow && strip.dataset.sec === 'pq') overlay.fit();
   }
 
@@ -1432,6 +1432,8 @@ function mount(root, deps) {
       // a bag missed a moment ago (a tooltip over its mesos) is still looked for at every tick: a page shown for a
       // second right after can come and go between two full reads
       const bagNear = st.mesoOpen || Date.now() - (st.mesoSeen || -Infinity) < BAG_NEAR_MS;
+      // boxes opened in a row push each other out of the six line chat window: read at every tick while a box line shows
+      if (PICKUPS && info.w === st.fw && info.h === st.fh && Date.now() - st.boxT < 5000) guard('the chat box lines', () => readChatBoxes(src, info));
       if (session && info.w === st.fw && info.h === st.fh && ((lootOn && lootReady && bagNear) || st.shopOpen)) quick(src);
       return;
     }
@@ -1466,7 +1468,7 @@ function mount(root, deps) {
     if (mesos != null && session) GS().add(session, { t: Date.now(), mesos });
     readLoot(src, S, false);
     if (!st.line) {
-      st.line = S.findExpLine(src, w, h); st.m = null; st.measureAt = 0; st.slotsHidden = false; st.barAt = 0;
+      st.line = S.findExpLine(src, w, h); st.m = null; st.measureAt = 0; st.slotsHidden = st.slotsEmpty = false; st.barAt = 0;
       if (!st.line) {
         if (!st.probeAt || Date.now() - st.probeAt > 15000) { st.probeAt = Date.now(); try { st.probe = S.greenProbe(src, w, h); } catch (e) { st.probe = null; } }   // for a report: why no bar
         st.noLine = (st.noLine || 0) + 1;
@@ -1532,22 +1534,30 @@ function mount(root, deps) {
       // no numbers: is the quickslot bar closed? (Rimmah, 2026-11-16: closed when sharing started, the numbers measured too
       // faint, the light went red and stayed red after it opened.) Its arrow is looked at every few ticks while nothing reads
       let reopened = false;
-      if (counts.length) st.slotsHidden = false;
+      if (counts.length) st.slotsHidden = st.slotsEmpty = false;
       else if (S.slotBar && st.ticks >= (st.barAt || 0)) {
         st.barAt = st.ticks + BAR_EVERY;
         const bar = S.slotBar(src, st.line, st.m);
         // opened again after a measure taken while it was closed: measure again, so the numbers' size is found
         if (bar === 'shown' && st.slotsHidden && !countsOk) { st.m = null; st.measureAt = st.ticks; reopened = true; }
         if (bar) st.slotsHidden = bar === 'hidden';
+        // open, with no number anywhere on a game drawn 1:1 (its digits would match exactly): nothing on it to count.
+        // shortcut: 1:1 only, a stretched game's empty bar scores like misread numbers (0.74 to 0.80), so it stays red there
+        if (bar) st.slotsEmpty = bar === 'shown' && !countsOk && !reopened && st.m.score >= 0.98;
+        // a number on it since: measure again, and if that still can't read it don't look again for a minute
+        if (st.slotsEmpty && S.readCounts(src, st.line, Object.assign({}, st.m, { countScore: null, grid: null })).length) {
+          st.m = null; st.measureAt = st.ticks; st.barAt = st.ticks + ICON_EVERY; reopened = true;
+        }
       }
-      mark('counts', countsOk || !!st.slotsHidden || reopened);
-      if (reopened) setCheck('potions', '', 'Your quickslot bar is open again, measuring the game');
+      mark('counts', countsOk || !!st.slotsHidden || !!st.slotsEmpty || reopened);
+      if (reopened) setCheck('potions', '', 'Your quickslots changed, measuring the game');
       else if (st.slotsHidden) {
         // the slots it knew are still there under the closed bar: none of them ran out
         reading.held = Object.keys(st.slots);
         st.potNone = false;
         setCheck('potions', 'fix', 'Your quickslot bar is closed. Press the little arrow at the bottom right of the game to open it');
       }
+      else if (!countsOk && st.slotsEmpty) { st.potNone = true; setCheck('potions', '', NO_POTIONS); }
       else if (!countsOk) setCheck('potions', 'fix', "Can't read the quickslot numbers at this share size (match " + st.m.countScore.toFixed(2) + ')');
       else {
         let nth = 0;
@@ -1583,7 +1593,7 @@ function mount(root, deps) {
         const named = reading.counts.filter(c => c.id);
         st.potNone = !named.length; st.potCount = named.length;
         if (named.length) setCheck('potions', 'done', named.length + ' potion' + (named.length > 1 ? 's' : '') + ': ' + named.map(c => c.name).join(', '));
-        else setCheck('potions', '', 'No potions on your quickslot bar yet (potions only count from the bar at the bottom right)');
+        else setCheck('potions', '', NO_POTIONS);
       }
     }
     takeReading(reading, mesos);
@@ -1601,17 +1611,23 @@ function mount(root, deps) {
   }
   // one reading into the run: the first one starts it, except after End run, when nothing starts until New run
   function takeReading(reading, mesos) {
-    // a party quest (grind.json pq): no grind run in its stages and no New run there. Its bonus stage is a grind whose first
-    // kill starts a run by itself, after End run too (Rimmah, 2026-12-13: walking through to leave starts nothing)
-    const P = reading.here != null && (data.pq || []).find(q => q.maps.includes(+reading.here)), bonus = !!P && +reading.here === P.bonus;
-    reading.pq = !!P && !(bonus && session && session.bonus);
-    for (const b of [newRunBtn, SP.newRun]) if (b && b.hidden !== (!!P && !bonus)) b.hidden = !!P && !bonus;
+    // a party quest (grind.json pq): no grind run in any of its maps, bonus stage and exit included, and no New run there. A map that
+    // doesn't read (the stage still loading, a covered minimap) keeps the last one for 2 minutes, or 10 (as the streak) when the stage
+    // after the last one read has no minimap picture (KPQ 2 to 4) and there's no finish yet
+    const wasPq = pqHere(), inPq = reading.here != null && (data.pq || []).find(q => q.maps.includes(+reading.here)), bonus = !!inPq && +reading.here === inPq.bonus;
+    streak = GS().pqStreak(streak, reading, inPq || null);
+    if (reading.here != null) { const next = inPq && !bonus && inPq.maps[inPq.maps.indexOf(+reading.here) + 1]; st.pqNoMap = !!next && !!st.mapPics && !st.mapPics[next]; }
+    const noMap = !!st.pqNoMap && !(streak && streak.done);
+    if (inPq) { st.pqAt = inPq; st.pqSeenT = reading.t; }
+    else if (reading.here != null || reading.t - (st.pqSeenT || 0) > (noMap ? 600000 : 120000)) st.pqAt = null;
+    const P = pqHere();
+    if (inPq && !(reading.t - streakSaved < 10000)) saveStreak(reading.t);
+    reading.pq = !!P;
+    for (const b of [newRunBtn, SP.newRun]) if (b && b.hidden !== !!P) b.hidden = !!P;
     const prev = st.lastRead;
     if (reading.exp != null) st.lastRead = reading;
-    // the party quest the panel shows, and this visit's EXP (the stages only: a bonus stage run keeps its own)
-    const wasPq = pqHere();
-    if (P) {
-      st.pqAt = P; st.pqSeenT = reading.t;
+    // this visit's EXP, for the finish (the stages only)
+    if (inPq) {
       const v = st.pqVisit;
       if (!v || v.name !== P.name || reading.t - v.tLast > 10 * 60000) st.pqVisit = { name: P.name, exp: 0, tLast: reading.t };
       else {
@@ -1619,7 +1635,7 @@ function mount(root, deps) {
         if (!bonus && prev && prev.exp != null && reading.exp > prev.exp) { if (v.fin) { v.exp = 0; v.fin = false; } v.exp += reading.exp - prev.exp; }
         v.tLast = reading.t;
       }
-    } else if (reading.here != null || reading.t - (st.pqSeenT || 0) > 120000) st.pqAt = null;
+    }
     // a finish's chat line is read before the EXP of its frame (the finish's own reward): the finish takes the visit's EXP now
     if (st.pqFin) {
       const L = pqRaw(), f = L.fin.find(x => x.id === st.pqFin), v = st.pqVisit;
@@ -1627,21 +1643,15 @@ function mount(root, deps) {
       if (v) v.fin = true;
       st.pqFin = null; pqSend();
     }
-    if (bonus && !session && prev && prev.exp != null && reading.exp > prev.exp && reading.t - prev.t <= GS().CFG.maxGapMs) {
-      ended = null; viewing = null; sinceFor = null;
-      session = GS().create({ mapId: +reading.here, t: prev.t, prices, eat: eatCfg(), bonus: P.name }); session.mode = lootOn ? 'loot' : 'track';
-      GS().add(session, Object.assign({}, prev, { pq: false })); reading.pq = false;   // the read before the kill, so the kill's EXP counts
-      setStatus('Bonus stage. Counting it as a run of its own until you leave.');
-    }
     if ((reading.exp != null || reading.counts.length || (session && reading.level)) && !(ended && !session) && !(P && !session)) {
-      if (!session) { session = GS().create({ mapId, t: reading.t, prices, eat: eatCfg() }); session.mode = lootOn ? 'loot' : 'track'; }
+      if (!session) { session = GS().create({ mapId, t: reading.t, prices, eat: eatCfg() }); session.mode = lootOn ? 'loot' : 'track'; session.fromPq = noMap; }
       GS().add(session, reading); st.reads++;
       if (reading.exp != null) beat();
       if (reading.exp != null) { if (st.prevExp != null && reading.exp !== st.prevExp) st.movedT = reading.t; st.prevExp = reading.exp; }
       // once the EXP number has named the level, that's the level everywhere, and digits it no longer needs can't turn the lantern red
       if (session.levelByExp) { st.level = session.level; mark('level', true); setCheck('level', 'done', 'Level ' + st.level); }
       // grace time ran out (or a party quest began): the run already stopped where you left, so it ends there
-      if (session.over != null && !session.ending) { session.ending = true; endRun(session.bonus ? 'Bonus stage run saved.' : "You left the map, so the run ended when you left. Press New run when you're ready."); }
+      if (session.over != null && !session.ending) { session.ending = true; session.drop ? dropRun() : endRun("You left the map, so the run ended when you left. Press New run when you're ready."); }
     }
     // the last 10 readings, for a Something off? report (an 84 read as 684 shows up here)
     st.recent.push({ t: reading.t, exp: reading.exp, pct: reading.pct, level: reading.level, mesos: mesos == null ? reading.mesos : mesos,
@@ -1658,7 +1668,7 @@ function mount(root, deps) {
   // window over it): the pick stays. Where it last was costs a few ms a read; a search (about 60 ms) waits a while after finding nothing
   function loadMaps() {
     const pic = new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'data/minimaps.png'; });
-    Promise.all([fetch('data/minimaps.json').then(r => r.json()), pic]).then(([index, im]) => { MS().loadMaps(im, index); st.mapsReady = true; }).catch(() => { /* the map stays a pick by hand */ });
+    return Promise.all([fetch('data/minimaps.json').then(r => r.json()), pic]).then(([index, im]) => { MS().loadMaps(im, index); st.mapPics = index; st.mapsReady = true; }).catch(() => { /* the map stays a pick by hand */ });
   }
   // the buff row in the game's top right corner (data/buff-pictures.json): the mushroom says when one ends soon or ran out.
   // Read at every full read, kept on the session but never saved. No pictures: no buff lines, nothing else changes
@@ -1898,11 +1908,23 @@ function mount(root, deps) {
       if (keep) setFold('g-detail', true);   // the run just ended opens in Run summary
     };
     if (keep) return save(true).then(done);
-    waiting.delete(row.id);
-    if (sending && sending.id === row.id) landsDeleted.add(row.id);
-    jset(KEY_LOCAL, jget(KEY_LOCAL, []).filter(r => r.id !== row.id));
+    forgetRow(row.id);
     done(); listSessions();
     return Promise.resolve();
+  }
+  // a row not to keep: one waiting its turn goes, one on its way now is deleted again when it lands (send), and the one kept here goes
+  function forgetRow(id) {
+    waiting.delete(id);
+    if (sending && sending.id === id) landsDeleted.add(id);
+    jset(KEY_LOCAL, jget(KEY_LOCAL, []).filter(r => r.id !== id));
+  }
+  // a run that turned out to be a party quest's (session.drop): gone, the account's copy too, as if New run had just been pressed
+  function dropRun() {
+    const id = session.id;
+    forgetRow(id);
+    session = null; store.set(KEY_OPEN, '');
+    if (signedIn()) api.deleteGrind(id).catch(() => { /* a short junk run stays in the list */ }).then(listSessions); else listSessions();
+    setStatus('Party quest. No run here, the next one starts with your first EXP after it.');
   }
   // New run: a run still going is saved first; the ended one leaves the panel, Start fresh's mark goes with it, and the next EXP starts one
   function newRun() {
@@ -2017,7 +2039,7 @@ function mount(root, deps) {
   }
   function render() {
     const s = viewing || session;
-    guard('the party quest view', () => renderSecPq());
+    guard('the PQ section', () => renderSecPq());
     nowCard.el.classList.toggle('lit', !!session && !viewing && st.sharing);   // the trail's dot: lime only while a run is going
     // what the session worked out on its own since the last draw: a trade left out that was really potions
     if (session) {
@@ -2151,7 +2173,7 @@ function mount(root, deps) {
     const savedRun = !!stripView();
     const opening = lootOn && !savedRun ? GS().bagOpening(s) : null;
     const bagNow = opening && !(opening.countedT != null && Date.now() - opening.countedT >= BAG_COUNTED_MS) ? opening : null;
-    const h = lastHealth = health({ t: Date.now(), app: !!app, waiting: !!st.waiting, sharing: st.sharing, stopped: !!st.stopped, hasSession: !!s, ended: !!ended, noGame: !st.reads && (st.noLine || 0) >= NO_GAME_TICKS, exp: st.h.exp, level: st.h.level, levelNow: st.level,
+    const h = lastHealth = health({ t: Date.now(), app: !!app, waiting: !!st.waiting, sharing: st.sharing, stopped: !!st.stopped, hasSession: !!s, ended: !!endView(), noGame: !st.reads && (st.noLine || 0) >= NO_GAME_TICKS, exp: st.h.exp, level: st.h.level, levelNow: st.level,
       size: st.h.size, counts: st.h.counts, potNone: st.potNone, potCount: st.potCount, slotsHidden: !!st.slotsHidden, killed: !!s && (s.gainExp > 0 || s.gainPct > 0), idle: !!s && GS().idleNow(s), timing: !!s && !GS().settled(s), cut: !!(s && s.cut && s.cut.n >= 3),
       meso: { at: s && s.meso && s.meso.last ? s.meso.last.t : null, unclear: !!(st.mesoOpen && st.mesoUnclear && !st.mesoGot) },
       loot: { on: lootOn, pictures: lootReady, started: !!(s && s.bag && s.bag.startT), rough: !!GS().CFG.ROUGH, bagOpen: !!bagNow } });
@@ -2189,7 +2211,7 @@ function mount(root, deps) {
     // the pop out's light says it all in a colour and a few words, live only; a saved run being looked at is grey
     const jump = s && s.meso && s.meso.jump;
     const ask = !!jump && !savedRun && h.nudge.state !== 'bad';   // a mesos jump to answer comes before anything amber
-    const lamp = ended ? ['idle', 'Run ended'] : savedRun ? ['idle', 'Saved run'] : ask ? ['wait', 'Check your mesos'] : [h.nudge.state, short];
+    const lamp = endView() ? ['idle', 'Run ended'] : savedRun ? ['idle', 'Saved run'] : ask ? ['wait', 'Check your mesos'] : [h.nudge.state, short];
     const tabs = savedRun || ask ? null : h.nudge.flip ? bagTabStates(s && s.bag) : open ? open.tabs : null;
     // green says nothing but Bag counted and Timing your EXP: the dot alone (its words stay for screen readers and the hover)
     const timing = lamp[1] === 'Timing your EXP', quiet = lamp[0] === 'ok' && lamp[1] !== 'Bag counted' && !timing;
@@ -2223,7 +2245,12 @@ function mount(root, deps) {
   // the run the panel shows, decided here alone: a saved run only while nothing is being shared (a pop-out of a stopped
   // share can show one), else the running one, or none yet (dots)
   // after End run the panel keeps the ended run on show, shared or not
-  const stripView = () => ended || (st.sharing ? null : viewing);
+  // (not in a party quest in Tile: How it went would cover the PQ section)
+  function endView() { return layout === 'tile' && pqHere() ? null : ended; }   // a declaration: placeEl asks before this line runs
+  // the top of the panel is the party quests' (Rimmah, 2026-12-15: PQ EXP/hr, average time, PQs/hr) while the PQ section shows,
+  // and closed too while you're in one: the streak's pace, or null for the run's numbers
+  const pqTop = () => layout === 'tile' && strip.dataset.sec === 'pq' && !endView() && (popOpenNow || pqHere()) ? GS().pqPace(streak) || {} : null;
+  const stripView = () => endView() || (st.sharing ? null : viewing);
   const stripSession = () => stripView() || session;
   // the panel writes only what changed, so a frame costs nothing and nothing restarts an animation
   const put = (e, text) => { if (e.textContent !== text) e.textContent = text; };
@@ -2239,11 +2266,13 @@ function mount(root, deps) {
   function renderStrip(stats, mains = []) {
     const s = stripSession(), saved = !!stripView(), now = Date.now(), o = stats || NO_RUN;
     // End run's view: Kills, Level in, Profit and the potions step aside for the rating, Mesos an hour and If you sold everything
-    const isEnd = !!ended, endChanged = (strip.dataset.ended === '1') !== isEnd;
+    const isEnd = !!endView(), endChanged = (strip.dataset.ended === '1') !== isEnd;
     if (endChanged) { strip.dataset.ended = isEnd ? '1' : ''; placeEl(); }
     const endOff = !session || isEnd || !(session.gainExp > 0);
     if (SP.endRun.disabled !== endOff) SP.endRun.disabled = endOff;
     // a run going: Tile has no run buttons at its foot (End run is in Run); New run shows only with nothing running or the run ended
+    const top = pqTop(), topOn = top ? '1' : '';
+    if ((strip.dataset.pqtop || '') !== topOn) { strip.dataset.pqtop = topOn; overlay.fit(); }
     const going = session && !isEnd ? '1' : '';
     if (strip.dataset.going !== going) { strip.dataset.going = going; overlay.fit(); }
     // a saved session has no live clock, and its counts are where it stopped: no countdowns and no counts for it; retired
@@ -2261,10 +2290,10 @@ function mount(root, deps) {
     }
     SP.hrs = saved || !st.sharing ? null : o.hrsToLevel;   // the mushroom's level up line, kept for the clocks' ticks between reads (none once the share stops)
     renderClocks(now);
-    const ep = renderExp(s, o, saved, now);
+    const ep = renderExp(s, o, saved, now, top);
     const minus = v => v < 0 ? '−' : '';
     const P = s ? GS().profitOf(s, saved ? s.tLast : now) : null;
-    renderMeso(P);
+    renderMeso(P, top);
     // the app window's bar: the run's length beside the light and Profit an hour, the pop-out's own number (a saved run's come from endedOf)
     const po = s && !saved ? partyOf(s, o) : null;
     if (appView && !saved) appView.live({ len: s ? fmtDur(o.mins) : '', mins: s ? o.mins : 0, profit: !s ? '' : P.perHr != null ? sgnK(P.perHr) : '·', tone: !s || !P.perHr ? '' : P.perHr > 0 ? 'pos' : 'neg', party: po });
@@ -2286,10 +2315,10 @@ function mount(root, deps) {
     hoverText(SP.gainBox, o.deaths ? deathText(o) : '');
     renderPer(s, o, saved);
     // the next level, live only
-    show(SP.lvBox, !saved && !isEnd);
-    put(SP.lvL, s && s.level ? 'Lv ' + (s.level + 1) + ' in' : 'Next level in');
-    put(SP.lv, !saved && o.hrsToLevel != null ? fmtDur(o.hrsToLevel * 60) : '·');
-    put(SP.lvSub, !saved && o.hrsToLevel != null && o.expToLevel != null ? fmtK(o.expToLevel) + ' to go' : '');
+    show(SP.lvBox, !!top || (!saved && !isEnd));
+    put(SP.lvL, top ? 'Average time' : s && s.level ? 'Lv ' + (s.level + 1) + ' in' : 'Next level in');
+    put(SP.lv, top ? (top.avgMs != null ? clock(top.avgMs / 1000) : '·') : !saved && o.hrsToLevel != null ? fmtDur(o.hrsToLevel * 60) : '·');
+    put(SP.lvSub, !top && !saved && o.hrsToLevel != null && o.expToLevel != null ? fmtK(o.expToLevel) + ' to go' : '');
     hoverText(SP.lvBox, SP.lvSub.textContent ? SP.lvSub.textContent.replace(/ to go$/, ' EXP to go') : '');
     // the spare slot's joke line is gone since round 9: Tile puts Profit beside a lone potion instead
     show(SP.quip, false);
@@ -2403,7 +2432,7 @@ function mount(root, deps) {
   // the ended view's numbers: how it went in Lemons (one for showing up, up to three against your usual at this map, one when it
   // paid for itself), Mesos an hour after potions, and If you sold everything (loot at FM where its picture is one item)
   function renderEnded(stats) {
-    const on = !!ended;
+    const on = !!endView();
     show(SP.rate, on); show(SP.mhrBox, on); show(SP.sumLink, on);
     if (!on) { show(SP.soldBox, false); return; }
     const mapId = mapOfNow(ended), eo = stats || GS().stats(ended, ended.tLast, avgExp(mapId));
@@ -2483,16 +2512,18 @@ function mount(root, deps) {
   }
   // the biggest number: the window picked, your usual beside it (a saved run says how long it ran over), the arrow, and under
   // them nothing (the trend line is gone). Before 10 seconds it's dots
-  function renderExp(s, o, saved, now) {
+  function renderExp(s, o, saved, now, top) {
     const usual = s && !saved ? GS().standing(lastRows, { mapId: mapOfNow(s), exceptId: s.id, metric: 'expHr', value: null }).usual : null;
     const p = expPick(o, saved ? 'run' : '5', usual);
     // a live run with no EXP gained yet has nothing to measure: say so instead of leaving a bare dot (a 16d report read the bare
     // dots as "no numbers are populating"); .wait lets Tile, which hides the usual, show these words
     const waiting = !saved && !!s && p.value == null && !(o.exp > 0);
-    const us = waiting ? '' : saved ? (o.expHr != null ? 'over ' + fmtDur(o.expMins) : '') : usual != null ? (p.vs ? '· ' : '') + 'usual ' + fmtK(usual) : '';
-    put(SP.exp, p.value != null ? fmtK(p.value) : '·');
+    const us = top ? (top.expPer != null ? fmtK(top.expPer) + ' a PQ' : '') : waiting ? '' : saved ? (o.expHr != null ? 'over ' + fmtDur(o.expMins) : '') : usual != null ? (p.vs ? '· ' : '') + 'usual ' + fmtK(usual) : '';
+    const val = top ? top.expHr : p.value;
+    put(SP.expL, top ? 'PQ EXP/hr' : 'EXP/hr');
+    put(SP.exp, val != null ? fmtK(val) : '·');
     show(SP.expUs, !!us);
-    attr(SP.expUs, 'class', 'g-us' + (waiting ? ' wait' : ''));
+    attr(SP.expUs, 'class', 'g-us' + (waiting || top ? ' wait' : ''));
     put(SP.expUn, us);
     // the pixel arrow and the percent, rewritten only when they change (nothing animates on a number update)
     const vsText = p.vs ? p.vs.text : '';
@@ -2505,7 +2536,7 @@ function mount(root, deps) {
     show(SP.pspark, drawn);
     if (drawn) attr(SP.psparkP, 'd', GS().smoothPath(ps.pts, 60, 14, 0, ps.top).d);
     hoverText(SP.expParty, drawn ? "The party's share of your EXP over this run, a point a minute" : '');
-    renderPower(ended ? null : partyPowerOf(s, saved));
+    renderPower(endView() || top ? null : partyPowerOf(s, saved));
     // the EXP line: a point a minute (the last 5 minutes each, like the number), the last one the number itself. Two points or none
     const pts = s && !saved ? GS().expHrLine(s) : [];
     if (pts.length && p.value != null) pts[pts.length - 1] = p.value;
@@ -3083,7 +3114,7 @@ function mount(root, deps) {
   let sLootKey = null, sLootMore = false, sLootArgs = [[], null];
   function renderSecLoot(items, total) {
     sLootArgs = [items, total];
-    const L = pqLog(), key = JSON.stringify([items, total, sLootMore, L.fin.length, L.box.length, boxMore, !!lootIdx]);
+    const key = JSON.stringify([items, total, sLootMore, !!lootIdx]);
     if (key === sLootKey) return;
     sLootKey = key;
     const n = items ? items.length : 0, K = v => (v < 0 ? '−' : '') + fmtK(Math.abs(v));
@@ -3092,8 +3123,7 @@ function mount(root, deps) {
         : !n ? el('p', { class: 'g-snote' }, 'Nothing picked up yet.')
         : window.GrindNow.table({ el, fmtK: K }, ['Got', 'Worth'], sLootMore ? items : items.slice(0, 5)),
       n ? el('div', { class: 'g-sfoot' }, el('span', {}, 'Worth in all ', el('b', {}, total == null ? '·' : K(total))),
-        n > 5 && !sLootMore ? el('button', { type: 'button', class: 'g-smore', onclick: () => { sLootMore = true; renderSecLoot(...sLootArgs); } }, 'Show more') : null) : null,
-      ...boxRows(L, () => { sLootKey = null; renderSecLoot(...sLootArgs); })].filter(Boolean));
+        n > 5 && !sLootMore ? el('button', { type: 'button', class: 'g-smore', onclick: () => { sLootMore = true; renderSecLoot(...sLootArgs); } }, 'Show more') : null) : null].filter(Boolean));
     if (popOpenNow && strip.dataset.sec === 'loot') overlay.fit();
   }
   // Home in the panel (one panel step 3): your record's lead rows, the Frequent Eater card as a count, your place on Top eaters and
@@ -3229,7 +3259,7 @@ function mount(root, deps) {
   if (PICKUPS) dataFile('loot-worth.json').then(w => { GS().setWorth(w); render(); }, () => {});
   loadSheet().catch(() => {});
   if (session) setStatus('Carrying on your session from ' + timeOfDay(session.t0) + '. Press Start to carry on.');
-  window.Grind.debug = { noteFrame, chat: takeChat, session: () => session, state: () => ({ reads: st.reads, ticks: st.ticks, line: st.line, m: st.m, level: st.level }),
+  window.Grind.debug = { noteFrame, loadMaps, chat: takeChat, session: () => session, state: () => ({ reads: st.reads, ticks: st.ticks, line: st.line, m: st.m, level: st.level }),
     // the overlay, opened as Start opens it (the app's own test); resolves to whether it's open
     overlay: () => (overlay.win() ? Promise.resolve() : popOut()).then(() => !!overlay.win()), pop,
     // By person's members as the readers would leave them: [{ ink: { w, h, a }, level, job }], me your index; hint: the quiet line up

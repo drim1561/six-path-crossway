@@ -29,9 +29,8 @@ function uuid() {
 // prices: { [itemId]: price } corrections the player made; they win over a reading's default price. eat: { lemon,
 // meat: item ids, meatHp } for the session's Lemon and Meat tiles. mode: 'track' (mesos only) or 'loot' (Count my
 // loot, set by grind.js)
-// bonus: a party quest's bonus stage run (the party quest's name), which ends as soon as you leave its map
-function create({ mapId, t, prices, eat, bonus } = {}) {
-  return { id: uuid(), mapId: mapId || null, bonus: bonus || null, t0: t, tLast: t, prices: prices || {}, eat: eat || null, mode: 'track', dated: true,
+function create({ mapId, t, prices, eat } = {}) {
+  return { id: uuid(), mapId: mapId || null, t0: t, tLast: t, prices: prices || {}, eat: eat || null, mode: 'track', dated: true,
     level: null, levelStart: null, levels: 0, sizes: {}, last: null, pend: null,
     gainExp: 0, gainPct: 0, deaths: 0, lostExp: 0, lostPct: 0, activeMs: 0, lastValidT: null, expFrom: null, expTo: null, grindMs: 0, expFree: 0,
     slots: {}, retired: [], minutes: [], party: [], meso: null, boughtCost: 0, town: { trips: 0, ms: 0, open: null } };
@@ -220,6 +219,8 @@ function moved(s, sl, t, d, t0) {
 }
 // t0: when the change first showed (a big one books 15 s later), so a refill is dated when it was bought
 function change(s, sl, t, d, t0) {
+  const gift = d > 0 ? giftIn(s, sl, d, t) : 0;
+  if (gift) { sl.count += gift; sl.full = Math.max(sl.full || 0, sl.count); d -= gift; if (!d) return; }
   if (d < 0) {
     sl.used += -d;
     if (sl.firstUse == null) sl.firstUse = t;
@@ -370,9 +371,9 @@ function bankSale(s, d, t) {
   const gap = {}, pots = potIds(s);
   let npcAll = 0;
   if (CFG.ROUGH) for (const tab of BAG_TABS) {
-    const T = B.tabs[tab], n = {};
+    const T = B.tabs[tab];
     if (T.len == null) continue;
-    for (const R of T.rows) if (R) { rowCounts(n, R.b, 1); rowCounts(n, R.a, -1); }
+    const n = lootCounts(s, T);
     let g = 0;
     for (const k of Object.keys(n)) {
       const it = T.items[k] || {};
@@ -387,8 +388,8 @@ function bankSale(s, d, t) {
     if (CFG.ROUGH && T.len != null) {
       const sp = spanOf(T);
       if (sp) {
-        const counts = {}, loot = {}, est = Math.round(share * (gap[tab] || 0));
-        for (const R of T.rows) if (R) { rowCounts(counts, R.b, 1); rowCounts(loot, R.b, 1); rowCounts(loot, R.a, -1); }
+        const counts = {}, loot = lootCounts(s, T), est = Math.round(share * (gap[tab] || 0));
+        for (const R of T.rows) if (R) rowCounts(counts, R.b, 1);
         B.banked -= est;
         T.pre = { t, spanTo: sp.to, counts, loot, est };
       } else if (T.pre) T.pre.t = t;   // a second sale before the tab's next look: what it held is still the first one's
@@ -619,6 +620,52 @@ function lineInBag(T, t) {
 function rowCounts(n, row, sign) {
   for (const x of row.split('|')) { if (!x) continue; const i = x.lastIndexOf(':'), k = x.slice(0, i); n[k] = (n[k] || 0) + sign * +x.slice(i + 1); }
 }
+// ---- a party quest box opened during a run (spec 2026-12-15): what it gave is the party quest's, never the run's loot ----
+// b: { id: the box, items: [{ id, name, qty }], the always potion among them }, t when its chat line was read. The bag, the pickup
+// lines and the quickslots each leave it out where they counted it, so what nothing counted takes nothing off. The box itself
+// left the bag, which is no loss (qty -1). Some items are in the game twice (two Elixirs, two Blue Potions), so the name does too. A line shows up to BOXED_NEAR_MS from the chat's, a bag look up to CHAT_LAG_MS before it
+const BOXED_NEAR_MS = 10000, CHAT_LAG_MS = 3000, GIFT_MS = 20000;
+function takeBoxed(s, t, b) {
+  (s.boxed = s.boxed || []).push({ t, id: +b.id, qty: -1 }, ...b.items.filter(x => x.id != null && x.qty > 0).map(x => ({ t, id: +x.id, name: x.name, qty: x.qty })));
+}
+// a tab's change from each row's first look to its latest, by picture, without what boxes did to it: at most what the rows with the
+// box between their looks gained of that picture (a box opened before the first look is in both)
+function lootCounts(s, T) {
+  const n = {}, off = {};
+  for (const R of T.rows) if (R) { rowCounts(n, R.b, 1); rowCounts(n, R.a, -1); }
+  for (const x of s.boxed || []) {
+    const k = Object.keys(T.items).find(k => (T.items[k].ids || []).includes(x.id));
+    if (!k) continue;
+    const g = {};
+    for (const R of T.rows) if (R && R.ta < x.t && R.tb >= x.t - CHAT_LAG_MS) { rowCounts(g, R.b, 1); rowCounts(g, R.a, -1); }
+    const left = (g[k] || 0) - (off[k] || 0), take = x.qty > 0 ? Math.min(x.qty, Math.max(0, left)) : Math.max(x.qty, Math.min(0, left));
+    off[k] = (off[k] || 0) + take;
+  }
+  for (const k of Object.keys(off)) n[k] -= off[k];
+  return n;
+}
+// the pickup lines (places in s.pick.ev) that are a box's: the nearest one of the same item and amount, each box its own
+function boxedLines(s) {
+  const out = new Set(), K = s.pick, ev = (K && K.ev) || [], names = {};
+  if (!s.boxed || !ev.length) return out;
+  for (const [k, x] of Object.entries(K.items)) names[x.id != null ? x.id : k] = x.name;
+  for (const x of s.boxed) if (x.qty > 0) {
+    let best = -1;
+    ev.forEach(([t, key, n], i) => {
+      if (n !== x.qty || out.has(i) || Math.abs(t - x.t) > BOXED_NEAR_MS || (key !== x.id && names[key] !== x.name)) return;
+      if (best < 0 || Math.abs(t - x.t) < Math.abs(ev[best][0] - x.t)) best = i;
+    });
+    if (best >= 0) out.add(best);
+  }
+  return out;
+}
+// how many of a rise of d on the quickslots a box just gave: neither found nor bought. The chat is read before the counts, which
+// take a second read, so the box is known by then
+function giftIn(s, sl, d, t) {
+  let got = 0;
+  for (const x of s.boxed || []) if ((x.id === sl.id || x.name === sl.name) && x.qty > 0 && t - x.t <= GIFT_MS && got < d) { const k = Math.min(d - got, x.qty - (x.slot || 0)); x.slot = (x.slot || 0) + k; got += k; }
+  return got;
+}
 // the two reads as one page, or null when they disagree on a row both are sure of or on where the scrollbar is
 function samePage(a, b) {
   if (!a || typeof a !== 'object' || a.rows.length !== b.rows.length) return null;
@@ -766,13 +813,13 @@ function lootOf(s) {
   if (!B || B.v !== 2 || (CFG.ROUGH ? !BAG_TABS.some(tab => B.tabs[tab].len != null) : B.startT == null)) return null;
   const pots = potIds(s);
   const n = {}, meta = {};
-  const count = (row, sign) => rowCounts(n, row, sign);
   let tabs = 0;
   for (const tab of BAG_TABS) {
     const T = B.tabs[tab];
     if (T.fullT != null) tabs++;
     Object.assign(meta, T.items);
-    for (const R of T.rows) if (R) { count(R.b, 1); count(R.a, -1); }
+    const c = lootCounts(s, T);
+    for (const k of Object.keys(c)) n[k] = (n[k] || 0) + c[k];
   }
   const items = [];
   for (const k of Object.keys(n)) {
@@ -898,14 +945,15 @@ function worthOf(id, npc, tab) {
 function worthKey(it) {
   return it.ids && it.ids.length ? Math.min(...it.ids.map(id => worthOf(id, it.price).each)) : it.price || 0;
 }
-// the named item lines in (fromT, toT], each { t, id, name, tab, n, npc }; quickslot potions left out (stock, not loot)
+// the named item lines in (fromT, toT], each { t, id, name, tab, n, npc }; quickslot potions (stock, not loot) and what a party
+// quest box gave left out
 function pickedItems(s, fromT, toT) {
   const K = s.pick;
   if (!K || !K.ev) return [];
-  const byId = {}, pots = potIds(s), out = [];
+  const byId = {}, pots = potIds(s), boxed = boxedLines(s), out = [];
   for (const x of Object.values(K.items)) if (x.id != null && byId[x.id] == null) byId[x.id] = x;
-  for (const [t, key, n] of K.ev) {
-    if (!(t > fromT && t <= toT) || (typeof key === 'string' && key[0] === '?')) continue;
+  for (const [i, [t, key, n]] of K.ev.entries()) {
+    if (boxed.has(i) || !(t > fromT && t <= toT) || (typeof key === 'string' && key[0] === '?')) continue;
     const x = typeof key === 'string' ? K.items[key] : byId[key];
     if (!x || (x.id != null && (pots.has(+x.id) || isAmmo(x.id)))) continue;
     out.push({ t, id: x.id, name: x.name, tab: x.tab, n, npc: x.npc });
@@ -934,11 +982,12 @@ function takePickup(s, t, p) {
 }
 // the live loot log: a row per item, newest first, each at its worth; lines it couldn't name are counts with no value
 function logOf(s) {
-  const K = s.pick;
-  const rows = K ? Object.values(K.items).map(x => {
-    const w = worthOf(x.id, x.npc, x.tab);
-    return { id: x.id, name: x.name, tab: x.tab, count: x.count, each: w.each, src: w.src, npc: x.npc, value: w.each * x.count, lastT: x.lastT };
-  }).sort((a, b) => b.lastT - a.lastT) : [];
+  const K = s.pick, off = new Map();
+  for (const i of boxedLines(s)) { const [, key, n] = K.ev[i]; off.set(key, (off.get(key) || 0) + n); }
+  const rows = K ? Object.entries(K.items).map(([k, x]) => {
+    const w = worthOf(x.id, x.npc, x.tab), count = x.count - (off.get(x.id != null ? x.id : k) || 0);
+    return { id: x.id, name: x.name, tab: x.tab, count, each: w.each, src: w.src, npc: x.npc, value: w.each * count, lastT: x.lastT };
+  }).filter(r => r.count > 0).sort((a, b) => b.lastT - a.lastT) : [];
   return { rows, unnamed: K ? (K.unnamed.Use || 0) + (K.unnamed.Etc || 0) : 0, equips: K ? K.equips : 0, date: W ? W.date || null : null };
 }
 // mesos the lines saw in (fromT, toT]: the sure amounts, and each unsure line counted as the whole run's average sure line
@@ -1223,17 +1272,23 @@ function buffsNow(s, t) {
 function buffNow(s, t) { return buffsNow(s, t)[0] || null; }
 /* ---------- grace time: a run ends by itself when you leave its maps (spec 2026-12-13-party-quests-and-grace-design.md) ---------- */
 
-// r.here: the map read now, null when no map reads (a town, or a covered minimap); r.pq: here is a party quest map.
+// r.here: the map read now, null when no map reads (a town, or a covered minimap); r.pq: in a party quest (grind.js's takeReading).
 // s.used: the maps the run has had kills in. Out of all of them for 3 seconds running (one misread can't do it) and the run
 // waits: back within 5 minutes, or a kill anywhere but a party quest, and it carries on; else it ends at the moment it left.
-// A party quest map ends it after the 3 seconds, and so does leaving a bonus stage run's map
-const GRACE_MS = 5 * 60000, LEAVE_HOLD_MS = 3000;
+// A party quest ends it after the 3 seconds, and add takes nothing from one. A run with no kill in a known map by then has only the
+// stage's own kills from before its map read, so it is dropped (s.drop), unless it went on for longer than a map stays unread on
+// the way in: that is grinding with the minimap shut, and it is saved. s.fromPq: the last map read before it began was a party
+// quest stage with one without a minimap picture next (KPQ 2 to 4). The page held it 10 minutes, and KPQ is over in 30, so it may
+// go on for 20
+const GRACE_MS = 5 * 60000, LEAVE_HOLD_MS = 3000, PQ_UNREAD_MS = 120000, PQ_LONG_MS = 20 * 60000;
 function takeHere(s, t, r) {
   const used = s.used || [], here = r.here == null ? null : String(r.here);
-  if (!used.length || (!r.pq && here != null && used.includes(here))) { s.leave = null; return; }
+  if (!r.pq && (!used.length || (here != null && used.includes(here)))) { s.leave = null; return; }
   const L = s.leave || (s.leave = { t, active: s.activeMs, pqT: null });
   L.pqT = r.pq ? (L.pqT != null ? L.pqT : t) : null;
-  if ((L.pqT != null && t - L.pqT >= LEAVE_HOLD_MS) || t - L.t >= (s.bonus ? LEAVE_HOLD_MS : GRACE_MS)) endAt(s, L);
+  if ((L.pqT == null || t - L.pqT < LEAVE_HOLD_MS) && t - L.t < GRACE_MS) return;
+  s.drop = !used.length && (s.firstKillT == null || L.t - s.firstKillT < (s.fromPq ? PQ_LONG_MS : PQ_UNREAD_MS));
+  endAt(s, L);
 }
 // the run as it was when it left: its clock, its last minute, and nothing after (s.over tells the page to end it)
 function endAt(s, L) {
@@ -1243,8 +1298,10 @@ function endAt(s, L) {
 function add(s, r) {
   const t = r.t;
   if (s.over != null) return s;   // left for good: the page ends it, nothing more counts
+  if (s.leave && s.leave.pqT != null && !('here' in r)) return s;   // in a party quest: its mesos, pickups, bag and shop aren't the run's
   if (r.buffs) { takeBuffs(s, t, r.buffs); if (Object.keys(r).every(k => k === 't' || k === 'buffs')) return s; }
   if (r.pickup) { takePickup(s, t, r.pickup); if (Object.keys(r).every(k => k === 't' || k === 'pickup')) return s; }
+  if (r.boxed) { takeBoxed(s, t, r.boxed); return s; }
   // a running session kept from before the EXP clock (no expFrom at all): the clock covers all of it, as its EXP does
   if (!('expFrom' in s)) { s.expFrom = s.gainExp || s.gainPct ? 0 : null; s.expTo = s.expFrom == null ? null : s.activeMs; }
   // and one kept from before the grinding clock (no grindMs): the clock it had so far stays, idle time and all, and only
@@ -1255,12 +1312,12 @@ function add(s, r) {
       x.grind = s.expFrom != null ? Math.max(0, Math.min(x.active, s.expTo) - s.expFrom) : 0; x.free = x.exp > 0 ? s.expFree : 0;
     }
   }
+  if ('here' in r) { takeHere(s, t, r); if (s.over != null || r.pq) return s; }
   if (r.level) boxLevel(s, r);
   if (r.level && !s.levelByExp && (!s.level || r.level > s.level)) s.level = r.level;   // a stale level read never undoes a level up
   if (s.levelStart == null && s.level) s.levelStart = s.level;
   // the map the game shows: with no EXP yet the run follows it, after that the run is the map with the most EXP (creditMap)
   if (r.map != null) { s.mapNow = r.map; if (!s.mapExp) s.mapId = r.map; }
-  if ('here' in r) { takeHere(s, t, r); if (s.over != null) return s; }
   const b = bucket(s, t);
   if (r.exp != null && r.pct != null) {
     // over 30 seconds since the last EXP read (the share stopped, the page reloaded, the bar out of sight) is a pause:
@@ -1295,8 +1352,8 @@ function add(s, r) {
         s.expTo = s.activeMs; s.lastKillT = t; { const tw = townIn(s); if (tw.open != null) { tw.ms += Math.max(0, s.activeMs - tw.open); tw.trips++; tw.open = null; } } }
       if (e.dExp) { b.exp += e.dExp; b.pct += e.dPct; b.idle = false; }
       if (e.dExp > 0) { creditMap(s, e.dExp); const h = hereOf(s); if (h !== NO_MAP) b.map = +h; }   // the minute keeps where its EXP came from
-      // a kill keeps the run (a new map joins it, a covered minimap is still here), except one in a party quest map
-      if (e.dExp > 0 && !r.pq) { s.leave = null; if (r.here != null && !(s.used || (s.used = [])).includes(String(r.here))) s.used.push(String(r.here)); }
+      // a kill keeps the run (a new map joins it, a covered minimap is still here)
+      if (e.dExp > 0) { s.leave = null; if (r.here != null && !(s.used || (s.used = [])).includes(String(r.here))) s.used.push(String(r.here)); }
       if (e.died) b.died = true;
     }
   }
@@ -1736,7 +1793,6 @@ function toRow(s) {
   if (card.loot && card.loot.items.length > 40) card.loot = Object.assign({}, card.loot, { items: card.loot.items.slice(0, 40) });
   // a rough run keeps its pickup log (40 rows at most) so the saved card can show it
   if (card.sure && !card.log) { const rows = logOf(s).rows.slice(0, 40); if (rows.length) card.log = rows; }
-  if (s.bonus) card.bonus = s.bonus;   // a party quest's bonus stage run, told apart from a grind
   return trimRow({ id: s.id, map_id: s.mapId, started_at: iso(s.t0), ended_at: iso(s.tLast), level_start: s.levelStart, level_end: s.level,
     // counted with loot only once the bag had some to count; before that the Just track way (the usual compares like with like)
     loot_mode: card.mode === 'loot' && !card.loot ? 'track' : card.mode, result: card.total, result_min: card.window ? Math.round(card.window.mins * 1000) / 1000 : null, card,
@@ -1761,7 +1817,7 @@ function fromRow(row, eat) {
   // a saved session keeps only the etc value and its minutes: stand them in as one item worth 1 a piece
   if (row.etc_value != null) s.etcs = { looks: 2, pend: null, first: { t: s.t0, key: '', items: { v: { n: 0, price: 1 } } }, last: { t: s.t0 + row.etc_min * 60000, key: 'v', items: { v: { n: row.etc_value, price: 1 } } } };
   s.minutes = (row.minutes || []).map(([m, exp, pct, party, used, g, own, map]) => Object.assign({ m, exp, pct, party, used: used || {}, idle: !exp, g: (g || 0) * 1000, own: own != null ? own : null }, map != null ? { map } : {}));
-  s.mode = row.loot_mode || 'track'; s.bonus = (row.card && row.card.bonus) || null;
+  s.mode = row.loot_mode || 'track';
   if (row.card && row.card.mode) s.savedCard = row.card;   // it opens to the card it showed
   else if (row.mesos_earned != null) s.savedCard = olderCard(s, row);
   return s;
@@ -1810,30 +1866,101 @@ function smoothPath(ys, w, h, lo, hi) {
   return { d, end: P[P.length - 1], y };
 }
 // ---- party quests (spec 2026-12-13, task 4): the chat window's box lines, each counted once ----
-// chatTracker().feed(read), read being PickupLines.readChat's { lines, boxes }: the box entries on lines new since the last read.
-// New lines come in under the old ones and push them up, so the new ones are those under the longest run of lines that ends the
-// last read and starts this one (two boxes opened in one minute read the same, their place tells them apart). No such run (a
-// line covered, the window scrolled back, every line new): the lines under the last one the last read had too. The first read
-// counts nothing (what shows may be old), an empty read (the chat closed) changes nothing, and a ? (an unread glyph) fits any.
-// A read that shares no line at all with the last is new lines only when its stamps say so: a page scrolled back, or down again,
-// carries stamps older than the newest one seen (top), and its box lines were counted before. An unread stamp is never held back.
+// chatTracker().feed(read), read being PickupLines.readChat's { lines, boxes }: the box entries on lines not seen before.
+// The last 60 chat lines are kept and each read is lined up against them in order, forgiving a few wrong letters, so a damaged
+// read can't wipe what was seen, and place still tells two boxes opened in one minute apart. Lines under the last one that lined
+// up are new. A read that lines up with nothing is new only when its stamps aren't older than the newest one seen (top): a page
+// scrolled back was counted before. An unread stamp is never held back. Each kept line says whether its box was counted, so one
+// first seen damaged counts when it reads clean. The first read counts nothing (what shows may be old)
 const stampOf = t => { const m = /^\[(\d\d):(\d\d)\]/.exec(t); return m ? m[1] * 60 + +m[2] : null; };
 const notOlder = (s, top) => s == null || top == null || (s - top + 1440) % 1440 < 720;   // the clock wraps at midnight
 const sameLine = (a, b) => a.length === b.length && [...a].every((c, i) => c === b[i] || c === '?' || b[i] === '?');
+// how many letters differ (put in, left out or wrong), a ? fitting any; past CHAT_OFF two lines aren't the same, nor with other stamps
+const CHAT_OFF = 3, CHAT_KEEP = 60;
+function chatOff(a, b) {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > CHAT_OFF || (a[0] === '[' && !sameLine(a.slice(0, 7), b.slice(0, 7)))) return CHAT_OFF + 1;
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = new Array(b.length + 1).fill(CHAT_OFF + 1);   // only the letters within CHAT_OFF places: 12 lines against 60 in a few ms
+    if (i <= CHAT_OFF) next[0] = i;
+    for (let j = Math.max(1, i - CHAT_OFF); j <= Math.min(b.length, i + CHAT_OFF); j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] || a[i - 1] === '?' || b[j - 1] === '?' ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+// two reads of a box lost line whose rewards tell them apart (its line and the always potion read alike for every box). Compared from
+// the bottom up, as far as both show: the window's top cuts a reward off, and one with none read fits any
+function otherBox(a, b) {
+  const x = a || [], y = b || [], say = r => r.name + 'x' + r.qty;
+  for (let i = 1; i <= Math.min(x.length, y.length); i++) if (chatOff(say(x[x.length - i]), say(y[y.length - i])) > CHAT_OFF) return true;
+  return false;
+}
+// the read's lines lined up with the kept ones: for each, the kept line it is, or null. The most and closest pairs in order win, a box line worth two,
+// and of two equal places the upper line of the read (one more line like it under it is then the new one)
+function lineUp(kept, lines) {
+  const n = kept.length, m = lines.length, out = lines.map(() => null);
+  const w = kept.map(k => lines.map((l, j) => { const d = chatOff(k.text, l.text); return d > CHAT_OFF || otherBox(k.reward, l.reward) ? 0 : (l.box ? 20 : 10) - d + (m - j) / 100; }));
+  const best = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) best[i][j] = Math.max(best[i + 1][j], best[i][j + 1], w[i][j] ? w[i][j] + best[i + 1][j + 1] : 0);
+  for (let i = 0, j = 0; i < n && j < m;) {
+    if (w[i][j] && best[i][j] === w[i][j] + best[i + 1][j + 1]) out[j++] = kept[i++];
+    else if (best[i][j] === best[i + 1][j]) i++; else j++;
+  }
+  return out;
+}
+// The window only scrolls: when the last lines kept are the read's first ones, one for one, everything under them is new. Boxes opened
+// in a row need this (an item given before would line up with its old box). Null when it doesn't show so plainly: lineUp decides.
+// shortcut: the same item three times running reads as one box less, until something other than the chat counts them
+const sameRead = (k, l) => chatOff(k.text, l.text) <= CHAT_OFF && !otherBox(k.reward, l.reward);
+function scrolled(kept, lines) {
+  const same = sameRead, m = lines.length;
+  const hits = k => lines.slice(0, k).filter((l, i) => { const x = kept[kept.length - k + i]; return x && same(x, l); }).length;
+  if (hits(m) >= m - 1) return null;   // the same window again, a line damaged or not
+  for (let k = m - 1; k >= 3; k--) if (hits(k) === k) return lines.map((l, i) => i < k ? kept[kept.length - k + i] : null);
+  return null;
+}
+const unread = x => x.split('?').length;
 function chatTracker() {
-  let known = null, top = null;
+  let kept = null, top = null, prev = [];
   return { feed(read) {
-    const lines = (read && read.lines) || [], tx = lines.map(l => l.text);
-    if (!tx.length) return [];
-    const prev = known, was = top; known = tx;
-    for (const x of tx) { const s = stampOf(x); if (s != null && notOlder(s, top)) top = s; }
-    if (!prev) return [];
-    let k = Math.min(prev.length, tx.length);
-    while (k > 0 && !tx.slice(0, k).every((x, i) => sameLine(x, prev[prev.length - k + i]))) k--;
-    let start = k;
-    if (!k) for (let i = tx.length - 1; i >= 0; i--) if (prev.some(p => sameLine(p, tx[i]))) { start = i + 1; break; }
-    const lost = !k && !start, ys = new Set(lines.slice(start).filter(l => !lost || notOlder(stampOf(l.text), was)).map(l => l.y));
-    return ((read && read.boxes) || []).filter(e => ys.has(e.y));
+    const box = new Map(((read && read.boxes) || []).map(e => [e.y, e])), was = top, out = [];
+    const lines = ((read && read.lines) || []).map(l => ({ y: l.y, text: l.text, box: box.has(l.y), reward: (box.get(l.y) || {}).reward }));
+    if (!lines.length) return out;
+    for (const l of lines) { const s = stampOf(l.text); if (s != null && notOlder(s, top)) top = s; }
+    if (!kept) { kept = lines.map(l => ({ text: l.text, done: true, reward: l.reward })); return out; }
+    // the window as it was at the last read, line for line: nothing new, whatever lines lineUp left out of the kept ones
+    const still = prev.length === lines.length && lines.every((l, i) => l.y === prev[i].y && l.box === prev[i].box && sameRead(prev[i], l));
+    prev = lines;
+    if (still) return out;
+    const plain = scrolled(kept, lines);
+    let at = plain || lineUp(kept, lines);
+    // a second box's lines can fit the first one's better than its own line alone does: the upper of two like box lines is the kept one
+    const j0 = plain ? -1 : lines.findIndex((l, j) => box.has(l.y) && !at[j] && at.some((k, n) => n > j && k && box.has(lines[n].y) && chatOff(k.text, l.text) <= CHAT_OFF && !otherBox(k.reward, l.reward)));
+    if (j0 >= 0) {
+      const k = at.find((k, n) => n > j0 && k && box.has(lines[n].y) && chatOff(k.text, lines[j0].text) <= CHAT_OFF && !otherBox(k.reward, lines[j0].reward));
+      at = [...lines.slice(0, j0).map(() => null), k, ...lineUp(kept.slice(kept.indexOf(k) + 1), lines.slice(j0 + 1))];
+    }
+    const last = at.findLastIndex(k => k);
+    lines.forEach((l, j) => {
+      const e = box.get(l.y);
+      let k = at[j];
+      if (!k) {
+        if (last < 0 && !notOlder(stampOf(l.text), was)) return;
+        k = { text: l.text, done: false };
+        if (j > last) kept.push(k);
+        else {
+          // between lines seen before: a box line not read when it came in, if the ones around it came after the first read and no counted box is there
+          const up = at.slice(0, j).findLast(x => x), b = kept.indexOf(at.slice(j).find(x => x));
+          if (!e || !up || kept.slice(kept.indexOf(up) + 1, b + 1).some(x => x.done)) return;
+          kept.splice(b, 0, k);
+        }
+      } else if (unread(l.text) < unread(k.text)) k.text = l.text;
+      if (e && !k.done) { k.done = true; k.text = l.text; out.push(e); }
+      if (l.reward && l.reward.length > (k.reward || []).length) k.reward = l.reward;
+    });
+    kept = kept.slice(-CHAT_KEEP);
+    return out;
   } };
 }
 // a lost box line's reward (chatBoxes' e.reward, names as read, without spaces): the always potion (its name, once) kept apart
@@ -1872,5 +1999,65 @@ function pqMerge(L, rows, uid, keep) {
   L.fin = L.fin.sort((a, b) => a.t - b.t).slice(-keep); L.box = L.box.sort((a, b) => a.t - b.t).slice(-keep);
   return L;
 }
-window.GrindSession = { CFG, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
+// what the PQ tab shows of the log (pqMine's): PQs run and today, boxes opened, unopened (finishes without their box opened, a
+// party quest at a time) and not read, and what they gave, one row an item, most first. pqs: grind.json's
+function pqTotals(L, pqs, now) {
+  const day = new Date(now).toDateString(), by = new Map();
+  for (const b of L.box) for (const x of b.items || []) { const k = x.id || x.name, r = by.get(k); if (r) r.qty += x.qty; else by.set(k, { id: x.id, name: x.name, qty: x.qty }); }
+  return { runs: L.fin.length, today: L.fin.filter(f => new Date(f.t).toDateString() === day).length, opened: L.box.length,
+    unopened: pqs.reduce((n, q) => n + Math.max(0, L.fin.filter(f => f.pq === q.name).length - L.box.filter(b => b.box === q.box).length), 0),
+    unread: L.box.filter(b => !b.read).length, items: [...by.values()].sort((a, b) => b.qty - a.qty) };
+}
+// ---- the pace of party quests back to back (spec 2026-12-15) ----
+// pqStreak(K, r, P): one read into the streak, r as add takes it with here, P the party quest (grind.json pq) r.here is a map of, or
+// null. It starts at a stage, goes on while you're under 10 minutes away from its maps, and keeps its numbers until the next one
+// starts; the other party quest is a new one. K (plain, kept as JSON): where ('stage', 'out' or null), since when reads have come
+// without a break (fromT), the streak's own session s for its EXP (never saved or shown as a run), and runT, when this try began.
+// Towns and some stages (KPQ 2 to 4) have no minimap picture, so a map that doesn't read changes nothing: a new try is the first
+// stage read again after a finish, a later stage or 2 minutes. A try the share started inside has no time (runT null)
+const PQ_AWAY_MS = 10 * 60000;
+function pqStreak(K, r, P) {
+  const t = r.t, id = P ? +r.here : null, stage = !!P && id !== P.bonus && id !== P.exit;
+  K = K || { where: null };
+  if (K.seenT == null || t - K.seenT > CFG.maxGapMs) K.fromT = t;
+  K.seenT = t;
+  let on = !!K.s && t - K.pqT <= PQ_AWAY_MS;
+  if (P) on = on && K.pq === P.name;
+  if (stage) {
+    const first = id === P.maps[0];
+    if (!on || K.where !== 'stage' || (first && (K.done || K.map !== id || t - K.pqT > PQ_UNREAD_MS))) {
+      const timed = t - K.fromT > CFG.maxGapMs && (first || (K.where === 'out' && t - K.outT <= PQ_UNREAD_MS));
+      if (!on) K = { seenT: t, fromT: K.fromT, pq: P.name, t0: t, s: create({ t }), fins: 0, timed: 0, ms: 0, paceN: 0, paceT: null, finT: null };
+      if (K.done) K.expAt = Math.max(0, K.s.gainExp);   // what the finished ones gave, the one starting left out
+      K.runT = timed ? t : null; K.done = false;
+      if (timed && K.paceT == null) K.paceT = t;
+      on = true;
+    }
+    K.where = 'stage'; K.map = id;
+  } else if (r.here != null) { K.where = 'out'; K.outT = t; }
+  if (!K.s) return K;
+  if (P && on) K.pqT = t;
+  if (on && (P || (r.here == null && (t - K.pqT <= PQ_UNREAD_MS || (K.where === 'stage' && !K.done))))) {
+    const x = { t, exp: r.exp, pct: r.pct, level: r.level };
+    if (r.est) x.est = true;
+    add(K.s, x); K.s.trail = [];
+  } else K.s.last = K.s.pend = null;   // what you gain outside isn't its EXP: it goes on from the next read inside
+  return K;
+}
+// a box earned line in party quest P. One joined halfway starts the clock of an hour at its finish instead of counting in it
+function pqFinish(K, P, t) {
+  if (!K || !K.s || K.pq !== P.name || t - K.pqT > PQ_AWAY_MS) return;
+  t = Math.max(t, K.seenT);
+  K.fins++; K.finT = t; K.done = true;
+  if (K.runT != null) { K.timed++; K.ms += t - K.runT; K.runT = null; }
+  if (K.paceT == null) K.paceT = t; else K.paceN++;
+}
+// the streak's numbers, each null until it can be told: avgMs a party quest, perHr and expHr an hour, expPer each
+function pqPace(K) {
+  if (!K || !K.s) return null;
+  const exp = Math.max(0, K.s.gainExp), ms = K.pqT - K.t0;
+  return { fins: K.fins, avgMs: K.timed ? K.ms / K.timed : null, perHr: K.paceN && K.finT > K.paceT ? K.paceN / ((K.finT - K.paceT) / 3600000) : null,
+    expHr: ms >= 300000 ? exp / (ms / 3600000) : null, expPer: K.fins ? (K.done || K.expAt == null ? exp : K.expAt) / K.fins : null };
+}
+window.GrindSession = { CFG, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
 })();
