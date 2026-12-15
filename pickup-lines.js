@@ -601,31 +601,32 @@
   // aligned behind a "[hh:mm]" stamp, grey for the game's own lines. Every glyph is its own run of inked columns, so a line
   // is read glyph by glyph against letters learned from labelled lines (tools/make-chat-letters.js, T.chat.letters) and comes
   // out without its spaces ("[05:15]Zelya'sMagicBoxx1earned.(Use)"). A glyph no letter fits reads as ?.
-  // shortcut: the letters come from one 2x recording (a 1280x720 client at 1440p). A copy shrunk to 1.875 still reads, one
-  // shrunk to 1.5 (1080p) reads nothing, the time stamps must be on, and no line showed an 8 (it reads as ? in a stamp)
-  // or a capital C. Teach more lines (chat-truth.json) when a recording at another stretch or with those comes in.
+  // shortcut: the letters come from two 1440p recordings (a 2x and a 1.875 client). A copy shrunk to 1.5 (1080p) reads nothing,
+  // the time stamps must be on, and no line showed a capital C. Teach more lines (chat-truth.json) when a recording at
+  // another size or with those comes in.
   const CH = 14, CH_PITCH = 16, CH_OK = 0.8, CH_END = 12, CH_BRIGHT = 130;
-  // where the chat window can be, in frame pixels, its top left on the game's pixel grid (chatInk needs that). k as in
-  // stripArea. The window sits above the status bar's left end; the box is wide, the stamps are searched for inside it.
-  function chatArea(w, h, s) {
-    const k = s && Math.abs(s - h / 720) < Math.abs(s - h / 768) ? h / 720 : h / 768, at = f => Math.round(Math.round(f / k) * k);
-    const x = at(w * 0.15), y = at(h * 0.68);
-    return { x, y, w: Math.round(w * 0.5), h: Math.round(h * 0.25), k };
+  // where the chat window can be, in frame pixels, for a client tall game pixels high (768, or 720 on the Ideal UI Size). The
+  // window sits above the status bar's left end; the box is wide, the stamps are searched for inside it. k frame pixels to a
+  // game pixel down, kx across (a 768 high client is 1366 wide, so 2560 / 1366, not 1.875: a quarter pixel off by the end of
+  // a line), ox and oy from the box's corner to the first whole game pixel. A fifth of a pixel off already turns a 1 into a ?.
+  function chatArea(w, h, tall) {
+    const k = h / tall, kx = w / Math.ceil(w / k - 0.01), gx = Math.ceil(w * 0.15 / kx) * kx, gy = Math.ceil(h * 0.68 / k) * k, x = Math.floor(gx), y = Math.floor(gy);
+    return { x, y, w: Math.round(w * 0.5), h: Math.round(h * 0.25), k, kx, ox: gx - x, oy: gy - y };
   }
-  // game scale ink of an image whose top left is on the game's pixel grid (k frame pixels to a game pixel), each game
-  // pixel's centre sampled: the grey of the game's own lines (other players' white, pink and orange chat and the yellow
+  // game scale ink of an image whose top left is on the game's pixel grid (k frame pixels to a game pixel; chatArea's kx, ox
+  // and oy on the image when it isn't quite), each game pixel's centre sampled: the grey of the game's own lines (other players' white, pink and orange chat and the yellow
   // notices stay out), or with any, every bright colour (the letters tool learns from notices and stamps too)
   function chatInk(img, k, any) {
-    const W = Math.floor(img.w / k), H = Math.floor(img.h / k), d = img.data, iw = img.w, out = [];
+    const kx = img.kx || k, ox = img.ox || 0, oy = img.oy || 0, W = Math.floor((img.w - ox) / kx), H = Math.floor((img.h - oy) / k), d = img.data, iw = img.w, out = [];
     for (let y = 0; y < H; y++) {
-      const r = new Uint8Array(W), fy = (y + 0.5) * k - 0.5, y0 = Math.floor(fy), y1 = Math.min(img.h - 1, y0 + 1), ay = fy - y0;
+      const r = new Uint8Array(W), fy = oy + (y + 0.5) * k - 0.5, y0 = Math.floor(fy), y1 = Math.min(img.h - 1, y0 + 1), ay = fy - y0;
       for (let x = 0; x < W; x++) {
-        const fx = (x + 0.5) * k - 0.5, x0 = Math.floor(fx), x1 = Math.min(iw - 1, x0 + 1), ax = fx - x0; let lo = 255, hi = 0;
+        const fx = ox + (x + 0.5) * kx - 0.5, x0 = Math.floor(fx), x1 = Math.min(iw - 1, x0 + 1), ax = fx - x0; let lo = 255, hi = 0;
         for (let c = 0; c < 3; c++) {
           const v = (d[(y0 * iw + x0) * 4 + c] * (1 - ax) + d[(y0 * iw + x1) * 4 + c] * ax) * (1 - ay) + (d[(y1 * iw + x0) * 4 + c] * (1 - ax) + d[(y1 * iw + x1) * 4 + c] * ax) * ay;
           if (v < lo) lo = v; if (v > hi) hi = v;
         }
-        r[x] = (any ? hi > CH_BRIGHT : lo > CH_BRIGHT && hi < 235 && hi - lo < 50) ? 1 : 0;
+        r[x] = (any ? hi > CH_BRIGHT : lo > CH_BRIGHT && hi - lo < 50) ? (hi < 235 ? 1 : 2) : 0;
       }
       out.push(r);
     }
@@ -634,7 +635,7 @@
   // the stamps: a "[" is a 12 to 14 tall stroke with a foot at each end and nothing beside its middle, its "]" 41 to the
   // right. The chat's lines share one left edge, so only the stamps at the commonest x count. { x, y } of each "[" top.
   function chatStamps(ink) {
-    const H = ink.length, W = H ? ink[0].length : 0, on = (x, y) => y >= 0 && y < H && x >= 0 && x < W && ink[y][x] === 1, hits = [];
+    const H = ink.length, W = H ? ink[0].length : 0, on = (x, y) => y >= 0 && y < H && x >= 0 && x < W && ink[y][x] > 0, hits = [];
     const bar = (x, y) => { if (!on(x, y) || on(x, y - 1)) return 0; let n = 0; while (on(x, y + n)) n++; return n >= 12 && n <= 14 ? n : 0; };
     for (let x = 0; x < W - 44; x++) for (let y = 1; y < H - 12; y++) {
       const n = bar(x, y); if (!n || !on(x + 1, y) || !on(x + 1, y + n - 1) || on(x + 1, y + 6) || on(x - 1, y + 6)) continue;
@@ -644,6 +645,12 @@
     }
     const at = {}; let best = -1; for (const h of hits) { at[h.x] = (at[h.x] || 0) + 1; if (best < 0 || at[h.x] > at[best]) best = h.x; }
     return hits.filter(h => Math.abs(h.x - best) <= 1).sort((a, b) => a.y - b.y);
+  }
+  // a line in someone's white: nearly all of its stamp is white. At 1.875 the game's stretch sharpens, so a grey stroke that
+  // lands on a pixel is white there too, but never most of a line's
+  function chatWhite(ink, s) {
+    let n = 0, w = 0; for (let y = s.y; y < s.y + 13; y++) for (let x = s.x; x < s.x + 42; x++) { const v = ink[y][x]; if (v) n++; if (v === 2) w++; }
+    return w > n * 0.4;   // grey stamps run to 0.14, white ones from 0.73
   }
   // the glyphs of the line whose "[" tops at (x, y): each run of inked columns in the 14 rows from one above the top, until
   // a gap of CH_END (the line's end; scenery further right is not text)
@@ -668,7 +675,7 @@
   // (name without spaces, as read). any: see chatInk.
   function chatLines(img, k, any) {
     const ink = chatInk(img, k, any);
-    return chatStamps(ink).map(s => {
+    return chatStamps(ink).filter(s => any || !chatWhite(ink, s)).map(s => {
       const groups = chatGroups(ink, s.x, s.y), text = groups.map(chatChar).join(''), m = CHAT_LINE.exec(text);
       return Object.assign({ y: s.y, text, groups }, m && { stamp: m[1], name: m[2], qty: +m[3], kind: m[4] === 'earned' ? 'earned' : 'lost', tab: m[5] });
     });
@@ -703,6 +710,18 @@
     return out;
   }
   function readChat(img, k, boxes) { const lines = chatLines(img, k); return { lines, boxes: chatBoxes(lines, boxes) }; }
+  // the chat of a w x h frame, grab(area) giving an area's pixels. How tall the client is comes from the chat itself: the
+  // measured stretch can't tell (1.966 on a 1.875 client, Recording 2026-12-15 022234). tall, the one that read last time, goes
+  // first and the other only when it reads nothing; the one with more lines wins. Its tall is in the read, null with no line.
+  function readChatFrame(grab, w, h, boxes, tall) {
+    let top = { lines: [], boxes: [], tall: null };
+    for (const t of tall === 720 ? [720, 768] : [768, 720]) {
+      const a = chatArea(w, h, t), r = readChat(Object.assign({}, grab(a), { kx: a.kx, ox: a.ox, oy: a.oy }), a.k, boxes);
+      if (r.lines.length > top.lines.length) top = Object.assign(r, { tall: t });
+      if (tall && top.lines.length) break;
+    }
+    return top;
+  }
 
   function setTemplates(t) {
     T = { words: {}, glyphs: {}, ...t }; for (const k in T.words) delete T.words[k].mask;
@@ -725,5 +744,5 @@
     return { words: want.map((t, i) => ({ text: t, x: spans[i][0], w: spans[i][1] - spans[i][0] + 1, rows: ink.map(r => Array.from(r.slice(spans[i][0], spans[i][1] + 1), v => v ? '#' : '.').join('')) })) };
   }
 
-  root.PickupLines = { mesosOn: () => T.mesosGate !== false, stripArea, toGame, rowsOf, readRows, setTemplates, wordsOf, births, createTracker, learnDigits, readMesosInk, mesosInk, readMesos, readExp, readExpInk, expInk, expFaint, learnExpDigits, mergeGlyphs, readItem, matchName, nameInk, learnLetters, nameOf, chatArea, chatLines, chatBoxes, chatKey, readChat, MESOS_GATE, ROWS, GW, GH, _slide: slide, _tpl: () => T, _rowInk: rowInk, _readItemInk: readItemInk, _itemGroups: (rows) => itemGroups(inkOf(rows)), _xRegion: (rows, d0) => xRegion(inkOf(rows), d0), _dice: dice, _groupsOf: groupsOf };
+  root.PickupLines = { mesosOn: () => T.mesosGate !== false, stripArea, toGame, rowsOf, readRows, setTemplates, wordsOf, births, createTracker, learnDigits, readMesosInk, mesosInk, readMesos, readExp, readExpInk, expInk, expFaint, learnExpDigits, mergeGlyphs, readItem, matchName, nameInk, learnLetters, nameOf, chatArea, chatLines, chatBoxes, chatKey, readChat, readChatFrame, MESOS_GATE, ROWS, GW, GH, _slide: slide, _tpl: () => T, _rowInk: rowInk, _readItemInk: readItemInk, _itemGroups: (rows) => itemGroups(inkOf(rows)), _xRegion: (rows, d0) => xRegion(inkOf(rows), d0), _dice: dice, _groupsOf: groupsOf };
 })(typeof window !== 'undefined' ? window : globalThis);

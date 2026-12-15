@@ -803,7 +803,8 @@ function gaugesIn(img, s) {
 
 // Words in the game's windows are drawn at the client's own size and stretched like the rest, but by the client size's
 // stretch (frame height over 768, or over 720 on the Ideal UI Size, as the pickup lines), not the HUD's measured one.
-const textK = (h, s) => s && Math.abs(s - h / 720) < Math.abs(s - h / 768) ? h / 720 : h / 768;
+// m.tall (768 or 720, off the chat window: PickupLines.readChatFrame) settles it, the HUD's stretch is only a guess.
+const textK = (h, m) => m.tall ? h / m.tall : m.s && Math.abs(m.s - h / 720) < Math.abs(m.s - h / 768) ? h / 720 : h / 768;
 // game scale ink of a box of the frame: shrunk by k with smoothing, ink 0..1 = how much darker than the box's own background
 // (its median brightness), or lighter with light set, so dark words on the grey list or the white window and white ones on
 // the status bar come out alike (the list is see-through: the scene behind it is mostly lighter, so it stays out).
@@ -926,7 +927,7 @@ function inkPic(I, rgb = '238,240,232') {
 // Where the gauges were last found (frame x) is looked at first, a narrow strip; the whole width only when that finds none
 let listX = null;
 function readPartyList(src, line, m) {
-  const s = m.s, { w: FW, h: FH } = sizeOf(src), k = textK(FH, s), y0 = Math.max(0, line.y - 420 * s), h = Math.min(436 * s, FH);
+  const s = m.s, { w: FW, h: FH } = sizeOf(src), k = textK(FH, m), y0 = Math.max(0, line.y - 420 * s), h = Math.min(436 * s, FH);
   let img = null, found = null;
   if (listX != null) { img = region(src, listX - 30 * s, y0, 120 * s, h); found = gaugesIn(img, s); }
   if (!found || !found.gauges.length) { img = region(src, 0, y0, FW, h); found = gaugesIn(img, s); }
@@ -962,7 +963,7 @@ function readPartyList(src, line, m) {
 // your own name on the status bar, right of the level (readLevel finds it first): to tell your row in the party list
 function readMyName(src, m) {
   if (m.lx == null) return null;
-  const k = textK(sizeOf(src).h, m.s);
+  const k = textK(sizeOf(src).h, m);
   return trimInk(inkOf(src, m.lx + 34 * k, m.ly + 5 * k, 90 * k, 17 * k, k, true));
 }
 
@@ -997,7 +998,7 @@ function titleBand(img, k, step) {
 }
 function readPartyWindow(src, m) {
   if (!raw.partyFont) return null;
-  const { w: FW, h: FH } = sizeOf(src), k = textK(FH, m.s);
+  const { w: FW, h: FH } = sizeOf(src), k = textK(FH, m);
   // looked for first on a quarter size copy (the band is solid blue, it survives), then read sharp in a box round it only:
   // a whole 1440p frame's pixels every few seconds would load the share's tick
   const q = 4, sw = Math.max(1, Math.round(FW / q)), sh = Math.max(1, Math.round(FH / q)), g = ctx2d(sw, sh);

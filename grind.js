@@ -1287,7 +1287,7 @@ function mount(root, deps) {
   function readPickups(src, info) {
     if (PICKUPS) noteFrame(Date.now());
     if (!PICKUPS || !session || !lootOn) return;
-    const PL = window.PickupLines, now = Date.now(), a = PL.stripArea(info.w, info.h, st.m && st.m.s);
+    const PL = window.PickupLines, now = Date.now(), a = PL.stripArea(info.w, info.h, st.tall ? info.h / st.tall : st.m && st.m.s);
     // a new window size or strip starts the tracker over (the strip sits by the frame's size and which client size draws it)
     const key = info.w + 'x' + info.h + 'x' + a.w;
     if (!pickTracker || key !== pickKey) { pickTracker = PL.createTracker(); pickKey = key; }
@@ -1327,14 +1327,21 @@ function mount(root, deps) {
   function readChatBoxes(src, info) {
     const PL = window.PickupLines, pqs = data.pq || [];
     if (!pqs.length || !lootIdx) return;
-    const a = PL.chatArea(info.w, info.h, st.m && st.m.s), key = info.w + 'x' + info.h;
-    if (!chatT || key !== chatTKey) { chatT = GS().chatTracker(); chatTKey = key; }
+    const key = info.w + 'x' + info.h;
+    if (key !== chatTKey) { chatT = GS().chatTracker(); chatTKey = key; st.tall = null; }
     if (!chatCv) chatCv = document.createElement('canvas');
-    chatCv.width = a.w; chatCv.height = a.h;
-    const g = chatCv.getContext('2d', { willReadFrequently: true });
-    g.drawImage(src, a.x, a.y, a.w, a.h, 0, 0, a.w, a.h);
-    const id = g.getImageData(0, 0, a.w, a.h);
-    takeChat(PL.readChat({ w: id.width, h: id.height, data: id.data }, a.k, pqs.map(q => ({ id: q.box, name: itemName(q.box) }))));
+    const grab = a => {
+      chatCv.width = a.w; chatCv.height = a.h;
+      const g = chatCv.getContext('2d', { willReadFrequently: true });
+      g.drawImage(src, a.x, a.y, a.w, a.h, 0, 0, a.w, a.h);
+      const id = g.getImageData(0, 0, a.w, a.h);
+      return { w: id.width, h: id.height, data: id.data };
+    };
+    const r = PL.readChatFrame(grab, info.w, info.h, pqs.map(q => ({ id: q.box, name: itemName(q.box) })), st.tall);
+    // how tall the client is, known from the chat: the pickup strip and the party's names are drawn by it too
+    if (r.tall) st.tall = r.tall;
+    if (st.m) st.m.tall = st.tall;
+    takeChat(r);
   }
   // one read of the chat window (PickupLines.readChat's { lines, boxes }) into the party quest log
   function takeChat(r) {
@@ -1626,7 +1633,7 @@ function mount(root, deps) {
       GS().add(session, Object.assign({}, prev, { pq: false })); reading.pq = false;   // the read before the kill, so the kill's EXP counts
       setStatus('Bonus stage. Counting it as a run of its own until you leave.');
     }
-    if ((reading.exp != null || reading.counts.length) && !(ended && !session) && !(P && !session)) {
+    if ((reading.exp != null || reading.counts.length || (session && reading.level)) && !(ended && !session) && !(P && !session)) {
       if (!session) { session = GS().create({ mapId, t: reading.t, prices, eat: eatCfg() }); session.mode = lootOn ? 'loot' : 'track'; }
       GS().add(session, reading); st.reads++;
       if (reading.exp != null) beat();

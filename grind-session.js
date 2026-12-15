@@ -77,6 +77,15 @@ function syncLevel(s, exp, pct) {
     (s.exact = s.exact || {})[L] = true; s.sizes[L] = EXP_TABLE[L];
   }
 }
+// the level box against a level the EXP number named earlier: with no EXP number read, two box reads running (30 seconds apart)
+// that agree on another level win, and the EXP starts over from its next read. A run locked at 9 (another character) with the
+// box at 63 and only "[80.97%]" showing never read again (report 2026-12-15_0051)
+function boxLevel(s, r) {
+  if (!s.levelByExp || r.exp != null || r.level === s.level) { s.boxPend = null; return; }
+  if (s.boxPend !== r.level) { s.boxPend = r.level; return; }
+  s.boxPend = null; s.levelByExp = false; s.levelPend = null; s.level = r.level; s.last = null; s.pend = null;
+  if (!s.levels) s.levelStart = r.level;
+}
 function learnSize(s, exp, pct) {
   if (s.exact && s.exact[s.level]) return;
   if (pct >= 5 && exp > 0 && s.level) { const sz = exp / (pct / 100); s.sizes[s.level] = s.sizes[s.level] ? (s.sizes[s.level] * 3 + sz) / 4 : sz; }
@@ -1246,6 +1255,7 @@ function add(s, r) {
       x.grind = s.expFrom != null ? Math.max(0, Math.min(x.active, s.expTo) - s.expFrom) : 0; x.free = x.exp > 0 ? s.expFree : 0;
     }
   }
+  if (r.level) boxLevel(s, r);
   if (r.level && !s.levelByExp && (!s.level || r.level > s.level)) s.level = r.level;   // a stale level read never undoes a level up
   if (s.levelStart == null && s.level) s.levelStart = s.level;
   // the map the game shows: with no EXP yet the run follows it, after that the run is the map with the most EXP (creditMap)

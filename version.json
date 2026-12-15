@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-14f",
-  "note": "Party quests: Grind counts your finishes and what each box gave, read from the chat window",
+  "version": "2026-12-15a",
+  "note": "Party quest boxes are read on more window sizes, and a stale level gives way to the level box",
   "past": [
+    {
+      "version": "2026-12-14f",
+      "note": "Party quests: Grind counts your finishes and what each box gave, read from the chat window"
+    },
     {
       "version": "2026-12-14e",
       "note": "Grind party reads whole names, keeps a hidden row's level and shows time to level under 5%"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-13e",
       "note": "App: drag the small button to move it, and quit with the new power button"
-    },
-    {
-      "version": "2026-12-13d",
-      "note": "Getting the Grind panel ready for the next app update"
     }
   ]
 }
