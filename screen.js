@@ -2487,6 +2487,8 @@ const MAP_SURE = 0.72, MAP_GOOD = 0.9, MAP_LEAD = 0.1, MAP_KEEP = 6, MAP_SPLIT =
 // A picture up to 71 rows tall shows whole; a taller one shows 56 of its rows and scrolls with you (frames of 2026-11-16 to
 // 2026-12-15: 70 and 71 whole, 75 to 86 cut). Such a map is scored on the rows that show: its y is where its own top row would be
 const MAP_WHOLE = 71, MAP_CUT = 56;
+// the minimap's small view (its - button) leaves the map's name out, so the picture sits this much higher, in the game's own pixels
+const MAP_SMALL = 43;
 let maps = null, mapSpot = null;
 function loadMaps(sheet, index) {
   const g = ctx2d(sheet.width, sheet.height); g.drawImage(sheet, 0, 0);
@@ -2657,6 +2659,13 @@ function fineMap(f, q) {
   for (let oy = q.y - 1; oy <= q.y + 1; oy++) for (let ox = q.x - 2; ox <= q.x + 2; ox++) { const u = mapScore(f, q.t, q.t.solid, ox, oy); if (u > v) { v = u; x = ox; y = oy; } }
   return { t: q.t, v, x, y };
 }
+// how much of the window's light strip is right under a picture here: 1 on every real one, under 0.2 on art matched off the
+// window (the Free Market's sky read as Wild Kargo's Area at 0.76, report 2026-12-04)
+function mapFoot(f, q) {
+  const y = q.t.cut ? MAP_TOP + MAP_CUT + 1 : q.y + q.t.h + 1; let n = 0;
+  for (let x = q.x; x < q.x + q.t.w; x++) { const i = (y * MAP_W + x) * 4; if (Math.min(f[i], f[i + 1], f[i + 2]) > 170) n++; }
+  return n / q.t.w;
+}
 // how far a cut off picture is scrolled, at this x
 function scrollOf(f, t, x) {
   let v = -1, y = MAP_TOP;
@@ -2743,19 +2752,24 @@ function readMap(src, frameH, opts) {
   if (!scales.some(s => Math.abs(s - 1) < 0.03)) scales.push(1);
   let at = null;
   for (const s of scales) {
-    let f = mapArea(src, s, g.x, g.y), rows = searchMaps(f);
+    let y0 = g.y, f = mapArea(src, s, g.x, y0);
+    if (mapMid(f) == null) {
+      const f1 = mapArea(src, s, g.x, g.y - MAP_SMALL * s);
+      if (mapMid(f1) != null) { f = f1; y0 = g.y - MAP_SMALL * s; }
+    }
+    let rows = searchMaps(f);
     if (rows[0].t.cut && rows[0].v < MAP_GOOD) {   // it scrolls by the game's pixel, half a row here: 0.72 to 0.79 on a real one
-      const f2 = mapArea(src, s, g.x, g.y + s), r2 = rows.map(q => fineMap(f2, q)).sort((a, b) => b.v - a.v);
+      const f2 = mapArea(src, s, g.x, y0 + s), r2 = rows.map(q => fineMap(f2, q)).sort((a, b) => b.v - a.v);
       if (r2[0].v > rows[0].v) { f = f2; rows = r2; }
     }
-    if (!at || rows[0].v > at.rows[0].v) at = { s, f, rows };
+    if (!at || rows[0].v > at.rows[0].v) at = { s, f, rows, y0 };
     if (at.rows[0].v >= MAP_GOOD) break;
   }
   const a = at.rows[0], near = at.rows.slice(1).filter(c => a.v - c.v < MAP_LEAD);
-  if (a.v < MAP_SURE) return { ok: false, reason: 'no match', score: a.v };
+  if (a.v < MAP_SURE || (a.v < MAP_GOOD && mapFoot(at.f, a) < 0.5)) return { ok: false, reason: 'no match', score: a.v };
   if (near.some(c => c.t.w !== a.t.w || c.t.h !== a.t.h)) return { ok: false, reason: 'unsure', score: a.v };
   const twins = near.map(c => c.t), { top, also } = settleMap(at.f, a, twins);
-  mapSpot = { t: top.t, x: a.x, y: a.y, s: at.s, x0: g.x, y0: g.y, w: W, h: frameH, near: twins.filter(t => t !== top.t).concat(top.t === a.t ? [] : [a.t]) };
+  mapSpot = { t: top.t, x: a.x, y: a.y, s: at.s, x0: g.x, y0: at.y0, w: W, h: frameH, near: twins.filter(t => t !== top.t).concat(top.t === a.t ? [] : [a.t]) };
   return { ok: true, id: top.t.id, score: a.v, also };
 }
 function mapHome(spot) { if (arguments.length) mapSpot = spot || null; return mapSpot; }

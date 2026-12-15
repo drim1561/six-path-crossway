@@ -1009,6 +1009,11 @@ function countedBy(s, t) {
   for (const e of c) { if (e[0] <= t) n = e[1]; else break; }
   return n;
 }
+// kills kept landing for NO_LINES_MS with no pickup line read since start (the lines' first try) or lineT (the last one read)
+const NO_LINES_MS = 5 * 60000;
+function linesDead(s, start, lineT) {
+  return !!s && start != null && s.lastKillT != null && s.lastKillT - Math.max(start, lineT || 0, s.t0) >= NO_LINES_MS;
+}
 function pickups(s) {
   const K = s.pick || { items: {}, unnamed: { Equip: 0, Use: 0, Etc: 0 }, equips: 0, mesos: { sum: 0, unsure: 0 }, lines: 0, lastLineT: null };
   return { items: Object.values(K.items).map(x => Object.assign({}, x)), unnamed: Object.assign({}, K.unnamed), equips: K.equips, mesos: Object.assign({}, K.mesos), lines: K.lines, lastLineT: K.lastLineT };
@@ -1798,12 +1803,14 @@ function toRow(s) {
   if (card.loot && card.loot.items.length > 40) card.loot = Object.assign({}, card.loot, { items: card.loot.items.slice(0, 40) });
   // a rough run keeps its pickup log (40 rows at most) so the saved card can show it
   if (card.sure && !card.log) { const rows = logOf(s).rows.slice(0, 40); if (rows.length) card.log = rows; }
+  // mesos: from the bag's two looks, else what the pickup lines and the shop came to
+  const M = mesosOf(s), byLines = M.earned == null && card.sure && s.pick && s.pick.mesos.sum > 0;
   return trimRow({ id: s.id, map_id: s.mapId, started_at: iso(s.t0), ended_at: iso(s.tLast), level_start: s.levelStart, level_end: s.level,
     // counted with loot only once the bag had some to count; before that the Just track way (the usual compares like with like)
     loot_mode: card.mode === 'loot' && !card.loot ? 'track' : card.mode, result: card.total, result_min: card.window ? Math.round(card.window.mins * 1000) / 1000 : null, card,
     // active minutes to 0.001 (a coarser cut shifts the rates of a short session)
     exp: Math.round(s.gainExp), pct: r2(s.gainPct), active_min: Math.round(s.activeMs / 60) / 1000, exp_min: Math.round(expMsOf(s) / 60) / 1000, deaths: s.deaths, potions,
-    mesos_earned: mesosOf(s).earned, meso_min: mesosOf(s).min, etc_value: etcOf(s).value, etc_min: etcOf(s).min,
+    mesos_earned: byLines ? Math.round(card.pickedUp + card.sold - card.otherBuys) : M.earned, meso_min: byLines ? Math.round(card.window.mins * 1000) / 1000 : M.min, etc_value: etcOf(s).value, etc_min: etcOf(s).min,
     // [minute, EXP, percent, party, { itemId: used }, grinding seconds, own EXP, map (only when read, mapParts)]. The sixth marks a run saved since the
     // grinding clock: its exp_min is used as saved (expMinOf). The seventh is the EXP from your own kills (partyKills),
     // null in a minute with no EXP line read; the party number there is from the bonus lines (4 is 4 or more)
@@ -2020,7 +2027,7 @@ function pqTotals(L, pqs, now, worth) {
 // starts; the other party quest is a new one. K (plain, kept as JSON): where ('stage', 'out' or null), since when reads have come
 // without a break (fromT), the streak's own session s for its EXP (never saved or shown as a run), and runT, when this try began.
 // Towns and some stages (KPQ 2 to 4) have no minimap picture, so a map that doesn't read changes nothing: a new try is the first
-// stage read again after a finish, a later stage or 2 minutes, or after a finish any stage before the last one or 2 minutes later (a
+// stage read again after a finish, a stage past the second (Deep Burrow's exits lead back to the first) or 2 minutes, or after a finish any stage before the last one or 2 minutes later (a
 // small minimap window cuts a tall map off, so the first stage may never read). A try the share started inside has no time (runT null).
 // The average time goes on over a break from the same party quest: timed and ms (start to finish), gapN and gapMs (finish to finish)
 const PQ_AWAY_MS = 10 * 60000, PQ_AVG_MS = 12 * 3600000;
@@ -2033,7 +2040,7 @@ function pqStreak(K, r, P) {
   if (P) on = on && K.pq === P.name;
   if (stage) {
     const first = id === P.maps[0], late = t - K.pqT > PQ_UNREAD_MS;
-    if (!on || K.where !== 'stage' || (first && (K.done || K.map !== id || late)) || (K.done && (late || P.maps.indexOf(id) < P.maps.indexOf(K.map)))) {
+    if (!on || K.where !== 'stage' || (first && (K.done || P.maps.indexOf(K.map) > 1 || late)) || (K.done && (late || P.maps.indexOf(id) < P.maps.indexOf(K.map)))) {
       const timed = t - K.fromT > CFG.maxGapMs && (first || (K.where === 'out' && t - K.outT <= PQ_UNREAD_MS));
       if (!on) {
         const avg = K.pq === P.name && t - K.pqT <= PQ_AVG_MS ? K : {};
@@ -2073,5 +2080,5 @@ function pqPace(K) {
   return { fins: K.fins, ...avg, perHr: K.paceN && K.finT > K.paceT ? K.paceN / ((K.finT - K.paceT) / 3600000) : null,
     expHr: ms >= 300000 ? exp / (ms / 3600000) : null, expPer: K.fins ? (K.done || K.expAt == null ? exp : K.expAt) / K.fins : null };
 }
-window.GrindSession = { CFG, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
+window.GrindSession = { CFG, linesDead, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
 })();

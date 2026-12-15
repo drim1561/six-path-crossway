@@ -10,7 +10,7 @@
 //         links: { builds }, onClose(), onReport() or null, onSee(v), onSize(scale), onTop(on), onPass(on), chat }; user { name, avatar }
 //   chat (the app's Maple Chat, else null): { onRemove() -> a promise, credits(el) -> the credits line }, the Remove Chat files row
 //   or null. With o.app (the app's bridge): See-through (25 to 100%), Size (60 to 160% by 10), Always on top of the game
-//   and Clicks pass through to the game. This map and the app's version are on the page (Rimmah, 2026-11-04)
+//   and Clicks pass through to the game. This map is on the page (Rimmah, 2026-11-04)
 (function () {
 'use strict';
 
@@ -109,25 +109,28 @@ function build(o) {
     const rm = btn('Remove Chat files', () => { rm.disabled = true; Promise.resolve().then(() => o.chat.onRemove()).then(() => { say.textContent = 'Removed. Get Chat brings them back'; }, () => { say.textContent = "Couldn't remove them. Try again"; }).then(() => { rm.disabled = false; }); });
     rm.id = 'g-set-chatrm';
     chatRow = section('g-set-chat', 'Chat', el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Chat files', say), rm),
-      o.chat.credits ? o.chat.credits(el) : null);
+      o.chat.credits ? el('details', { class: 'gc-credits' }, el('summary', {}, 'Credits'), o.chat.credits(el)) : null);
   }
 
-  // (the app's version and its update check are on the main window: grind.js, with updateLine)
+  // which version this is, the site's (the page's own foot has it) and the app's, so a player can say it (Rimmah, 2026-12-15).
+  // The app's update check stays on the main window: grind.js, with updateLine
+  const site = document.getElementById('credit-ver'), ver = el('small', { class: 'gc-credits' }, [site && 'Version ' + site.textContent, app && app.version && 'app ' + app.version].filter(Boolean).join(' · '));
+  ver.style.margin = 'auto 0 auto auto';
   const root = el('div', { id: 'g-set', class: 'g-set', role: 'dialog', 'aria-label': 'Settings' },
     el('header', { class: 'g-set-h' }, el('h2', {}, 'Settings'),
       el('button', { type: 'button', class: 'g-set-x k-sq', title: 'Close Settings', 'aria-label': 'Close Settings', onclick: () => o.onClose() }, (window.Grind && window.Grind.railIcon && window.Grind.railIcon('close')) || '×')),
     el('div', { class: 'g-set-body' },
       section('g-set-ov', 'Overlay', el('div', { class: 'g-set-pics' }, pics), ...appRows),
       section('g-set-tr', 'Tracking',
-        el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Count my loot', el('small', {}, 'Flip through Equip, Use and Etc at the start and the end')), loot),
+        el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Count my loot', el('small', {}, 'Counts your drops and mesos as you pick them up')), loot),
         el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Party by person', el('small', {}, 'Who counts in your EXP split right now')), byPerson)),
       chatRow,
       section('g-set-you', 'You', who,
         el('div', { class: 'g-set-links' }, btn('Open my profile', () => o.onProfile(), 'k'), btn('Builds ↗', open(o.links.builds)),
           // the app's big window, which waits in the tray while you live in the panel (one panel step 4)
           o.onFull ? btn('Full window', () => o.onFull()) : null))),
-    // the foot: a report goes from here (the pop out used to have a flag of its own), only where the page can send one
-    o.onReport ? el('footer', { class: 'g-set-foot' }, el('button', { type: 'button', id: 'g-set-wonky', class: 'g-set-btn k-btn sm', onclick: () => o.onReport() }, 'Report a problem')) : null);
+    // the foot: the version, and a report goes from here (the pop out used to have a flag of its own), only where the page can send one
+    el('footer', { class: 'g-set-foot' }, o.onReport ? el('button', { type: 'button', id: 'g-set-wonky', class: 'g-set-btn k-btn sm', onclick: () => o.onReport() }, 'Report a problem') : null, ver));
 
   let userKey;   // who You was last drawn for, so a picture isn't fetched again on every update
   function update(s) {

@@ -783,6 +783,7 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #ga-win .ga-needs > .g-check:not(:has(> :not([hidden]))) { display: none; }
 #ga-win.more .ga-needs { display: none; }
 #ga-win .ga-needs:not(:has(> :not([hidden]))) { display: none; }
+#ga-win .ga-needs:not(:has(> :not([hidden], .k-sr))) { margin-bottom: calc(-1 * var(--gap)); }   /* only the screen reader list in it: no second gap */
 #ga-win .ga-panes { flex: 1 1 180px; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
 /* stacked, each pane keeps room for a few rows: a window too small for that scrolls the page rather than squeezing them away */
 @media (max-width: 700px) { #ga-win .ga-panes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
@@ -854,7 +855,7 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #ga-win .ga-moreview > .linkish { align-self: flex-start; }
 #ga-win .ga-more { flex: none; display: flex; flex-wrap: wrap; gap: 4px 18px; }
 #ga-win .ga-more [aria-expanded="true"] { color: var(--lime); }
-#ga-win .ga-strip .g-walker { bottom: 6px; }
+#ga-win .ga-strip .g-walker { bottom: 6px; cursor: pointer; }
 /* the bar's numbers: no rows (Your record and What it earned hold the rest) */
 #ga-win .ga-line #g-now { margin: 0; }
 #ga-win .ga-line .g-grows { display: none; }
@@ -1907,7 +1908,9 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
    potions; then rows, name on the left and number on the right (Level in, Mesos an hour, opened Profit with its three parts as
    one quiet line under it, Mesos per 1%, Kills a minute), a hairline between rows; the alert; the run buttons.
    The panel itself is the grid here (.g-body steps out of the way) */
-.g-strip[data-layout="tile"] { grid-template: "top" auto "exp" auto "tiles" auto "lv" auto "profit" auto "secrow" auto "grid" auto "alert" 1fr "runs" auto / minmax(0, 1fr); gap: 0; padding: 0; }
+.g-strip[data-layout="tile"] { grid-template: "top" auto "exp" auto "tiles" auto "lv" auto "profit" auto "grid" auto "alert" 1fr "runs" auto / minmax(0, 1fr); gap: 0; padding: 0; }
+/* the tabs out (home first, 2026-12-15): their column down the left, the open part beside it. What is over in height goes under the part, so its words stay put */
+.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"]:not([data-ended="1"]) { grid-template: "top top" auto "tabs exp" auto "tabs tiles" auto "tabs lv" auto "tabs profit" auto "tabs grid" auto "tabs alert" auto "tabs runs" auto "tabs ." 1fr / round(up, 5.25em, 1px) minmax(0, 1fr); }
 /* after End run (round 7): map and how long, the Lemons, EXP an hour, Mesos an hour, if you sold everything, the way to the
    Run summary, the run buttons */
 .g-strip[data-layout="tile"][data-ended="1"] { grid-template: "top" auto "el" auto "rate" auto "exp" auto "mhr" auto "sold" auto "link" auto "alert" 1fr "runs" auto / minmax(0, 1fr); }
@@ -1969,24 +1972,25 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 /* Bar: Profit's small line wraps inside its tile, even at its longest ("about, checked 59 min ago") */
 .g-strip[data-layout="bar"] .g-k-profit .g-ks { justify-self: stretch; contain: inline-size; white-space: normal; overflow-wrap: anywhere; }
 .g-strip[data-layout="tile"] .g-runs { grid-area: runs; padding: .75em 1em; border-top: 1px solid var(--g-line); }
-/* one panel step 2 (spec 2026-12-12-one-panel): ▾ opens the section row (Run, Party, Drops) and the one section picked under it,
-   Tile only. The section's part is at most 20em (320px at 100% size) and scrolls inside past that. Party and Drops take no
+/* one panel step 2 (spec 2026-12-12-one-panel, tabs down the left since 2026-12-15-home-first): ▾ opens the tabs and the one picked,
+   Tile only. The section's part is at most 26.25em (420px at 100% size), 20em under Run's and PQ's numbers, and scrolls inside past that. They take no
    width of their own, so the panel's text keeps its size. Bar and the rest keep today's open rows (.g-sec steps out of the way) */
 .g-sec { display: contents; }
 .g-secrow, .g-ssec { display: none; }
-.g-strip[data-layout="tile"] .g-secrow { grid-area: secrow; display: flex; gap: .15em; padding: .4em .6em; border-top: 1px solid var(--g-line); }
-.g-strip[data-layout="tile"] .g-secb { margin: 0; padding: .3em .55em; border: 0; border-radius: var(--r-b); background: none; color: var(--muted); font: 400 .8125em/1.25 var(--font-body); cursor: pointer; }
-.g-strip[data-layout="tile"] .g-secb:hover { background-color: var(--hover); color: var(--ink); }
-.g-strip[data-layout="tile"] .g-secb[aria-pressed="true"] { color: var(--lime); font-weight: 500; }
-/* step 5 (spec 2026-12-13-panel-more-sections): the dots after Home open a second row under the first (Crates) */
-.g-strip[data-layout="tile"] .g-secrow { flex-wrap: wrap; align-items: center; }
-.g-strip[data-layout="tile"] .g-secmore { display: grid; place-items: center; width: 1.6em; height: 1.6em; margin: 0 0 0 auto; padding: 0; border: 0; border-radius: var(--r-b); background: none; color: var(--muted); cursor: pointer; }
-.g-strip[data-layout="tile"] .g-secmore:hover { background-color: var(--hover); color: var(--ink); }
-.g-strip[data-layout="tile"] .g-secmore[aria-expanded="true"] { color: var(--lime); }
-.g-strip[data-layout="tile"] .g-secmore .li { width: 1.1em; height: 1.1em; stroke-width: 3; }
-.g-strip[data-layout="tile"] .g-secrow2 { display: flex; flex: 1 0 100%; gap: .15em; contain: inline-size; }   /* adds no width: the text keeps its size */
-.g-strip[data-layout="tile"] .g-secrow2[hidden] { display: none; }
-.g-strip[data-layout="tile"] .g-sec { grid-area: grid; display: block; max-height: 20em; overflow-y: auto; overscroll-behavior: contain; }
+.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"]:not([data-ended="1"]) .g-secrow { grid-area: tabs; display: grid; align-content: start; gap: .125em; padding: .5em; border-top: 1px solid var(--g-line); border-right: 1px solid var(--g-line); }
+.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"]:not([data-ended="1"]) .g-upd { grid-column: 2; }
+.g-strip .g-secb { margin: 0; padding: .35em .5em; border: 0; border-radius: var(--r-b); background: none; color: var(--muted); font: 400 .8125em/1.25 var(--font-body); text-align: left; cursor: pointer; }
+.g-strip .g-secb[hidden] { display: none; }
+.g-strip .g-secb:hover { background-color: var(--hover); color: var(--ink); }
+.g-strip .g-secb[aria-pressed="true"] { color: var(--lime); font-weight: 500; background-color: color-mix(in srgb, var(--lime) 8%, transparent); }
+.g-strip[data-layout="tile"] .g-sec { grid-area: grid; display: block; max-height: 26.25em; overflow-y: auto; overscroll-behavior: contain; }
+.g-strip[data-layout="tile"]:is([data-sec="run"], [data-sec="pq"]) .g-sec { max-height: 20em; }
+/* the site's window can't grow by itself: Home is as tall as Run there (New run's foot goes once a run is going), so the move to Run squeezes nothing */
+.g-strip.g-noroom[data-layout="tile"][data-sec="home"] .g-sec { box-sizing: border-box; min-height: 23em; }
+.g-strip.g-noroom[data-layout="tile"][data-sec="home"][data-going="1"] .g-sec { min-height: 26.25em; }
+/* the numbers on top are Run's (and PQ's own there). On any other tab only the bag's tab lights still come out, under the light */
+.g-strip[data-layout="tile"][data-open="1"]:not([data-sec="run"], [data-sec="pq"], [data-ended="1"]) .g-body > :is(.g-tiles, .g-k-lv, .g-k-profit, .g-k-exp:not(:has(.g-flip:not([hidden])))),
+.g-strip[data-layout="tile"][data-open="1"]:not([data-sec="run"], [data-sec="pq"], [data-ended="1"]) .g-k-exp > :not(.g-el) { display: none !important; }
 .g-strip[data-layout="tile"] .g-ssec { contain: inline-size; padding: 0 1em .5em; border-top: 1px solid var(--g-line); }
 .g-strip[data-layout="tile"]:not([data-sec="run"]) .g-sec > .g-grid { display: none; }
 .g-strip[data-layout="tile"][data-sec="party"] .g-sparty, .g-strip[data-layout="tile"][data-sec="drops"] .g-sdrops,
@@ -2036,6 +2040,18 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip .g-sh small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1em; }
 .g-strip .g-srow { display: flex; align-items: baseline; justify-content: space-between; gap: .75em; padding: .25em 0; }
 .g-strip .g-srow .g-kl { font: 400 .8125em/1.25 var(--font-body); color: var(--muted); }
+/* Home's character: picture, name, level, then the ranks in three and where they come from */
+.g-strip .g-me { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .65em; align-items: center; padding: .6em 0 .2em; }
+.g-strip .g-me > :is(img, .hr-nopic) { width: 3em; height: 3em; object-fit: contain; border-radius: var(--r-b); background: color-mix(in srgb, var(--page) 55%, transparent); }
+.g-strip .g-me small { display: block; font: 400 .8125em/1.3 var(--font-body); color: var(--muted); }
+.g-strip .g-me .g-me-nm { display: block; font: 400 1.2em/1.2 var(--font-title); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-strip .g-me .g-me-lv { font: 600 2em/1 var(--font-num); color: var(--num-big); }
+.g-strip .g-me .g-me-rk { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5em; padding-top: .6em; }
+.g-strip .g-me .g-me-rk b { font-size: 1.125em; line-height: 1.2; }
+.g-strip .g-me .g-me-by { grid-column: 1 / -1; padding-top: .4em; }
+.g-strip .g-me .g-me-by a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--muted); }
+.g-strip .g-me-add { padding-top: .6em; }
+.g-strip .g-me .g-me-by a:hover { color: var(--lime); }
 .g-strip .g-srow .g-kn { font-size: 1.125em; line-height: 1.2; white-space: nowrap; }
 /* By person (spec 2026-12-13-by-person): a light, the name as the game drew it, class and level, the slice. Not counted: the
    row dims and the light goes hollow (shape and brightness, not colour alone); not known yet: hollow at full strength */
@@ -3271,8 +3287,8 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
   <ul class="how-todo">
     <li data-step="exp"><b>EXP</b><ol><li>On Grind, press Start and pick MapleStory.</li><li>Keep the EXP bar and your quickslots on screen, with nothing over the bottom of the game.</li></ol></li>
     <li data-step="potions"><b>Potions</b><ol><li>Put every potion you drink on a quickslot, and drink from there.</li><li>Keep the quickslot bar open. The little arrow at the bottom right of the game opens it.</li></ol></li>
-    <li data-step="mesos" hidden><b>Mesos</b><ol><li>Open your bag once at the start, with the mouse off the meso total.</li><li>Open it again now and then. Mesos count between two looks.</li></ol></li>
-    <li data-step="loot" hidden><b>Loot</b><ol><li>Turn on Count my loot in Grind.</li><li>Flip through Equip, Use and Etc at the start.</li><li>Open your bag again before you sell, and once more at the end.</li></ol></li>
+    <li data-step="mesos" hidden><b>Mesos</b><ol><li>Keep Count my loot on in Grind. Mesos count as you pick them up.</li><li>Keep the bottom right of the game clear.</li></ol></li>
+    <li data-step="loot" hidden><b>Loot</b><ol><li>Keep Count my loot on in Grind. Drops count as you pick them up.</li><li>Keep the bottom right of the game clear.</li></ol></li>
   </ul>
   </section>
 
@@ -3284,7 +3300,7 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
     <div class="how-blk">
       <h4>Profit</h4>
       <details class="how-line"><summary><span class="how-ln">Picked up</span><span class="how-pic how-meso" aria-hidden="true"></span><span class="how-lv plus">+142,200</span></summary>
-        <div class="how-work"><p>What dropped for you. Your meso total from your first look in the bag to your latest, with shop sales, shop buys and the potions you bought taken back out. Trades with players don't count. With Count my loot on, the game's pickup lines add the mesos from before your first look and after your latest.</p><span class="how-calc">bag went up 96,400 + potions bought 74,400 − sold 31,000 + other buys 2,400 = 142,200</span></div></details>
+        <div class="how-work"><p>What dropped for you, added up from the game's pickup lines. If you open your bag twice or more, your meso total between those looks is used instead, with shop sales, shop buys and the potions you bought taken back out. Trades with players don't count.</p><span class="how-calc">bag went up 96,400 + potions bought 74,400 − sold 31,000 + other buys 2,400 = 142,200</span></div></details>
       <details class="how-line"><summary><span class="how-ln">Sold at the shop</span><span class="how-lv plus">+31,000</span></summary>
         <div class="how-work"><p>Every time your meso total goes up while a shop is open.</p></div></details>
       <details class="how-line"><summary><span class="how-ln">Other shop buys</span><span class="how-lv minus">−2,400</span></summary>
@@ -3292,7 +3308,7 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
       <details class="how-line"><summary><span class="how-ln">Potions drunk <small>240 Lemons</small></span><span class="how-pic how-lemon" aria-hidden="true"></span><span class="how-lv minus">−74,400</span></summary>
         <div class="how-work"><p>Counted off the numbers on your quickslots, each at the lowest shop price. Buy that potion on its own in a shop and the price follows what you really paid, or type your own in the Potions table. A quickslot potion you pick up comes off the cost.</p><span class="how-calc">240 × 310 = 74,400</span></div></details>
       <details class="how-line"><summary><span class="how-ln">Loot kept <small>with Count my loot</small></span><span class="how-lv plus">+46,600</span></summary>
-        <div class="how-work"><p>What came into your bag between two looks, each item at its Free Market price, or its shop price when there isn't one. A picture two items share counts at the lower. The game's pickup lines add what your looks missed.</p><span class="how-calc">38 Etc drops × 900 + 1 scroll × 12,400 = 46,600</span></div></details>
+        <div class="how-work"><p>What the game's pickup lines say you picked up, each item at its Free Market price, or its shop price when there isn't one. If you look through your bag, what changed between looks is used instead.</p><span class="how-calc">38 Etc drops × 900 + 1 scroll × 12,400 = 46,600</span></div></details>
       <div class="how-total"><span class="how-ln">Total</span><span class="how-lv">+143,000</span></div>
       <details class="how-line"><summary><span class="how-ln">Profit an hour</span><span class="how-lv">156,000</span></summary>
         <div class="how-work"><p>The total over the time it covers: the whole run with Count my loot on, else your first bag look to your latest. Shows once that's 10 minutes.</p><span class="how-calc">143,000 ÷ 55 min × 60 = 156,000</span></div></details>
@@ -3316,7 +3332,7 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
     </div>
     <ul class="how-fine">
       <li>EXP an hour shows after 10 seconds of kills and gets accurate after a couple of minutes.</li>
-      <li>Mesos and loot get checked each time you open your bag.</li>
+      <li>Mesos and loot come from the pickup lines, so they can be a few percent off.</li>
     </ul>
     <span class="how-stamp">Profitable</span>
   </div>
@@ -3336,8 +3352,8 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
       <ol><li>Grind in Chrome or Edge. They keep reading while the tab is in the background.</li><li>Turn off Energy Saver in Chrome, or Efficiency mode in Edge, while you grind. Both are in the browser's settings.</li><li>If the light says Stopped, press Start and your run carries on.</li></ol>
     </details>
     <details class="how-q" id="how-q-mesos"><summary>EXP counts, but mesos or loot don't</summary>
-      <p>Mesos only show inside your bag, and loot is what changed in your bag between two looks.</p>
-      <ol><li>Open your inventory for a moment now and then, with the mouse off the meso total.</li><li>With Count my loot on, flip through Equip, Use and Etc at the start, then open your bag again later.</li></ol>
+      <p>Mesos and loot are read from the pickup lines at the bottom right of the game.</p>
+      <ol><li>Turn on Count my loot in Grind.</li><li>Keep windows off the bottom right of the game.</li><li>If Grind says it can't read the lines at your window size, open your bag and flip through Equip, Use and Etc at the start and the end.</li></ol>
     </details>
     <details class="how-q" id="how-q-potions"><summary>Potions don't count</summary>
       <p>Potions are counted off the numbers on your quickslots.</p>
@@ -3505,7 +3521,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-15c',
+  version: '2026-12-15d',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -3536,6 +3552,7 @@ const BOSSES = [
  {"id":700007,"name":"Stumpy","level":35,"map":"Victoria Road : Parched Land","timer":60,"frames":[{"x":0,"w":181,"h":177,"ox":91,"oy":176,"delay":120},{"x":181,"w":180,"h":177,"ox":91,"oy":177,"delay":120},{"x":361,"w":176,"h":178,"ox":91,"oy":178,"delay":120},{"x":537,"w":175,"h":177,"ox":91,"oy":177,"delay":120},{"x":712,"w":176,"h":176,"ox":91,"oy":176,"delay":120},{"x":888,"w":178,"h":175,"ox":91,"oy":175,"delay":120}]},
  {"id":700000,"name":"Mushmom","level":40,"map":"Hidden Street : Someone Else's House","timer":60,"frames":[{"x":0,"w":119,"h":110,"ox":59,"oy":110,"delay":500},{"x":119,"w":120,"h":105,"ox":60,"oy":105,"delay":100},{"x":239,"w":118,"h":102,"ox":59,"oy":102,"delay":100},{"x":357,"w":118,"h":125,"ox":59,"oy":180,"delay":300},{"x":475,"w":118,"h":125,"ox":59,"oy":160,"delay":100},{"x":593,"w":120,"h":105,"ox":60,"oy":105,"delay":100}]},
  {"id":700006,"name":"Shade","level":48,"map":"Hidden Street : Cabin of the Forsaken","timer":60,"frames":[{"x":0,"w":101,"h":98,"ox":38,"oy":105,"delay":180},{"x":101,"w":102,"h":96,"ox":39,"oy":101,"delay":180},{"x":203,"w":99,"h":92,"ox":39,"oy":96,"delay":180},{"x":302,"w":101,"h":91,"ox":37,"oy":99,"delay":180},{"x":403,"w":104,"h":92,"ox":37,"oy":100,"delay":180},{"x":507,"w":100,"h":97,"ox":38,"oy":106,"delay":180}]},
+ {"id":700010,"name":"King Clang","level":50,"map":"Hidden Street : The King's Sandbar","timer":60,"frames":[{"x":0,"w":142,"h":131,"ox":80,"oy":130,"delay":120}]},
  {"id":700002,"name":"Zombie Mushmom","level":55,"map":"Dungeon : The Grave of Mushmom","timer":60,"frames":[{"x":0,"w":118,"h":102,"ox":59,"oy":102,"delay":500},{"x":118,"w":118,"h":106,"ox":60,"oy":105,"delay":100},{"x":236,"w":118,"h":102,"ox":59,"oy":102,"delay":100},{"x":354,"w":118,"h":125,"ox":59,"oy":180,"delay":300},{"x":472,"w":118,"h":125,"ox":59,"oy":180,"delay":100},{"x":590,"w":118,"h":106,"ox":60,"oy":105,"delay":100}]},
  {"id":700003,"name":"Rotten Mushmom","level":60,"map":"Hidden Street : Someone Else's Grave","timer":60,"frames":[{"x":0,"w":120,"h":105,"ox":59,"oy":104,"delay":350},{"x":120,"w":118,"h":102,"ox":59,"oy":101,"delay":225},{"x":238,"w":118,"h":131,"ox":59,"oy":170,"delay":250},{"x":356,"w":118,"h":151,"ox":59,"oy":170,"delay":150},{"x":474,"w":120,"h":114,"ox":59,"oy":113,"delay":150},{"x":594,"w":118,"h":102,"ox":59,"oy":101,"delay":225}]},
  {"id":700001,"name":"Jr. Balrog","level":80,"map":"Dungeon : The Cursed Sanctuary","timer":180,"frames":[{"x":0,"w":171,"h":162,"ox":85,"oy":162,"delay":180},{"x":171,"w":158,"h":156,"ox":90,"oy":156,"delay":180},{"x":329,"w":177,"h":166,"ox":95,"oy":166,"delay":180},{"x":506,"w":169,"h":158,"ox":99,"oy":158,"delay":180},{"x":675,"w":177,"h":170,"ox":95,"oy":170,"delay":180}]}
@@ -4267,7 +4284,7 @@ async function setSession(s) {
   if (reporters.grind && reporters.grind.refresh) reporters.grind.refresh();
   if (boxesView) boxesView.refresh(s);
   sessionKnown = true;
-  if (viewNow() === 'home') { paintHome(); paintBoxes(); paintBoard(); paintRank(); }
+  if (viewNow() === 'home') { paintHome(); paintBoxes(); paintBoard(); paintRank(); } else if (rankFor !== rankUid()) rankTell('');   // the pop-out's Home reads the names again
 }
 
 async function send(channel, kind, at) {
@@ -4550,17 +4567,28 @@ async function rankSave(names) {
   catch (e) { store.set('bt.rank.names', JSON.stringify(rankNames)); rankUnsaved = { uid: state.session.user_id, words: "Kept on this device; it didn't save to your account (" + e.message + ')' }; }
 }
 function rankSays(words) { $('hr-say').textContent = words || ''; $('hr-say').hidden = !words; }
-async function paintRank() {
+// '' until the names are read for who is signed in, 'reading', then 'ready'. The pop-out's Home hears every change
+let rankHas = '', rankFor;   // rankFor: whose names they are (null signed out), undefined while the account's couldn't be read
+const rankUid = () => state.session ? state.session.user_id : null;
+function rankTell(has) { rankHas = has; const g = reporters.grind; if (g && g.character) g.character(); }
+// the saved names; true unless a newer ask took over
+async function rankRead() {
+  if (rankFor !== rankUid()) rankHas = 'reading';   // the same player's again: the ones there stay up
   const mine = ++rankAsked;
-  let names = rankLocal();
-  if (state.session && !(rankUnsaved && rankUnsaved.uid === state.session.user_id)) try { names = (await api.rankNames()).slice(0, 3); } catch { /* the table unreachable: the device's list */ }   // signed in, the account's list
-  if (mine !== rankAsked) return;
-  rankNames = names;
+  let names = rankLocal(), uid = rankUid();
+  if (state.session && !(rankUnsaved && rankUnsaved.uid === state.session.user_id)) try { names = (await api.rankNames()).slice(0, 3); } catch { uid = undefined; /* the table unreachable: the device's list */ }   // signed in, the account's list
+  if (mine !== rankAsked) return false;
+  rankNames = names; rankFor = uid; rankTell('ready');
+  return true;
+}
+async function paintRank() {
+  if (!await rankRead()) return;
+  const mine = rankAsked, names = rankNames;
   drawRank(names.map(() => undefined));
   const stats = rankGet('stats', 'stats', rankStatsPick).then(s => { rankStats = s.c; }, () => {});
   const res = await Promise.all(names.map(n => rankChar(n).catch(() => null)));
   await stats;
-  if (mine === rankAsked) drawRank(res);
+  if (mine === rankAsked) { drawRank(res); rankTell('ready'); }
 }
 // res[i]: undefined while it loads (the frame with the name only), null when nothing can be shown, { none } not listed, { c } found
 function drawRank(res) {
@@ -4602,6 +4630,27 @@ function rankBig(n, r) {
     el('p', { class: 'hr-foot' },
       el('span', {}, [c.seen ? 'Level seen ' + rankAgo(c.seen) : '', c.verified ? '' : 'not verified yet', r.old ? 'as of ' + rankAgo(r.at) : ''].filter(Boolean).join(' · ')),
       c.url ? el('a', { href: c.url, target: '_blank', rel: 'noopener' }, 'From ClassicRank: see ' + (c.name || n)) : el('span', {}, 'From ClassicRank'), ...tools));
+}
+// the pop-out's Home: the first character from what this card kept, never an ask of its own. null until the names are read; openHome: to the
+// Home page, where characters are added. key: what it shows, so the panel builds node() only when that changed
+function rankPanel(openHome) {
+  if (!rankHas && sessionKnown) rankRead();   // signed out it's ready at once
+  if (rankHas !== 'ready') return null;
+  const n = rankNames[0], all = rankKept(), r = n && all['c:' + n.toLowerCase()], c = r && r.c;
+  if (!rankStats && all.stats && all.stats.c) rankStats = all.stats.c;
+  const top = c ? rankTop(c) : '';
+  return { key: JSON.stringify([n, r && r.none, c, top]), node: () => {
+    if (!n) return el('button', { type: 'button', class: 'g-smore g-me-add', onclick: openHome }, 'Add your character');
+    if (r && r.none) return el('p', { class: 'g-snote' }, "ClassicRank hasn't listed " + n + ' yet');
+    if (!c) return el('div', { class: 'g-me' }, el('b', { class: 'g-me-nm' }, n));
+    const rk = (v, label) => v ? el('div', {}, el('b', { class: 'g-kn' }, v), el('small', {}, label)) : null;
+    return el('div', { class: 'g-me' }, rankPic(c, ''),
+      el('div', {}, el('b', { class: 'g-me-nm' }, c.name || n), el('small', {}, [c.job, rankWorld(c.world)].filter(Boolean).join(' · ')), top ? el('small', {}, top) : null),
+      c.level == null ? null : el('b', { class: 'g-me-lv', title: 'Level' }, String(c.level)),
+      el('div', { class: 'g-me-rk' }, rk(c.overall && '#' + rankFmt(c.overall), 'Overall'), rk(c.jobRank && '#' + rankFmt(c.jobRank), c.job), rk(c.fame != null && rankFmt(c.fame), 'Fame')),
+      // the app's panel can't open a window of its own: the page asks for the link, and the app hands it to the browser
+      el('small', { class: 'g-me-by' }, c.url ? el('a', { href: c.url, target: '_blank', rel: 'noopener', onclick: e => { if (APP) { e.preventDefault(); window.open(c.url, '_blank'); } } }, 'From ClassicRank') : 'From ClassicRank'));
+  } };
 }
 function rankMini(n, r, i) {
   if (r === null) return null;
@@ -4863,7 +4912,7 @@ function loadGrind() {
       signOut: () => api.signOut().catch(() => {}).then(() => setSession(null)), app: APP,
       // the flag on the pop out: the small report form, its pictures taken now
       report: (close, done) => loadFlag().then(() => window.Flag.quick({ api, el, config: CONFIG, view: 'grind', reporter: reporters.grind, game: window.Reader && window.Reader.grab ? window.Reader.grab() : null, gameAt: null, session: state.session, onDone: sent => { done(sent); close(); } })), appDownload: CONFIG.appDownload,
-      claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl, board: askBoard, crates: () => loadBoxes(),
+      claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl, board: askBoard, character: rankPanel, crates: () => loadBoxes(),
       // recipes: the panel's Recipes section (recipes.js panel) over the data the Recipes tab loads
       recipes: box => loadRecipes().then(() => { if (box.dataset.on) return; if (!recipesData) { box.innerHTML = '<p class="g-snote">Recipes didn\'t load. Pick Recipes again to try once more.</p>'; return; } box.dataset.on = '1'; window.Recipes.panel(box, { data: recipesData, app: !!APP }); }),
       // path: the panel's Path section (builds.js panel), the Your Path page's own guide; Read stats there is its Read from game

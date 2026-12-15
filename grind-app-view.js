@@ -214,7 +214,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
     print.hidden = credit.hidden && !parts.foot;
     noLoot.hidden = !parts.loot.hidden;
     const off = x.lootOn === false;
-    const say = off ? 'Count my loot lists what you pick up. Flip through Equip, Use and Etc at the start and the end.' : 'Nothing picked up yet.';
+    const say = off ? 'Count my loot lists what you pick up, as you pick it up.' : 'Nothing picked up yet.';
     if (noSay.textContent !== say) noSay.textContent = say;
     lootBtn.hidden = !off;
     drawTotal();

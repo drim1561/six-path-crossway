@@ -1,8 +1,8 @@
 // The window the Grind panel lives in. On the site it is a Document Picture-in-Picture window; in the Windows app (app: the
 // bridge) a window of its own the shell makes frameless and transparent, opened with window.open.
-// window.GrindOverlay = { create({ strip, home, app, title, setTitle, width, room, side, font, wide, hide, alert, mini, onClose, onSettingsClose, passing }) }
+// window.GrindOverlay = { create({ strip, home, app, title, setTitle, width, room, side, left, font, wide, hide, alert, mini, shift, onOpen, onUse, onClose, onSettingsClose, passing }) }
 //   -> { open(guest), win(), resize(w, h), fit(right), close(), showSettings(el), hideSettings(), swapSettings(el), settingsOpen(), solid(),
-//        showGuest(el), hideGuest(), guest() }
+//        used(), showGuest(el), hideGuest(), guest() }
 // A guest (NX Crates' rows, 2026-11-26) is an element that takes the window over in place of the panel: showGuest(el) puts
 // it in (class g-guest, which the page's CSS lays over the whole window) and hides the panel, which stays in the window and
 // keeps drawing underneath; hideGuest() takes it out and shows the panel again. While a guest is up the window keeps the
@@ -19,6 +19,9 @@
 // (passing(false) only looks, without asking the app). In the app the panel is g-solid while the mouse or keyboard focus is
 // in the overlay, so See-through rests only while it's left alone; never while clicks pass through, since then the mouse
 // can't be seen there. solid() looks again, after the page's pass setting changes.
+// used() is whether the panel is being used: the mouse on its window, or keyboard focus in it; onUse(on) says each change. While
+// clicks pass through, the app still hands on the mouse's moves and its leaving (shim.js __sixPathHover, __sixPathLeave), so it
+// holds there too. onOpen() comes OPEN_MS after the window opened, once the app has put it where it belongs.
 // The site's pop-out lets a page resize it only just after a press in it, once a press, so a size asked for between presses
 // (the first bite of Meat) waits for the next press anywhere in the pop-out, and a later size replaces it. Until it comes,
 // a panel taller than its window takes a smaller font rather than being cut off.
@@ -32,6 +35,8 @@ const CLICKABLE = 'button, a, input, select, textarea, label, .g-laypick', GIVE_
 // a press in the pop-out gives what it asked for itself this long to go first (a layout picked resizes 150 ms after its
 // click), since it's one resize a press; then a size still waiting goes
 const PRESS_ROOM = 250;
+// a window just opened may not say where it is yet, so the tab column moves nothing until it's this old
+const OPEN_MS = 400;
 // a bridge call as a promise: a method the app doesn't have, or one that throws, is a rejection
 const call = (app, name, ...a) => new Promise(res => res(app[name](...a)));
 function create(o) {
@@ -39,6 +44,11 @@ function create(o) {
   // side(): px the panel's right side needs beyond the panel (Party power's tab, 2026-12-07): the window is that much wider,
   // the font is still fitted to width() alone, and the page's CSS keeps that much free on the panel's right
   const side = () => Math.max(0, Math.ceil(o.side ? o.side() : 0));
+  // left(): px the tab column takes on the panel's left (home first, 2026-12-15): the window is that much wider, the font never counts it
+  // In the app the panel's right edge stays put as the column comes and goes, so the window moves left by it and back. shift() is how far left
+  // of its place without the column the window sits now: the page keeps it on the device (shift(v) sets it), as the app keeps the window's spot
+  const left = () => Math.max(0, Math.round(o.left ? o.left() : 0));
+  let placed = false;
   let pipWin = null;
   // Settings while it's open (grind-settings.js), and in the app the window Settings has to itself
   let setEl = null, setWin = null;
@@ -95,7 +105,8 @@ function create(o) {
     out.forEach((e, i) => { e.hidden = was[i]; });
     if (undo) undo();
     strip.style.fontSize = best + 'px';
-    strip.style.width = (under() ? Math.max(W, SET_W) : W) + 'px';
+    const w = W + left();
+    strip.style.width = (under() ? Math.max(w, SET_W) : w) + 'px';
     const al = o.alert ? o.alert() : null, alWas = al ? al.hidden : true;
     if (al) al.hidden = true;
     const h0 = Math.ceil(size().height);
@@ -103,7 +114,7 @@ function create(o) {
     const h = Math.max(h0, Math.ceil(size().height));
     strip.style.width = '';
     strip.style.minHeight = h0 + 'px';
-    return [W, h];
+    return [w, h];
   }
   // the panel fits its window, and the window the panel: as wide as width() asks, as tall as the panel, open or closed, with
   // the room above it (and Settings under it on the site). mini() (the app's button, one panel step 4): [w, h], the whole
@@ -115,7 +126,16 @@ function create(o) {
     const m = o.mini ? o.mini() : null;
     if (m) strip.style.minHeight = '';
     const want = m || outer(...measure());
-    if ((right || m) && o.app && typeof o.app.moveOverlay === 'function' && pipWin.innerWidth !== want[0]) call(o.app, 'moveOverlay', pipWin.screenX + pipWin.innerWidth - want[0], pipWin.screenY).catch(() => {});
+    if (o.app && typeof o.app.moveOverlay === 'function') {
+      const x = pipWin.screenX, L = m ? 0 : left(), was = o.shift ? o.shift() : 0;
+      let to = x;
+      if (right || m) to = x + pipWin.innerWidth - want[0];
+      else if (placed) to = x - (L - was);
+      // the column never opens off the screen's left edge: there the window only goes as far as it can
+      if (!m) to = Math.max(to, Math.min(x, pipWin.screen.availLeft || 0));
+      if (o.shift && !m && (right || placed)) { const now = Math.max(0, right ? L : was + x - to); if (now !== was) o.shift(now); }
+      if (to !== x) call(o.app, 'moveOverlay', to, pipWin.screenY).catch(() => {});
+    }
     if (reached(pipWin, want)) { unmet = null; onWay = null; }
     else if (!same(onWay, want) && !same(unmet, want)) sizeTo(...want);
     if (unmet && !same(onWay, unmet)) squeeze();
@@ -212,7 +232,11 @@ function create(o) {
   function movable(win) {
     const d = win.document;
     let drag = null, busy = false, next = null, dragged = false;
-    const end = () => { drag = null; strip.classList.remove('g-moving'); };
+    const end = () => {
+      // where you left it is its place now, the whole column out, also if the screen's left edge had cut the shift short
+      if (drag && drag.on && o.shift && typeof o.app.moveOverlay === 'function' && !(o.mini && o.mini())) o.shift(left());
+      drag = null; strip.classList.remove('g-moving');
+    };
     function place(x, y) {
       if (!o.app || typeof o.app.moveOverlay !== 'function') { try { win.moveTo(x, y); } catch (err) { end(); } return; }
       next = [x, y];
@@ -262,6 +286,16 @@ function create(o) {
     d.documentElement.classList.toggle('december', document.documentElement.classList.contains('december'));   // the Christmas dress
     return d;
   }
+  // the mouse is on the panel's window (at), or the keyboard is in it: focus it moved there itself, with the window in front
+  let at = false, said = false;
+  const used = () => {
+    if (!pipWin) return false;
+    const d = pipWin.document, a = d.activeElement;
+    return at || (!!a && a !== d.body && strip.contains(a) && d.hasFocus() && a.matches(':focus-visible'));
+  };
+  // the app couldn't use the spot it kept (a screen gone) and put the window at the right edge instead: the kept shift isn't that spot's,
+  // and the tabs would open and fold off the screen
+  const offEdge = pip => { const s = pip.screen; if (o.app && o.shift && o.shift() && pip.screenX + pip.innerWidth + o.shift() > (s.availLeft || 0) + s.availWidth) o.shift(0); };
   // the panel moves into a new window (g: opened for a guest, which has it from the start)
   function adopt(pip, cls, g) {
     pipWin = pip;
@@ -272,6 +306,14 @@ function create(o) {
     const wrap = d.createElement('div'); wrap.id = 'view-grind'; wrap.style.paddingTop = room + 'px'; wrap.style.setProperty('--room', room + 'px');
     wrap.append(strip); d.body.append(wrap);
     pip.addEventListener('pagehide', () => gone(pip));
+    // is the panel being used (see used() at the top)
+    const feel = () => { const on = used(); if (pipWin === pip && on !== said) { said = on; if (o.onUse) o.onUse(on); } };
+    d.addEventListener('mousemove', () => { at = true; feel(); });
+    for (const t of [d, d.documentElement]) t.addEventListener('mouseleave', () => { if (!strip.classList.contains('g-moving')) { at = false; feel(); } });
+    for (const t of ['focusin', 'focusout']) d.addEventListener(t, feel);
+    for (const t of ['focus', 'blur']) pip.addEventListener(t, feel);
+    placed = false;
+    setTimeout(() => { if (pipWin === pip) { placed = true; offEdge(pip); if (o.onOpen) o.onOpen(); fit(); } }, OPEN_MS);
     if (!o.app) {
       const press = () => {
         clearTimeout(pressT);
@@ -323,6 +365,7 @@ function create(o) {
   function gone(pip) {
     if (pipWin !== pip) return;
     dropGuest();
+    at = said = false;
     pipWin = null; strip.hidden = true; strip.style.fontSize = ''; strip.style.minHeight = '';
     clearTimeout(pressT); clearTimeout(waitT); unmet = null; onWay = null;
     if (holding) { holding = false; strip.classList.remove('g-hold'); }   // its window is gone, and the app's hold with it
@@ -445,7 +488,7 @@ function create(o) {
     return true;
   }
   const close = () => { if (pipWin) { try { pipWin.close(); } catch (e) { /* already gone */ } } };
-  return { open, win: () => pipWin, resize, fit, close, showSettings, hideSettings, swapSettings, settingsOpen: () => !!setEl, solid: () => solidNow(),
+  return { open, win: () => pipWin, resize, fit, close, showSettings, hideSettings, swapSettings, settingsOpen: () => !!setEl, used, solid: () => solidNow(),
     showGuest, hideGuest, guest: () => guestEl };
 }
 window.GrindOverlay = { create };
