@@ -2125,7 +2125,7 @@ function pqTotals(L, pqs, now, worth) {
 // Towns and some stages (KPQ 2 to 4) have no minimap picture, so a map that doesn't read changes nothing: a new try is the first
 // stage read again after a finish, a stage past the second (Deep Burrow's exits lead back to the first) or 2 minutes, or after a finish any stage before the last one or 2 minutes later (a
 // small minimap window cuts a tall map off, so the first stage may never read). A try the share started inside has no time (runT null).
-// The average time goes on over a break from the same party quest: timed and ms (start to finish), gapN and gapMs (finish to finish)
+// The last 5 times go on over a break from the same party quest: times (start to finish) and gaps (finish to finish), in ms
 const PQ_AWAY_MS = 10 * 60000, PQ_AVG_MS = 12 * 3600000;
 function pqStreak(K, r, P) {
   const t = r.t, id = P ? +r.here : null, stage = !!P && id !== P.bonus && id !== P.exit;
@@ -2140,7 +2140,7 @@ function pqStreak(K, r, P) {
       const timed = t - K.fromT > CFG.maxGapMs && (first || (K.where === 'out' && t - K.outT <= PQ_UNREAD_MS));
       if (!on) {
         const avg = K.pq === P.name && t - K.pqT <= PQ_AVG_MS ? K : {};
-        K = { seenT: t, fromT: K.fromT, pq: P.name, t0: t, s: create({ t }), fins: 0, timed: avg.timed || 0, ms: avg.ms || 0, gapN: avg.gapN || 0, gapMs: avg.gapMs || 0, paceN: 0, paceT: null, finT: null };
+        K = { seenT: t, fromT: K.fromT, pq: P.name, t0: t, s: create({ t }), fins: 0, times: avg.times || [], gaps: avg.gaps || [], paceN: 0, paceT: null, finT: null };
       }
       if (K.done) K.expAt = Math.max(0, K.s.gainExp);   // what the finished ones gave, the one starting left out
       K.runT = timed ? t : null; K.done = false;
@@ -2162,17 +2162,19 @@ function pqStreak(K, r, P) {
 function pqFinish(K, P, t) {
   if (!K || !K.s || K.pq !== P.name || t - K.pqT > PQ_AWAY_MS) return;
   t = Math.max(t, K.seenT);
-  if (K.finT != null) { K.gapN = (K.gapN || 0) + 1; K.gapMs = (K.gapMs || 0) + t - K.finT; }
+  if (K.finT != null) K.gaps = [...(K.gaps || []), t - K.finT].slice(-5);
   K.fins++; K.finT = t; K.done = true;
-  if (K.runT != null) { K.timed++; K.ms += t - K.runT; K.runT = null; }
+  if (K.runT != null) { K.times = [...(K.times || []), t - K.runT].slice(-5); K.runT = null; }
   if (K.paceT == null) K.paceT = t; else K.paceN++;
 }
-// the streak's numbers, each null until it can be told: avgMs a party quest over avgN of them (avgOf 'start': start to finish, or while
-// no start was seen 'finish': finish to finish, the wait between in it), perHr and expHr an hour, expPer each
+// the streak's numbers, each null until it can be told: lastMs the last party quest's time, avg2 and avgMs the average of the last 2
+// and the last avgN (5 at most) (avgOf 'start': start to finish, or while no start was seen 'finish': finish to finish, the wait
+// between in it), perHr and expHr an hour, expPer each
 function pqPace(K) {
   if (!K || !K.s) return null;
   const exp = Math.max(0, K.s.gainExp), ms = K.pqT - K.t0;
-  const avg = K.timed ? { avgMs: K.ms / K.timed, avgN: K.timed, avgOf: 'start' } : K.gapN ? { avgMs: K.gapMs / K.gapN, avgN: K.gapN, avgOf: 'finish' } : { avgMs: null };
+  const times = K.times || [], list = times.length ? times : K.gaps || [], mean = a => a.reduce((n, x) => n + x, 0) / a.length;
+  const avg = list.length ? { lastMs: list[list.length - 1], avg2: mean(list.slice(-2)), avgMs: mean(list), avgN: list.length, avgOf: times.length ? 'start' : 'finish' } : { lastMs: null, avgMs: null };
   return { fins: K.fins, ...avg, perHr: K.paceN && K.finT > K.paceT ? K.paceN / ((K.finT - K.paceT) / 3600000) : null,
     expHr: ms >= 300000 ? exp / (ms / 3600000) : null, expPer: K.fins ? (K.done || K.expAt == null ? exp : K.expAt) / K.fins : null };
 }

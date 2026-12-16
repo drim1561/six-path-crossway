@@ -2367,7 +2367,7 @@ function mount(root, deps) {
   function endView() { return going() || (layout === 'tile' && pqHere()) ? null : ended; }   // a declaration: placeEl asks before this line runs
   // it takes the panel's numbers in Run and while the panel is folded; on Tile's other tabs it stays out of the way
   function endShown() { return !!endView() && (layout !== 'tile' || !popOpenNow || strip.dataset.sec === 'run'); }
-  // the top of the panel is the party quests' (Rimmah, 2026-12-15: PQ EXP/hr, average time, PQs/hr) while the PQ section shows,
+  // the top of the panel is the party quests' (Rimmah, 2026-12-15: PQ EXP/hr, the last PQ's time, PQs/hr) while the PQ section shows,
   // and closed too while you're in one: the streak's pace, or null for the run's numbers
   const pqTop = () => layout === 'tile' && strip.dataset.sec === 'pq' && (popOpenNow || pqHere()) ? GS().pqPace(streak) || {} : null;
   const stripView = () => endView() || (st.sharing ? null : viewing);
@@ -2432,9 +2432,9 @@ function mount(root, deps) {
     renderPer(s, o, saved);
     // the next level, live only
     show(SP.lvBox, !!top || (!saved && !isEnd));
-    put(SP.lvL, top ? 'Average time' : s && s.level ? 'Lv ' + (s.level + 1) + ' in' : 'Next level in');
-    put(SP.lv, top ? (top.avgMs != null ? clock(top.avgMs / 1000) : '·') : !saved && o.hrsToLevel != null ? fmtDur(o.hrsToLevel * 60) : '·');
-    put(SP.lvSub, top ? (top.avgMs != null ? 'over ' + top.avgN + (top.avgN === 1 ? ' PQ, ' : ' PQs, ') + top.avgOf + ' to finish' : '') : !saved && o.hrsToLevel != null && o.expToLevel != null ? fmtK(o.expToLevel) + ' to go' : '');
+    put(SP.lvL, top ? (top.avgOf === 'finish' ? 'Finish to finish' : 'Last PQ') : s && s.level ? 'Lv ' + (s.level + 1) + ' in' : 'Next level in');
+    put(SP.lv, top ? (top.lastMs != null ? clock(top.lastMs / 1000) : '·') : !saved && o.hrsToLevel != null ? fmtDur(o.hrsToLevel * 60) : '·');
+    put(SP.lvSub, top ? (top.avgN > 1 ? 'last 2: ' + clock(top.avg2 / 1000) + (top.avgN > 2 ? ' · last ' + top.avgN + ': ' + clock(top.avgMs / 1000) : '') : '') : !saved && o.hrsToLevel != null && o.expToLevel != null ? fmtK(o.expToLevel) + ' to go' : '');
     hoverText(SP.lvBox, !top && SP.lvSub.textContent ? SP.lvSub.textContent.replace(/ to go$/, ' EXP to go') : '');
     // the spare slot's joke line is gone since round 9: Tile puts Profit beside a lone potion instead
     show(SP.quip, false);

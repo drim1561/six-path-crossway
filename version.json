@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-15e",
-  "note": "Grind runs start and end by themselves, and Profit is what you pick up less your potions",
+  "version": "2026-12-16a",
+  "note": "The party quests tab shows your last PQ time, with the average of your last 2 and last 5",
   "past": [
+    {
+      "version": "2026-12-15e",
+      "note": "Grind runs start and end by themselves, and Profit is what you pick up less your potions"
+    },
     {
       "version": "2026-12-15d",
       "note": "Mesos and loot count from the pickup lines, so nothing asks you to open your bag"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-14b",
       "note": "A Grind run now ends by itself 5 minutes after you leave the map, and party quests are handled"
-    },
-    {
-      "version": "2026-12-14a",
-      "note": "Get the app now shows with pictures how to keep the download when your browser warns you"
     }
   ]
 }
