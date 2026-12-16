@@ -2031,19 +2031,66 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-sh small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1em; }
 .g-strip .g-srow { display: flex; align-items: baseline; justify-content: space-between; gap: .75em; padding: .25em 0; }
 .g-strip .g-srow .g-kl { font: 400 .8125em/1.25 var(--font-body); color: var(--muted); }
-/* Home's character: picture, name, level, then the ranks in three and where they come from */
-.g-strip .g-me { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .65em; align-items: center; padding: .6em 0 .2em; }
+/* Home (spec 2026-12-16-home-look-and-item-search): your character and its ranks, what you ate, your record, one gap (--hg) between everything.
+   The numbers sit in columns with a thin line between, one size and one weight. Only the level is big and gold */
+.g-strip .g-shome { --hg: .75em; }
+.g-strip .g-shome .bx-find { margin: var(--hg) 0; }
+.g-strip .g-homeb { display: grid; gap: var(--hg); align-content: start; }
+.g-strip .g-homeb > * { min-width: 0; }
+.g-strip .g-me { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--hg); align-items: center; }
 .g-strip .g-me > :is(img, .hr-nopic) { width: 3em; height: 3em; object-fit: contain; border-radius: var(--r-b); background: color-mix(in srgb, var(--page) 55%, transparent); }
-.g-strip .g-me small { display: block; font: 400 .8125em/1.3 var(--font-body); color: var(--muted); }
+.g-strip .g-me small, .g-strip .g-cell small, .g-strip .g-me-by { display: block; font: 400 .8125em/1.3 var(--font-body); color: var(--muted); }
 .g-strip .g-me .g-me-nm { display: block; font: 400 1.2em/1.2 var(--font-title); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g-strip .g-me .g-me-lv { font: 600 2em/1 var(--font-num); color: var(--num-big); }
-.g-strip .g-me .g-me-rk { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5em; padding-top: .6em; }
-.g-strip .g-me .g-me-rk b { font-size: 1.125em; line-height: 1.2; }
-.g-strip .g-me .g-me-by { grid-column: 1 / -1; padding-top: .4em; }
-.g-strip .g-me .g-me-by a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--muted); }
+.g-strip .g-me .g-me-rk { grid-column: 1 / -1; }
+.g-strip .g-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: .5em; }
+.g-strip .g-cells:empty { display: none; }
+.g-strip .g-cells.four { grid-template-columns: repeat(4, auto); }
+.g-strip .g-cell { display: flex; align-items: start; gap: .6em; min-width: 0; padding-left: var(--hg); border-left: 1px solid var(--g-line); }
+.g-strip .g-cell:first-child { padding-left: 0; border-left: 0; }
+.g-strip .g-cell > div { min-width: 0; }
+.g-strip .g-cell b { display: block; font: 500 .9375em/1.3 var(--font-num); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.g-strip .g-cell > img { flex: none; margin-top: .4em; width: 1.5em; height: 1.5em; object-fit: contain; image-rendering: pixelated; }
+.g-strip .g-hpart { display: grid; gap: .5em; padding-top: var(--hg); border-top: 1px solid var(--g-line); }
+.g-strip .g-homeb > .g-hpart:first-child { padding-top: 0; border-top: 0; }
+.g-strip .g-shome .g-sh { padding: 0; font-weight: 400; }
+.g-strip .g-shome .g-sh > span { color: var(--ink); font-weight: 500; }
+.g-strip .g-homeb .g-sh small { white-space: normal; text-align: right; }
+/* the narrow panel: the record two and two, three pictures over their numbers */
+.g-strip:not([data-wide="1"]) .g-shome { --hg: .6em; }
+.g-strip:not([data-wide="1"]) .g-me-rk { grid-template-columns: repeat(3, auto); }
+.g-strip:not([data-wide="1"]) .g-cells.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g-strip:not([data-wide="1"]) .g-cells.four > :nth-child(odd) { padding-left: 0; border-left: 0; }
+.g-strip:not([data-wide="1"]) .g-ate:has(> :nth-child(3)) .g-cell { flex-direction: column; gap: .15em; }
+.g-strip:not([data-wide="1"]) .g-ate:has(> :nth-child(3)) img { margin: 0; }
+.g-strip .g-me-by a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--muted); }
+.g-strip .g-me-by a:hover { color: var(--lime); }
+.g-strip .g-homeb :is(.g-snote, .g-me-add) { padding: 0; }
+.g-strip .g-homeb .g-me-add { justify-self: start; font-size: .8125em; }
+/* Home's find box (spec 2026-12-16-home-look-and-item-search): the results lie over Home, which keeps its room, so the panel never gets shorter
+   while you type. Rows are Crates' with a bigger picture; an item is picture, name and price, then its monsters */
+.g-strip .g-hin { display: grid; }
+.g-strip .g-hin > * { grid-area: 1 / 1; min-width: 0; }
+.g-strip .g-homeb.under { visibility: hidden; }
+.g-strip .bx-sr.g-hres { grid-template-columns: 2.46em minmax(0, 1fr) auto; column-gap: .77em; min-height: 3em; border-radius: 0; font-weight: 400; line-height: 1.35; }
+.g-strip .g-homef > .g-hres:first-child { border-top: 0; }
+.g-strip .bx-sr.g-hres > :is(img, i:first-child) { grid-row: 1 / 3; align-self: center; display: grid; place-items: center; width: 2.46em; height: 2.46em; object-fit: scale-down; }
+.g-strip div.bx-sr.g-hres > * { grid-row: 1 !important; }   /* one line: the picture too */
+.g-strip .bx-sr.g-hres > :is(.num, .g-hno) { grid-area: 1 / 3 / 3; align-self: center; }
+.g-strip .bx-sr.g-hres .num, .g-strip .g-hlv { font: 500 1em/1.25 var(--font-num); color: var(--ink); }
+.g-strip .bx-sr.g-hres small { grid-column: 2; }
+.g-strip .g-hno { color: var(--muted); white-space: nowrap; }
+.g-strip .g-hmob { display: block; background-repeat: no-repeat; background-position: 0 0; image-rendering: pixelated; }
+.g-strip .g-homef .g-hback { display: block; padding-top: .4em; font-size: .8125em; }
+.g-strip .g-item { display: grid; grid-template-columns: 2.5em minmax(0, 1fr) auto; column-gap: .75em; align-items: center; padding: .5em 0 .4em; }
+.g-strip .g-item > :is(img, i) { width: 2.5em; height: 2.5em; object-fit: scale-down; image-rendering: pixelated; }
+.g-strip .g-item .g-me-nm { font: 400 1.2em/1.2 var(--font-title); color: var(--ink); overflow-wrap: anywhere; }
+.g-strip .g-item > div { text-align: right; }
+.g-strip .g-item .g-kn { font: 600 1.375em/1.1 var(--font-num); color: var(--num-big); text-decoration: none; }
+.g-strip .g-item a.g-kn { display: inline-block; margin-bottom: .15em; border-bottom: 1px dotted var(--muted); }
+.g-strip .g-item a.g-kn:hover { color: var(--lime); }
+.g-strip .g-item small { display: block; font: 400 .75em/1.3 var(--font-body); color: var(--muted); }
 .g-strip .hr-who { padding: .5em 0; gap: .5em; font-size: .8125em; }
-.g-strip .g-me-add { padding-top: .6em; }
-.g-strip .g-me .g-me-by a:hover { color: var(--lime); }
 .g-strip .g-srow .g-kn { font-size: 1.125em; line-height: 1.2; white-space: nowrap; }
 /* By person (spec 2026-12-13-by-person): a light, the name as the game drew it, class and level, the slice. Not counted: the
    row dims and the light goes hollow (shape and brightness, not colour alone); not known yet: hollow at full strength */
@@ -3577,7 +3624,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-16f',
+  version: '2026-12-16g',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4691,27 +4738,27 @@ function rankBig(n, r) {
       c.url ? el('a', { href: c.url, target: '_blank', rel: 'noopener' }, 'From ClassicRank: see ' + (c.name || n)) : el('span', {}, 'From ClassicRank'), ...tools));
 }
 // the pop-out's Home: the first character from what this card kept, never an ask of its own. null until the names are read; openHome: to the
-// Home page, where characters are added. key: what it shows, so the panel builds node() only when that changed
+// Home page, where characters are added. key: what it shows, so the panel builds node() only when that changed. by: the credit, at Home's foot
 function rankPanel(openHome) {
   if (!rankHas && sessionKnown) rankRead();   // signed out it's ready at once
   if (rankHas !== 'ready') return null;
   const n = rankNames[0], all = rankKept(), r = n && all['c:' + n.toLowerCase()], c = r && r.c;
   if (!rankStats && all.stats && all.stats.c) rankStats = all.stats.c;
   const top = c ? rankTop(c) : '', q = rankQuestion(), card = rankPanelCard(n, r, c, top, openHome);
-  return { key: JSON.stringify([n, r && r.none, c, top, q && q.key]), node: () => q ? el('div', {}, card(), q.node(openHome)) : card() };
+  return { key: JSON.stringify([n, r && r.none, c, top, q && q.key]), node: () => q ? el('div', {}, card(), q.node(openHome)) : card(),
+    // the app's panel can't open a window of its own: the page asks for the link, and the app hands it to the browser
+    by: c ? () => el('small', { class: 'g-me-by' }, c.url ? el('a', { href: c.url, target: '_blank', rel: 'noopener', onclick: e => { if (APP) { e.preventDefault(); window.open(c.url, '_blank'); } } }, 'From ClassicRank') : 'From ClassicRank') : null };
 }
 function rankPanelCard(n, r, c, top, openHome) {
   return () => {
     if (!n) return el('button', { type: 'button', class: 'g-smore g-me-add', onclick: openHome }, 'Add your character');
     if (r && r.none) return el('p', { class: 'g-snote' }, "ClassicRank hasn't listed " + n + ' yet');
     if (!c) return el('div', { class: 'g-me' }, el('b', { class: 'g-me-nm' }, n));
-    const rk = (v, label) => v ? el('div', {}, el('b', { class: 'g-kn' }, v), el('small', {}, label)) : null;
+    const rk = (v, label) => v ? el('div', { class: 'g-cell' }, el('div', {}, el('b', {}, v), el('small', {}, label))) : null;
     return el('div', { class: 'g-me' }, rankPic(c, ''),
       el('div', {}, el('b', { class: 'g-me-nm' }, c.name || n), el('small', {}, [c.job, rankWorld(c.world)].filter(Boolean).join(' · ')), top ? el('small', {}, top) : null),
       c.level == null ? null : el('b', { class: 'g-me-lv', title: 'Level' }, String(c.level)),
-      el('div', { class: 'g-me-rk' }, rk(c.overall && '#' + rankFmt(c.overall), 'Overall'), rk(c.jobRank && '#' + rankFmt(c.jobRank), c.job), rk(c.fame != null && rankFmt(c.fame), 'Fame')),
-      // the app's panel can't open a window of its own: the page asks for the link, and the app hands it to the browser
-      el('small', { class: 'g-me-by' }, c.url ? el('a', { href: c.url, target: '_blank', rel: 'noopener', onclick: e => { if (APP) { e.preventDefault(); window.open(c.url, '_blank'); } } }, 'From ClassicRank') : 'From ClassicRank'));
+      el('div', { class: 'g-me-rk g-cells' }, rk(c.overall && '#' + rankFmt(c.overall), 'Overall'), rk(c.jobRank && '#' + rankFmt(c.jobRank), c.job), rk(c.fame != null && rankFmt(c.fame), 'Fame')));
   };
 }
 function rankMini(n, r) {

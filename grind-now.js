@@ -1,7 +1,7 @@
 // The Now grinding card on top of the Grind page. First its "what is worth catching here" logic, pure functions on the data
 // files: each monster's drops in a column, the gear that is for you, and which of your picked-up items were the ones to catch.
 // Then build, which draws the card from them.
-// window.GrindNow = { shortName, dropColumns, dropList, wantedOf, forYou, pickedRows, logRows, table, build }
+// window.GrindNow = { shortName, dropColumns, dropList, wantedOf, forYou, pickedRows, logRows, itemList, findItems, table, build }
 //   D = data/grind-drops.json, L = data/loot-icons.json, mobName(id) -> a monster's name
 (function () {
 'use strict';
@@ -124,6 +124,43 @@ function pickedRows(loot, wanted, L, limit = 5, D = null) {
   const rank = r => r.got === 'sure' ? 0 : r.got === 'maybe' ? 1 : 2;
   rows.sort((a, b) => rank(a) - rank(b) || b.value - a.value);
   return { rows: rows.slice(0, limit), more: Math.max(0, rows.length - limit), value: loot.value };
+}
+
+// Home's item search (spec 2026-12-16-home-look-and-item-search). itemList: every item there is, one for each name (P = data/item-prices.json):
+// { name, find: its words as findItems compares them, cell: its picture or null, npc, price, cozy, sold: the price comes from sales, mobs: ids }
+const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function itemList(L, D, P) {
+  const by = new Map(), key = n => plain(n) || String(n).trim();   // (Cozy spells some names with other marks)
+  const add = (name, cell, npc, p) => {
+    const k = key(name), had = by.get(k);
+    if (!had) by.set(k, { name: String(name).trim(), find: plain(name), cell, npc: npc || 0, price: p ? p[0] : null, cozy: p ? p[1] : null, sold: !!(p && p[2]), mobs: [] });
+    else {
+      if (!had.npc && npc) had.npc = npc;
+      if (!had.price && p) [had.price, had.cozy, had.sold] = [p[0], p[1], !!p[2]];
+    }
+  };
+  for (const [id, [, name, npc, cell]] of Object.entries(L.items)) add(name, cell, npc, P.fm[id]);
+  for (const [name, ...p] of P.more) add(name, null, 0, p);
+  for (const m of Object.keys(D.mobs)) for (const id of D.mobs[m]) {
+    const n = L.items[id] ? L.items[id][1] : (D.items[id] || {}).n;
+    if (!n) continue;
+    if (!by.has(key(n))) add(n, null, D.items[id].npc, null);   // a drop neither of them has
+    const on = by.get(key(n)).mobs;
+    if (!on.includes(+m)) on.push(+m);
+  }
+  return [...by.values()];
+}
+// the items with every word typed in their name: the exact name, names that start with it, names with a word that does, the rest; in each
+// the priced ones first, then the shorter names. Their monsters nearest your level first, lowest first with no level known.
+// mobs: grind.json's { id: [name, level] }
+function findItems(words, items, mobs, level) {
+  const q = plain(words), w = q.split(' ');
+  if (!q) return [];
+  const rank = n => n === q ? 0 : n.startsWith(q) ? 1 : n.includes(' ' + q) ? 2 : 3, lv = m => mobs[m] ? mobs[m][1] : 999;
+  const far = m => level == null ? lv(m) : Math.abs(lv(m) - level);
+  return items.filter(it => w.every(x => it.find.includes(x)))
+    .sort((a, b) => rank(a.find) - rank(b.find) || !!b.price - !!a.price || a.name.length - b.name.length || (a.name < b.name ? -1 : 1))
+    .map(it => Object.assign({}, it, { mobs: it.mobs.slice().sort((a, b) => far(a) - far(b) || lv(a) - lv(b)) }));
 }
 
 // The clean tables of Drops here and What you picked up (2026-12-11, Rimmah: just the item picture, rows not so big): a head row,
@@ -280,5 +317,5 @@ function build({ el, band, tools, right, under, lamp, mapPick, classPick, steps,
   return { el: card, update };
 }
 
-window.GrindNow = { shortName, dropColumns, dropList, wantedOf, forYou, pickedRows, logRows, table, build };
+window.GrindNow = { shortName, dropColumns, dropList, wantedOf, forYou, pickedRows, logRows, itemList, findItems, table, build };
 })();

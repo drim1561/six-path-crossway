@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-16f",
-  "note": "Needs you slides out beside the panel, more pickups show by name, and scrolling no longer jumps",
+  "version": "2026-12-16g",
+  "note": "Find any item from Home to see its price and which monsters drop it, and Home has a tidier look",
   "past": [
+    {
+      "version": "2026-12-16f",
+      "note": "Needs you slides out beside the panel, more pickups show by name, and scrolling no longer jumps"
+    },
     {
       "version": "2026-12-16e",
       "note": "The Overlay stays smoother while you drag it or type in it"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-15b",
       "note": "The party quests tab: your PQs, their pace and the boxes you opened, counted once each"
-    },
-    {
-      "version": "2026-12-15a",
-      "note": "Party quest boxes are read on more window sizes, and a stale level gives way to the level box"
     }
   ]
 }

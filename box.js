@@ -965,8 +965,8 @@
         if (saved) {
           read.count++;
           if (read.on && round) {
-            // a round's first read pull brings the panel to Crates, as the rows took the window before; later ones leave the pick be
-            if (pop.pulled !== round.round && P && P.grinding()) P.sec.show();
+            // a round's first read pull brings the panel to Crates (not from a search on Home), as the rows took the window before; later ones leave the pick be
+            if (pop.pulled !== round.round && P && P.grinding()) P.sec.show(true);
             pop.pulled = round.round; pop.last = null;
           }
         } else read.missed++;

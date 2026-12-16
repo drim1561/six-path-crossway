@@ -101,11 +101,11 @@ const PQ_SAYS = { run: ['In a PQ', 'In a party quest, counting its time and EXP'
 const STUCK_MS = 30000, STALE_MS = 15 * 60000, NO_GAME_TICKS = 20;
 // which tab the panel is on next (home first, 2026-12-15): the one it's on, unless something started and the panel isn't being used.
 // f: tab, now, kills (when the run's latest three were), pq (in a party quest map), using (the mouse or keyboard is on the panel), clickT (the
-// last click in it), moved and pqMoved (it has moved for this run or this party quest, or you picked a tab since it started), pqAuto (it went to PQ by itself)
+// last click in it), words (there are words in Home's find box), moved and pqMoved (it has moved for this run or this party quest, or you picked a tab since it started), pqAuto (it went to PQ by itself)
 const GRIND_KILLS = 3, GRIND_MS = 60000, CLICK_WAIT = 10000;
 function grindOn(kills, now) { const k = kills.slice(-GRIND_KILLS); return k.length === GRIND_KILLS && k[2] - k[0] <= GRIND_MS && now - k[2] < GRIND_MS; }
 function nextTab(f) {
-  if (f.using || (f.clickT != null && f.now - f.clickT < CLICK_WAIT)) return f.tab;
+  if (f.using || (f.clickT != null && f.now - f.clickT < CLICK_WAIT) || (f.words && f.tab === 'home')) return f.tab;
   if (f.pq) return !f.pqMoved && (f.tab === 'home' || f.tab === 'run') ? 'pq' : f.tab;
   if (f.tab === 'pq' && f.pqAuto) return 'home';
   return f.tab === 'home' && !f.moved && grindOn(f.kills, f.now) ? 'run' : f.tab;
@@ -574,8 +574,9 @@ function mount(root, deps) {
   const SP = {};
   const WIDTHS = { tile: { 1: 280, 2: 280 }, bar: { 1: 1000, 2: 1000 }, column: { 1: 344, 2: 344 } };
   // the open panel is this wide (spec 2026-12-15-self-running-sessions) on every tab but PQ, its text the size it has at WIDTHS. With the tabs'
-  // column (TABS_W) it's never over a third of the screen: there it stays at WIDTHS
-  const WIDE = 400, TABS_W = 84;
+  // column (TABS_W) it's never over a third of the screen: the first that fits (476 for Home's columns, 2026-12-16), else it stays at WIDTHS
+  const WIDES = [476, 400], TABS_W = 84;
+  let openW = WIDES[0];   // the one it has while data-wide is 1
   // the text is never bigger than the mockups' 14 px (times the app's Size): a layout whose lines are shorter than its width
   // (Column) keeps the room beside them rather than taking a bigger font, one whose lines are longer (Tile) takes a smaller one
   const FONT = 16;
@@ -677,6 +678,13 @@ function mount(root, deps) {
   const showFold = (k, on) => { const was = SP[k].hidden; show(SP[k], on); show(SP[k + 'L'], runOpen[k]); attr(SP[k + 'B'], 'aria-expanded', String(runOpen[k])); return was === on; };
   // name, the quiet line under it, the number
   const foldRow = ([w, sub, v, c]) => el('div', { class: 'g-srow' }, el('span', { class: 'g-kl' }, w, sub ? el('small', {}, sub) : null), el('b', { class: 'g-kn' + (c ? ' ' + c : '') }, v));
+  // Home: the find box, then what renderSecHome fills (homeB) and the search's results (homeF) in the one place, so the panel is never shorter
+  // than Home while you type, and a redraw of Home leaves the words and the keyboard alone
+  const homeParts = () => el('div', { class: 'g-ssec g-shome', onkeydown: e => { if (e.key === 'Escape' && SP.homeQ.value) { e.preventDefault(); findClear(); SP.homeQ.focus(); } } },
+    SP.homeQ = el('input', { class: 'bx-find', type: 'search', placeholder: 'Find any item', 'aria-label': 'Find any item', autocomplete: 'off', spellcheck: 'false',
+      onfocus: () => loadItems(), oninput: () => { loadItems(); findNew(); },
+      onkeydown: e => { if (e.key === 'Enter' && !e.isComposing && !openItem && firstHit) { openItem = firstHit; findMore = false; renderFind(); } } }),
+    el('div', { class: 'g-hin' }, SP.homeB = el('div', { class: 'g-homeb' }), SP.homeF = el('div', { class: 'g-homef', hidden: '' })));
   const strip = el('div', { class: 'g-strip', id: 'g-strip', 'data-layout': layout, 'data-pots': '1', 'data-tabs': FOLDS ? '0' : '1', 'data-wide': '0', hidden: '' },
     // .g-right: Bar's one right cell (the light, the four icons); Tile lays its children out on its own
     el('div', { class: 'g-top' }, SP.right = el('div', { class: 'g-right' },
@@ -731,7 +739,7 @@ function mount(root, deps) {
         // Run's folded lines (spec 2026-12-15-self-running-sessions): the party, where the session went, then money in and out at the foot
         runFold('power', 'Party', () => renderPartyFold(partyFoldOf)), runFold('spots', '', () => renderClocks(Date.now())), runFold('money', 'Money in and out', () => { moneyAll = false; renderMoney(moneyOf); }),
         SP.sParty = el('div', { class: 'g-ssec g-sparty' }, el('h3', { class: 'g-sh' }, el('span', {}, 'Party'))),
-        SP.sDrops = el('div', { class: 'g-ssec g-sdrops' }), SP.sLoot = el('div', { class: 'g-ssec g-sloot' }), SP.sPq = el('div', { class: 'g-ssec g-spq' }), SP.sHome = el('div', { class: 'g-ssec g-shome' }), SP.sCrates = el('div', { class: 'g-ssec g-scrates' }), SP.sRecipes = el('div', { class: 'g-ssec g-srecipes' }), SP.sPath = el('div', { class: 'g-ssec g-spath' })),
+        SP.sDrops = el('div', { class: 'g-ssec g-sdrops' }), SP.sLoot = el('div', { class: 'g-ssec g-sloot' }), SP.sPq = el('div', { class: 'g-ssec g-spq' }), SP.sHome = homeParts(), SP.sCrates = el('div', { class: 'g-ssec g-scrates' }), SP.sRecipes = el('div', { class: 'g-ssec g-srecipes' }), SP.sPath = el('div', { class: 'g-ssec g-spath' })),
       SP.tilesBox = el('div', { class: 'g-tiles' }, SP.pots[0].box, SP.quip = el('div', { class: 'g-quip', hidden: '' }, SP.quipB = el('b', {}), SP.quipS = el('span', {}))),
       SP.sumLink),
     // what hangs off the Tile's right side: the Needs you tab (drawAsk; on the Bar it's a line under EXP an hour), then Party power's, level
@@ -862,7 +870,7 @@ function mount(root, deps) {
   function panelReset() {
     if (FOLDS) tabsOut(false);
     popOpenNow = FIRST_OPEN; syncOpen(); runOpen.power = runOpen.spots = runOpen.money = moneyAll = false;
-    secPick = FIRST_SEC; movedRun = clickT = null; pqMoved = pqAuto = false; syncSec(); SP.sec.scrollTop = 0;   // (and it may move again for the run going on)
+    secPick = FIRST_SEC; movedRun = clickT = null; pqMoved = pqAuto = false; findClear(); syncSec(); SP.sec.scrollTop = 0;   // (and it may move again for the run going on)
   }
   // the panel moves to the right tab by itself (nextTab has the rules): asked after every reading and every second. movedRun is the run it
   // moved for, or that you picked a tab in once it was going; pqMoved the same for the party quest you're in
@@ -876,7 +884,7 @@ function mount(root, deps) {
     if (!pq) pqMoved = false;
     if (!overlay.win()) return;
     // while clicks pass through, the mouse over the panel is the game's: only a click in the panel counts
-    const to = nextTab({ tab: strip.dataset.sec, now, kills, pq, using: overlay.used() && !strip.classList.contains('g-pass'), clickT, moved: id != null && movedRun === id, pqMoved, pqAuto });
+    const to = nextTab({ tab: strip.dataset.sec, now, kills, pq, using: overlay.used() && !strip.classList.contains('g-pass'), clickT, words: !!SP.homeQ.value.trim(), moved: id != null && movedRun === id, pqMoved, pqAuto });
     if (to === strip.dataset.sec) return;
     if (to === 'pq') pqMoved = pqAuto = true;
     if (to === 'run') movedRun = id;
@@ -927,10 +935,10 @@ function mount(root, deps) {
     } else if (SP.el.parentNode !== SP.right) SP.right.append(SP.el);
   }
   placeEl();
-  // is the open panel the wider one: Tile, any tab but PQ, and room for it with the tabs on the screen it's on
+  // how wide the open panel is, 0 for the narrow one: Tile, any tab but PQ, and room for it with the tabs on the screen it's on
   function wideNow() {
     const D = strip.dataset, scr = strip.ownerDocument.defaultView.screen;
-    return layout === 'tile' && D.layout === 'tile' && D.open === '1' && D.sec !== 'pq' && (WIDE + TABS_W) * scale / 100 * 3 <= scr.width;
+    return layout === 'tile' && D.layout === 'tile' && D.open === '1' && D.sec !== 'pq' && WIDES.find(w => (w + TABS_W) * scale / 100 * 3 <= scr.width) || 0;
   }
   // the window the panel lives in, as wide as its layout and tile count (times the app's Size) and as tall as the panel
   // shows: a window dragged to another size goes back. The app's overlay and Settings are windows of their own, titled
@@ -943,8 +951,8 @@ function mount(root, deps) {
     side: () => (app ? SP.side : SP.ptab).getBoundingClientRect().width,
     font: () => FONT * scale / 100, scroller: () => SP.sec,
     // (and as Run without the tabs, so every tab has the one text size)
-    wide: () => { const D = strip.dataset, was = [D.open, D.tabs, D.sec]; D.open = '1'; D.tabs = '0'; D.sec = 'run'; D.wide = '0'; return () => { [D.open, D.tabs, D.sec] = was; D.wide = wideNow() ? '1' : '0'; }; },
-    grow: () => strip.dataset.wide === '1' ? (WIDE - WIDTHS.tile[1]) * scale / 100 : 0, thin: () => { strip.dataset.wide = ''; },
+    wide: () => { const D = strip.dataset, was = [D.open, D.tabs, D.sec]; D.open = '1'; D.tabs = '0'; D.sec = 'run'; D.wide = '0'; return () => { [D.open, D.tabs, D.sec] = was; const w = wideNow(); if (w) openW = w; D.wide = w ? '1' : '0'; }; },
+    grow: () => strip.dataset.wide === '1' ? (openW - WIDTHS.tile[1]) * scale / 100 : 0, thin: () => { strip.dataset.wide = ''; },
     left: () => SP.secRow.getClientRects().length ? SP.secRow.getBoundingClientRect().width : 0,
     // (on Tile the Needs you tab is outside the panel, and hiding it to measure would play its slide again)
     hide: () => [strip.dataset.layout !== 'tile' && SP.l3, SP.upd], alert: () => strip.dataset.layout !== 'tile' ? SP.l3 : null,
@@ -953,7 +961,7 @@ function mount(root, deps) {
     // the window closed (Settings with it, if it was open); the share and the session go on
     // how far the window sits left of its place because of the tabs and the wider panel, kept beside the spot the app keeps. None kept:
     // the app places its first window by the size it opens at, the wider panel in it
-    shift: v => { if (v != null) store.set('grind.popShift', String(v)); const was = store.get('grind.popShift'); return was ? +was || 0 : strip.dataset.wide === '1' ? Math.round((WIDE - WIDTHS.tile[1]) * scale / 100) : 0; },
+    shift: v => { if (v != null) store.set('grind.popShift', String(v)); const was = store.get('grind.popShift'); return was ? +was || 0 : strip.dataset.wide === '1' ? Math.round((openW - WIDTHS.tile[1]) * scale / 100) : 0; },
     onOpen: () => { if (FOLDS) tabsOut(true, TABS_START); if (popOpenNow && secPick === 'home') renderLife(); },
     onUse: on => { if (FOLDS) tabsOut(true, on ? 0 : TABS_LEFT); },
     onClose: () => { panelReset(); SP.gear.setAttribute('aria-pressed', 'false'); showPop(); popGone.slice().forEach(cb => { try { cb(); } catch (e) { setTimeout(() => { throw e; }); } }); },
@@ -3049,10 +3057,10 @@ function mount(root, deps) {
     grinding: () => !!st.sharing,
     onGone: cb => { popGone.push(cb); },
     // step 5: the Crates section, box.js's to fill. can(): the panel has sections (Tile). on(): Crates is showing in
-    // the window. show(): open the panel on Crates, false where it can't
+    // the window. show(byItself): open the panel on Crates, false where it can't, or where nobody pressed for it and there are words in Home's find box
     sec: { el: SP.sCrates, can: () => strip.dataset.layout === 'tile',
       on: () => !!overlay.win() && popOpenNow && strip.dataset.sec === 'crates' && pop.sec.can(),
-      show: () => { if (!pop.sec.can()) return false; if (!popOpenNow) toggleOpen(); if (secPick !== 'crates') goSec('crates'); return true; } },
+      show: byItself => { if (!pop.sec.can() || (byItself && popOpenNow && strip.dataset.sec === 'home' && SP.homeQ.value.trim())) return false; if (!popOpenNow) toggleOpen(); if (secPick !== 'crates') goSec('crates'); return true; } },
   };
   // in the app the overlay opens by itself when the share starts (and from Show the overlay), in the last layout
   function popOut() {
@@ -3391,7 +3399,7 @@ function mount(root, deps) {
     if (popOpenNow && strip.dataset.sec === 'loot') overlay.fit();
   }
   // Home in the panel (spec 2026-12-15-home-first): your character (deps.character, what Home's ClassicRank card kept), what you ate with
-  // your place on Top eaters, beside it your record and boxes opened (under it in a narrow panel). The board and the box count are asked only while Home is open, at most every 5 minutes (deps.board is Home's own ask)
+  // your place on Top eaters, then your record and boxes opened, all in columns (spec 2026-12-16-home-look-and-item-search). The board and the box count are asked only while Home is open, at most every 5 minutes (deps.board is Home's own ask)
   let sHomeKey = null, meKey = null, meEl = null, homeL = null, hBoard = null, hBoxes = null, homeAt = 0, homeUid = null;
   function homeAsk() {
     const uid = pqUid();
@@ -3404,25 +3412,88 @@ function mount(root, deps) {
   function renderSecHome() {
     const L = homeL, who = deps.character ? deps.character(openHome) : null;
     if (!L) return;   // the runs aren't listed yet
-    const row = (l, v, sub) => foldRow([l, sub, v]);
-    const rows = [], ate = [];
+    const rows = [], ate = [];   // [label, number, picture or hover]
+    let place = '';
     if (L.sessions) {
       rows.push(['Best EXP/hr', L.best.expHr ? fmtK(L.best.expHr.v) : '·'], ['Time grinding', fmtDur(L.mins)]);
-      if (L.kills && L.kills.n > 0) rows.push(['Monsters felled', 'about ' + fmtK(L.kills.n)]);
-      for (const [label, n] of [['Lemons', L.lemon.used], ['Meat', L.meat.used], ['Other potions', L.other.drinks]]) if (n > 0) ate.push([label, fmt(n)]);
+      if (L.kills && L.kills.n > 0) rows.push(['Monsters killed', fmtK(L.kills.n), 'Worked out from your EXP and what the monsters on your maps give']);
+      for (const [label, n, id] of [['Lemons', L.lemon.used, 2010005], ['Meat', L.meat.used, 2010003], ['Other potions', L.other.drinks, 2000002]]) if (n > 0) ate.push([label, fmt(n), id]);   // (a White Potion's picture)
     }
     const me = hBoard && signedIn() ? hBoard.rows.find(r => r.me) : null;
     if (me) { const pl = Number(me.place), gap = Number(hBoard.rows[0].eaten) - Number(me.eaten), th = pl % 100 >= 11 && pl % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][pl % 10] || 'th';
-      ate.push(['Top eaters', pl + th, fmt(Number(me.eaten)) + ' eaten' + (pl > 1 && gap > 0 ? ' · ' + fmt(gap) + ' behind 1st' : '')]); }
-    if (hBoxes > 0 && signedIn()) rows.push(['Boxes opened', String(hBoxes)]);
-    const key = JSON.stringify([rows, ate, L.sessions, who && who.key]);
+      place = pl + th + ' on Top eaters' + (pl > 1 && gap > 0 ? ' · ' + fmt(gap) + ' behind 1st' : ''); }
+    if (hBoxes > 0 && signedIn()) rows.push(['Boxes opened', fmt(hBoxes)]);
+    const key = JSON.stringify([rows, ate, place, L.sessions, who && who.key, !!lootIdx]);
     if (key === sHomeKey) return;
     sHomeKey = key;
     if (who && who.key !== meKey) { meKey = who.key; meEl = who.node(); }   // built only when it changed, so its picture doesn't blink
-    SP.sHome.replaceChildren(...(who ? [meEl] : []), el('div', { class: 'g-two' }, ate.length ? el('div', {}, el('h3', { class: 'g-sh' }, el('span', {}, 'Eaten')), ...ate.map(r => row(...r))) : null,
-      el('div', {}, el('h3', { class: 'g-sh' }, el('span', {}, 'Your record'), L.sessions ? el('small', {}, L.sessions + (L.sessions === 1 ? ' run' : ' runs')) : null),
-        ...(L.sessions ? [] : [el('p', { class: 'g-snote' }, 'Your record starts with your first run.')]), ...rows.map(r => row(...r)))));
+    const cell = (v, label, src, title) => el('div', Object.assign({ class: 'g-cell' }, title ? { title } : {}), src ? el('img', { src, alt: '' }) : null, el('div', {}, el('b', {}, v), el('small', {}, label)));
+    const part = (head, small, body) => el('div', { class: 'g-hpart' }, el('h3', { class: 'g-sh' }, el('span', {}, head), small ? el('small', {}, small) : null), body);
+    const by = who && who.by ? who.by() : null;
+    SP.homeB.replaceChildren(...[who ? meEl : null,
+      ate.length || place ? part('Eaten', place, ate.length ? el('div', { class: 'g-cells g-ate' }, ate.map(([l, v, id]) => cell(v, l, lootIdx ? cellPic(lootIdx.items[id][3]) : null))) : null) : null,
+      part('Your record', L.sessions ? L.sessions + (L.sessions === 1 ? ' run' : ' runs') : '', [L.sessions ? null : el('p', { class: 'g-snote' }, 'Your record starts with your first run.'),
+        rows.length ? el('div', { class: 'g-cells' + (rows.length > 3 ? ' four' : '') }, rows.map(([l, v, t]) => cell(v, l, null, t))) : null]), by].filter(Boolean));
     if (popOpenNow && strip.dataset.sec === 'home') overlay.fit();
+  }
+  // Home's find box (spec 2026-12-16-home-look-and-item-search): any item, its Cozy price and what drops it. GrindNow.itemList and findItems do the
+  // finding; the prices (data/item-prices.json) load the first time the box is used. openItem: the item open, by its name; firstHit: what Enter opens
+  let itemsAll = null, itemsDay = '', itemsLoad = null, itemsFail = false, openItem = null, findMore = false, firstHit = null;
+  function loadItems() {
+    if (itemsLoad) return;
+    itemsFail = false;
+    itemsLoad = Promise.all([dataFile('item-prices.json'), drops || dataFile('grind-drops.json'), loadSheet()]).then(([P, D]) => {
+      itemsAll = window.GrindNow.itemList(lootIdx, D, P);
+      itemsDay = new Date(P.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }).catch(() => { itemsLoad = null; itemsFail = true; }).then(renderFind);
+  }
+  function findNew() { openItem = null; findMore = false; renderFind(); SP.sec.scrollTop = 0; }
+  function findClear() { SP.homeQ.value = ''; findNew(); }
+  const FOUND = 7, FOUND_MORE = 40, DROPPERS = 5;
+  function renderFind() {
+    const q = SP.homeQ.value.trim(), F = SP.homeF, had = F.contains(F.ownerDocument.activeElement);
+    F.hidden = !q; SP.homeB.classList.toggle('under', !!q); firstHit = null;
+    if (!q) F.replaceChildren();
+    else if (!itemsAll) F.replaceChildren(el('p', { class: 'g-snote' }, itemsFail ? "Couldn't load the items. Type again to try again." : 'Getting the items.'));
+    else {
+      const hits = window.GrindNow.findItems(q, itemsAll, data.mobs, levelNow()), one = hits.length === 1 ? hits[0] : hits.find(h => h.name === openItem);
+      if (hits.length) firstHit = hits[0].name;
+      F.replaceChildren(...(one ? itemView(one, hits.length > 1) : hitList(hits)));
+    }
+    // the tallest it was while there are words (Show more's long list aside), so the panel doesn't jump with the letters. In em, as the text can shrink
+    if (!q) F.style.minHeight = ''; else if (!findMore && F.offsetHeight) F.style.minHeight = F.offsetHeight / parseFloat(getComputedStyle(F).fontSize) + 'em';
+    // the button pressed is gone: the keyboard goes to the first one there now (or, after Show more, the first new one)
+    if (had) { const b = F.querySelectorAll('button')[findMore && !openItem ? FOUND : 0]; if (b) b.focus({ preventScroll: true }); }
+    if (popOpenNow && strip.dataset.sec === 'home') overlay.fit();
+  }
+  const itemPic = it => { const src = it.cell != null ? cellPic(it.cell) : null; return src ? el('img', { src, alt: '' }) : el('i'); };
+  const moreRow = (words, can) => el('div', { class: 'g-sfoot' }, el('span', {}, words), can ? el('button', { type: 'button', class: 'g-smore', onclick: () => { findMore = true; renderFind(); } }, 'Show more') : null);
+  function hitList(hits) {
+    if (!hits.length) return [el('p', { class: 'g-snote' }, 'No item by that name. Try one word of it.')];
+    const shown = hits.slice(0, findMore ? FOUND_MORE : FOUND), n = hits.length;
+    return [...shown.map(it => el('button', { type: 'button', class: 'bx-sr pick g-hres', onclick: () => { openItem = it.name; findMore = false; renderFind(); SP.sec.scrollTop = 0; } }, itemPic(it),
+      el('span', { class: 'nm' }, it.name), el('span', { class: it.price ? 'num' : 'g-hno' }, it.price ? fmtK(it.price) : it.npc ? 'NPC ' + fmtK(it.npc) : 'no price yet'),
+      el('small', {}, !it.mobs.length ? 'No monster on our drop list' : it.mobs.length === 1 ? data.mobs[it.mobs[0]][0] : it.mobs.length + ' monsters'))),
+    n > shown.length ? moreRow(shown.length + ' of ' + n + (findMore ? '. Type more of the name.' : ''), !findMore) : null].filter(Boolean);
+  }
+  // a monster's picture: the first frame of its walk, no bigger than 2.15em (28 px where the row's text is 13)
+  function dropperPic(id) {
+    const S = mobSprites && mobSprites[id]; if (!S) return el('i');
+    const k = Math.min(1, 28 / S[0], 28 / S[1]) / 13, em = v => (v * k).toFixed(3) + 'em';
+    return el('i', {}, el('i', { class: 'g-hmob', style: 'width:' + em(S[0]) + ';height:' + em(S[1]) + ';background-image:url(' + new URL('sprites/mobs/' + id + '.png', location.href).href + ');background-size:' + em(S[0] * S[2]) + ' 100%' }));
+  }
+  function itemView(it, back) {
+    const cozy = it.cozy && 'https://cozy.markets/items/' + it.cozy, ms = findMore ? it.mobs : it.mobs.slice(0, DROPPERS);
+    const price = !it.price ? el('b', { class: 'g-kn' }, it.npc ? fmtK(it.npc) : '·') : el('a', { class: 'g-kn', href: cozy, target: '_blank', rel: 'noopener', title: 'Open on Cozy Markets',
+      onclick: e => { if (app) { e.preventDefault(); window.open(cozy, '_blank'); } } }, fmtK(it.price));   // the app's panel can't open a window of its own: the page asks
+    return [back ? el('button', { type: 'button', class: 'g-smore g-hback', onclick: () => findNew() }, 'Back to results') : null,
+      el('div', { class: 'g-item' }, itemPic(it), el('b', { class: 'g-me-nm' }, it.name), el('div', {}, price,
+        el('small', {}, it.price ? (it.sold ? 'FM price' : 'asking price, few sales') : it.npc ? 'what an NPC pays' : 'no price yet'))),
+      el('h3', { class: 'g-sh' }, el('span', {}, 'Dropped by'), it.mobs.length > 1 && levelNow() != null ? el('small', {}, 'nearest your level first') : null),
+      ...(it.mobs.length ? ms.map(m => el('div', { class: 'bx-sr g-hres' }, dropperPic(m), el('span', { class: 'nm' }, data.mobs[m][0]), el('span', { class: 'g-hlv' }, 'Lv ' + data.mobs[m][1])))
+        : [el('p', { class: 'g-snote' }, 'No monster on our drop list.')]),
+      ms.length < it.mobs.length ? moreRow(ms.length + ' of ' + it.mobs.length, true) : null,
+      it.price ? el('p', { class: 'g-snote' }, 'Prices from Cozy Markets, ' + itemsDay) : null].filter(Boolean);
   }
   const endedAt = e => 'Run ended ' + (new Date(e.tLast).toDateString() === new Date().toDateString() ? 'at ' + timeOfDay(e.tLast) : dateOf(e.tLast));
   // How it went in the app: the Run summary's own numbers (renderEndSum), one row each, for a saved run
@@ -3529,7 +3600,7 @@ function mount(root, deps) {
   dataFile('grind-drops.json').then(D => { drops = D; fillClass(D); render(); }, () => {});
   dataFile('mob-sprites.json').then(S => { mobSprites = S; render(); renderLife(); }, () => {});
   if (PICKUPS) dataFile('loot-worth.json').then(w => { GS().setWorth(w); render(); }, () => {});
-  loadSheet().catch(() => {});
+  loadSheet().then(renderSecHome, () => {});   // Eaten's pictures
   if (going()) setStatus('Carrying on your session from ' + timeOfDay(session.t0) + '. Press Start to carry on.');
   window.Grind.debug = { noteFrame, loadMaps, chat: takeChat, session: () => session, state: () => ({ reads: st.reads, ticks: st.ticks, line: st.line, m: st.m, level: st.level, slow: !!st.pickupSlow }),
     // the overlay, opened as Start opens it (the app's own test); resolves to whether it's open
