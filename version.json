@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-16a",
-  "note": "The party quests tab shows your last PQ time, with the average of your last 2 and last 5",
+  "version": "2026-12-16b",
+  "note": "The Holiday Mystery Fashion Crate is on NX Crates, and a crate item under your mouse is read now",
   "past": [
+    {
+      "version": "2026-12-16a",
+      "note": "The party quests tab shows your last PQ time, with the average of your last 2 and last 5"
+    },
     {
       "version": "2026-12-15e",
       "note": "Grind runs start and end by themselves, and Profit is what you pick up less your potions"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-14c",
       "note": "Path is in the panel now: press the dots, then Path, for where to train and Read stats"
-    },
-    {
-      "version": "2026-12-14b",
-      "note": "A Grind run now ends by itself 5 minutes after you leave the map, and party quests are handled"
     }
   ]
 }

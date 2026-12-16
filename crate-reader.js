@@ -29,6 +29,9 @@
   var T_SLOT = 30;                 // a frame is up
   var T_STILL = 7;                 // the pictures have stopped changing
   var T_ITEM = 36, T_LEAD = 1.3;   // an item is read: close enough, and the runner up clearly further
+  // an item partly under the mouse or its tooltip is scored on its best 70% of pixels. The lead is wider there: the
+  // white glove alone made Snowman Gloves lead by 1.22 over a covered Rudi's Outfit (2026-12-16), right reads led by 1.36 up
+  var PART = 0.7, T_PART = 26, T_PART_LEAD = 1.35;
 
   function canvas(w, h) {
     if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(w, h);
@@ -190,8 +193,33 @@
       var a = res[0], b = res[1];
       return { id: a && a.e < 1e9 ? a.id : null, e: a ? a.e : 1e9, next: b ? b.e : 1e9, top: res.slice(0, 4).map(function (m) { return { id: m.id, e: +m.e.toFixed(1) }; }) };
     }
+    // match() for an item partly covered: each picture's score is the mean of its nearest PART of pixels -> { id, e, next }
+    function covered(r, area, s, skip) {
+      var d = r.data, iw = area.w, ih = area.h, H = new Uint32Array(256), a = { id: null, e: 1e9 }, next = 1e9;
+      pictures(s).forEach(function (t) {
+        var p = t.pts, len = p.length, dx = iw - t.w, dy = ih - t.h, best = 1e9;
+        for (var oy = Math.min(0, dy) - 4; oy <= Math.max(0, dy) + 4; oy += 2) for (var ox = Math.min(0, dx) - 4; ox <= Math.max(0, dx) + 4; ox += 2) {
+          var n = 0, e = 0, v, k;
+          H.fill(0);
+          for (var i = 0; i < len; i += 5) {
+            var X = ox + p[i], Y = oy + p[i + 1];
+            if (X < 0 || Y < 0 || X >= iw || Y >= ih || skip(X, Y)) continue;
+            var j = ((area.y + Y) * r.w + area.x + X) * 4;
+            H[(Math.abs(p[i + 2] - d[j]) + Math.abs(p[i + 3] - d[j + 1]) + Math.abs(p[i + 4] - d[j + 2])) / 3 | 0]++;
+            n++;
+          }
+          work += len / 5;
+          if (n < 12 || n < len / 10) continue;
+          var want = n * PART, left = want;
+          for (v = 0; v < 256 && left > 0; v++) { k = Math.min(H[v], left); e += k * v; left -= k; }
+          if (e / want < best) best = e / want;
+        }
+        if (best < a.e) { next = a.e; a = { id: t.id, e: best }; } else if (best < next) next = best;
+      });
+      return { id: a.id, e: a.e, next: next };
+    }
     // work: picture pixels compared so far, a count of the cost that no clock is needed for
-    return { set: function (l) { items = l; }, size: function () { return items.length; }, match: match, work: function () { return work; } };
+    return { set: function (l) { items = l; }, size: function () { return items.length; }, match: match, covered: covered, work: function () { return work; } };
   }
 
   function create(art) {
@@ -215,6 +243,7 @@
       var win = null, lastWide = -1e9, turn = 0, lastGood = [], itemsCall = 0;
       var misses = 0;   // looks everywhere that found no window since the share started
       var armed = false, counted = false, zero = 0, lastFp = null, lastN = 0, tries = 0, unread = 0;
+      var got = [], sent = 0, triedFp = null;   // the open's reads so far by frame, how many went out, the pictures last tried
       var full = null, fullG = null;
 
       function grab(src, W, H, x, y, w, h) {
@@ -313,7 +342,12 @@
         area.h = area.w;
         var skip = function (x, y) { return y > area.h - s * 16 && (x > area.w - s * 17 || x < s * 8); };
         var m = pics.match(r, area, s, skip);
-        return { id: m.id, e: m.e, next: m.next, ok: !!m.id && m.e <= T_ITEM && m.next >= m.e * T_LEAD };
+        var ok = !!m.id && m.e <= T_ITEM && m.next >= m.e * T_LEAD;
+        if (!ok) {
+          var c = pics.covered(r, area, s, skip);
+          if (c.id && c.e <= T_PART && c.next >= c.e * T_PART_LEAD) { m = c; ok = true; }
+        }
+        return { id: m.id, e: m.e, next: m.next, ok: ok };
       }
 
       function tick(src, W, H, now) {
@@ -339,23 +373,33 @@
           out.state = 'watching';
           if (++zero >= 2) {
             // the frames are gone: the next open can count; what was read but not counted yet goes out now, the rest is owed by hand
-            if (armed && !counted && unread) { out.pulls = lastGood.length ? lastGood : null; out.missed = unread - lastGood.length; }
-            armed = true; counted = false; lastFp = null; lastN = 0; tries = 0; unread = 0; lastGood = [];
+            if (armed && !counted && unread) { out.pulls = lastGood.length ? lastGood : null; out.missed = unread - sent - lastGood.length; }
+            armed = true; counted = false; lastFp = null; lastN = 0; tries = 0; unread = 0; lastGood = []; got = []; sent = 0; triedFp = null;
           }
           return out;
         }
         zero = 0; out.state = 'shown';
         if (!armed || counted) return out;
+        // some of this open went out: fewer frames now is the mouse over one, not a new open
+        if (sent && got.length !== xs.length) return out;
         var fp = print(r, xs), settled = lastN === xs.length && moved(fp, lastFp) <= T_STILL;
         lastFp = fp; lastN = xs.length; unread = xs.length;
         if (!settled) return out;
-        var got = xs.map(function (bx) { return match(r, bx); }), good = got.filter(function (g) { return g.ok; });
-        out.reads = got; lastGood = good.map(function (g) { return g.id; });
-        // every picture read, or five tries on (about a second): count what did read
-        if (good.length < got.length && ++tries < 5) return out;
-        counted = true; unread = 0; lastGood = [];
-        out.pulls = good.map(function (g) { return g.id; });
-        out.missed = got.length - good.length;
+        // five tries on (about a second), only a change is worth another: the mouse moved off, or somewhere else
+        if (tries >= 5 && moved(fp, triedFp) <= 1) return out;
+        triedFp = fp; tries++;
+        if (got.length !== xs.length) { got = []; sent = 0; }
+        // a frame that read stays read, whatever the mouse covers next
+        xs.forEach(function (bx, i) { if (!got[i] || !got[i].ok) got[i] = match(r, bx); });
+        out.reads = got;
+        var fresh = got.filter(function (g) { return g.ok && !g.sent; });
+        lastGood = fresh.map(function (g) { return g.id; });
+        var all = sent + fresh.length === got.length;
+        // every picture read, or five tries on: count what did read. The rest is tried until the frames go
+        if (!fresh.length || (!all && tries < 5)) return out;
+        fresh.forEach(function (g) { g.sent = true; });
+        sent += fresh.length; out.pulls = lastGood; lastGood = [];
+        if (all) { counted = true; unread = 0; }
         return out;
       }
 
@@ -365,7 +409,7 @@
           var call = ++itemsCall;
           return decodeAll(list).then(function (l) { if (call === itemsCall) pics.set(l); });
         },
-        reset: function () { win = null; lastWide = -1e9; misses = 0; armed = false; counted = false; zero = 0; lastFp = null; lastN = 0; tries = 0; unread = 0; lastGood = []; },
+        reset: function () { win = null; lastWide = -1e9; misses = 0; armed = false; counted = false; zero = 0; lastFp = null; lastN = 0; tries = 0; unread = 0; lastGood = []; got = []; sent = 0; triedFp = null; },
         // for tests and tuning
         window: function () { return win ? { x: win.x, y: win.y, s: win.s, e: win.e } : null; },
         probe: function (src, W, H, scan) {
