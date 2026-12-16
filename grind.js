@@ -1378,6 +1378,7 @@ function mount(root, deps) {
   // the gap between the frames the tab reads: a median over 1.5 s (half a line's life) means lines can slip by unseen
   const frameGaps = []; let lastFrameT = 0;
   function noteFrame(now) {
+    if (now - window.Reader.handsT < 5000) { lastFrameT = now; return; }   // reading waited for the player's hands, the frames aren't slow
     if (lastFrameT) { frameGaps.push(now - lastFrameT); if (frameGaps.length > 20) frameGaps.shift(); }
     lastFrameT = now;
     st.pickupSlow = frameGaps.length >= 10 && frameGaps.slice().sort((a, b) => a - b)[frameGaps.length >> 1] > 1500;
@@ -3425,7 +3426,7 @@ function mount(root, deps) {
   if (PICKUPS) dataFile('loot-worth.json').then(w => { GS().setWorth(w); render(); }, () => {});
   loadSheet().catch(() => {});
   if (going()) setStatus('Carrying on your session from ' + timeOfDay(session.t0) + '. Press Start to carry on.');
-  window.Grind.debug = { noteFrame, loadMaps, chat: takeChat, session: () => session, state: () => ({ reads: st.reads, ticks: st.ticks, line: st.line, m: st.m, level: st.level }),
+  window.Grind.debug = { noteFrame, loadMaps, chat: takeChat, session: () => session, state: () => ({ reads: st.reads, ticks: st.ticks, line: st.line, m: st.m, level: st.level, slow: !!st.pickupSlow }),
     // the overlay, opened as Start opens it (the app's own test); resolves to whether it's open
     overlay: () => (overlay.win() ? Promise.resolve() : popOut()).then(() => !!overlay.win()), pop,
     // By person's members as the readers would leave them: [{ ink: { w, h, a }, level, job }], me your index; hint: the quiet line up

@@ -640,6 +640,9 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
     drop: IS_MAC ? 'Or paste a screenshot here (Cmd+Shift+4, then Cmd+V)' : 'Or paste a screenshot here (Win+Shift+S, then Ctrl+V)',
     notPicture: "That file isn't a picture.",
     failed: "Couldn't start sharing the game window. Try again, or paste a screenshot instead." + (IS_MAC ? ' On a Mac, allow your browser under System Settings, Privacy & Security, Screen Recording, then restart it.' : '') };
+  // a read blocks the page for up to 140 ms, and the overlay is on the same thread: reading waits this long after the last drag,
+  // press or key on it (Reader.handsT), and at most HANDS_MAX in a row (the pickup lines start over after a 5 s gap)
+  var HANDS_MS = 500, HANDS_MAX = 2500;
   var shares = [];      // every capture that is sharing right now, oldest first
   var joinFeed = null;  // the stream the joining captures share, while one of them is sharing
   // a feed is one shared window: its stream, its track and the newest frame, for the n captures reading it
@@ -791,6 +794,9 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
       if (!root.isConnected || (!(typeof o.keepWhenHidden === 'function' ? o.keepWhenHidden() : o.keepWhenHidden) && !root.getClientRects().length)) return stop('hidden');
       var src = cur.feed.frames ? cur.feed.latest : cur.feed.video;
       if (!src || (cur.feed.video && cur.feed.video.readyState < 2)) return;
+      var now = Date.now();
+      if (now - window.Reader.handsT < HANDS_MS && now - (cur.waitT = cur.waitT || now) < HANDS_MAX) return;
+      cur.waitT = 0;
       cur.busy = true;
       give(src, 'share').then(function (done) { cur.busy = false; if (done && s === cur) stop('done'); });
     }
@@ -849,7 +855,7 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
     // the client's skill icons (Beginner skills left out: that tab is ignored)
     setIcons: function (json, img) { ICONS = iconSet(json, img, function (id) { return jobOf(id) > 0; }); },
     findSkills: findSkills, skillView: skillView, levelBox: levelBox, readSkills: readSkills, readAll: readAll,
-    capture: capture,
+    capture: capture, handsT: 0,
     // a joined share is running (Grind's): a capture that joins it needs no game picked first
     sharing: function () { return !!joinFeed; },
     grab: function () { for (var i = shares.length - 1; i >= 0; i--) { var c = shares[i].grab(); if (c) return c; } return null; },

@@ -261,7 +261,7 @@ function create(o) {
       if (!(e.buttons & 1)) return end();
       const dx = e.screenX - drag.x, dy = e.screenY - drag.y;
       if (!drag.on && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
-      drag.on = dragged = true; strip.classList.add('g-moving');
+      drag.on = dragged = true; strip.classList.add('g-moving'); hands();
       place(drag.wx + dx, drag.wy + dy);
     });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) d.addEventListener(t, end);
@@ -278,6 +278,8 @@ function create(o) {
   }
   // a new window takes the page's styles, and is told apart by its body's class (g-pip on the site, g-ov for
   // the app's overlay, g-setwin for the app's Settings)
+  // the player's hands are on one of these windows: reading the game waits a moment, so it moves and types smoothly (Reader.capture)
+  const hands = () => { if (window.Reader) window.Reader.handsT = Date.now(); };
   function dress(win, cls, title) {
     const d = win.document;
     for (const ss of document.styleSheets) {
@@ -288,6 +290,7 @@ function create(o) {
     try { const inl = document.documentElement.style; for (let i = 0; i < inl.length; i++) if (inl[i].indexOf('--night-') === 0) d.documentElement.style.setProperty(inl[i], inl.getPropertyValue(inl[i])); } catch (e) { /* the data pictures stay */ }
     d.title = title;
     d.body.className = cls;
+    for (const t of ['pointerdown', 'wheel', 'keydown', 'input']) d.addEventListener(t, hands, { capture: true, passive: true });
     d.documentElement.classList.toggle('december', document.documentElement.classList.contains('december'));   // the Christmas dress
     return d;
   }

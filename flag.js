@@ -152,13 +152,14 @@
     return { json: JSON.stringify({ v: obj.v, kind: obj.kind, tab: obj.tab, version: obj.version, app: obj.app, when: obj.when, stateCut: true }), cut: true };
   }
 
-  // The state and the pictures at the moment of the click, so the numbers match what was on screen. skip: page nodes left out of the page picture.
+  // The state and the pictures at the moment of the click, so the numbers match what was on screen. skip: page nodes left out of the page
+  // picture, or null for no page picture.
   async function capture(deps, skip) {
     const { reporter, view, config } = deps;
     const when = new Date(), signedIn = !!deps.session;
     // the state at the moment of the click, so the numbers match the picture
     const base = details({ kind: 'wrong', view, reporter, config, signedIn, pictures: {}, when });
-    const pictures = { page: 'failed', game: 'none', popout: 'none' };
+    const pictures = { page: skip ? 'failed' : 'none', game: 'none', popout: 'none' };
     const pics = {};   // key -> { blob, url, name }
     const keep = (key, blob, name) => { pics[key] = { blob, url: URL.createObjectURL(blob), name }; pictures[key] = 'ok'; };
     // the shared game frame grabbed at the click: a lossless PNG at its own size, never shrunk, since the reader's
@@ -175,13 +176,13 @@
       } catch (e) { pictures.game = 'failed'; }
       deps.game.width = 0;
     }
-    try { keep('page', await drawPage(skip), 'page.jpg'); } catch (e) { pictures.page = 'failed'; }
+    if (skip) try { keep('page', await drawPage(skip), 'page.jpg'); } catch (e) { pictures.page = 'failed'; }
     // the Grind pop out lives in its own window; drawn as it is, if the library can
     const pop = reporter && typeof reporter.popout === 'function' ? reporter.popout() : null;
     if (pop) {
       try {
         const H = await loadLib();
-        const opts = { pixelRatio: 1, filter: drawable, imagePlaceholder: BLANK };
+        const opts = { pixelRatio: 1, filter: n => drawable(n) && onScreen(n), imagePlaceholder: BLANK };
         const canvas = await H.toCanvas(pop, opts).catch(() => H.toCanvas(pop, Object.assign({ skipFonts: true }, opts)));
         const blob = await toBlob(canvas, 'image/png');
         if (blob.size > MAX_POP) throw new Error('pop out picture too big');
@@ -217,7 +218,7 @@
   function quick(deps) {
     const E = deps.el;
     let sending = false, done = false;
-    const snap = capture(deps, []);
+    const snap = capture(deps, null);   // the page is behind the game, and drawing it froze the typing for over a second (report 2026-12-16 11:02)
     const text = E('textarea', { class: 'gq-text', maxlength: '1000', placeholder: COPY.quickPlace, 'aria-label': COPY.quickPlace });
     const msg = E('p', { class: 'gq-msg', role: 'status' });
     const sendBtn = E('button', { type: 'button', class: 'k-btn key sm gq-send', onclick: () => send() }, COPY.send);
