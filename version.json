@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-16b",
-  "note": "The Holiday Mystery Fashion Crate is on NX Crates, and a crate item under your mouse is read now",
+  "version": "2026-12-16c",
+  "note": "Bought more bag slots? The bag tabs now find their new length and turn green again.",
   "past": [
+    {
+      "version": "2026-12-16b",
+      "note": "The Holiday Mystery Fashion Crate is on NX Crates, and a crate item under your mouse is read now"
+    },
     {
       "version": "2026-12-16a",
       "note": "The party quests tab shows your last PQ time, with the average of your last 2 and last 5"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-14d",
       "note": "New Cozy prices from Dec 13 and the Dec 9 patch numbers, so some training and damage figures changed"
-    },
-    {
-      "version": "2026-12-14c",
-      "note": "Path is in the panel now: press the dots, then Path, for where to train and Read stats"
     }
   ]
 }

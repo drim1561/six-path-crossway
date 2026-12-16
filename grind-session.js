@@ -553,7 +553,7 @@ function pageOf(bag) {
     if (q.ids && q.ids.length) items[q.key].ids = q.ids;
   }
   // a row with a slot it can't read (the mouse cursor over it, a tooltip) is unknown: null, filled in by another page
-  return { rows: rows.map((r, i) => unsure.has(i) ? null : r.join('|')), items, top: !!(bag.scroll && bag.scroll.top), bottom: !!(bag.scroll && bag.scroll.bottom), known: !!bag.scroll };
+  return { rows: rows.map((r, i) => unsure.has(i) ? null : r.join('|')), items, top: !!(bag.scroll && bag.scroll.top), bottom: !!(bag.scroll && bag.scroll.bottom), known: !!bag.scroll, at: bag.scroll ? bag.scroll.at : null };
 }
 // One slot can read as two pictures depending on the page row it sits in (Rimmah's Etc, 2026-11-24: Etc? or E1619, E1464 or
 // E1455), so rows are matched slot by slot, not as strings: the same slots filled, a slot it couldn't name matching any
@@ -698,13 +698,23 @@ function giftIn(s, sl, d, t) {
   for (const x of s.boxed || []) if ((x.id === sl.id || x.name === sl.name) && x.qty > 0 && t - x.t <= GIFT_MS && got < d) { const k = Math.min(d - got, x.qty - (x.slot || 0)); x.slot = (x.slot || 0) + k; got += k; }
   return got;
 }
+// Slots bought since the tab got its length (Rimmah's Use tab, 2026-12-16). The thumb stops once a row, len - 6 steps from top to
+// bottom, so a stop between the old length's steps is a longer tab. Real stops read within 0.01 of their step
+const AT_TOL = 0.02;
+function grown(T, pg) {
+  if (!pg.known) return false;
+  const steps = T.len - PAGE_ROWS;
+  if (steps < 1) return !(pg.top && pg.bottom);
+  return !pg.top && !pg.bottom && pg.at != null && Math.abs(pg.at - Math.round(pg.at * steps) / steps) > AT_TOL;
+}
 // the two reads as one page, or null when they disagree on a row both are sure of or on where the scrollbar is
 function samePage(a, b) {
   if (!a || typeof a !== 'object' || a.rows.length !== b.rows.length) return null;
   if (a.known && b.known && (a.top !== b.top || a.bottom !== b.bottom)) return null;
   if (!a.rows.every((x, i) => x == null || b.rows[i] == null || alike(x, b.rows[i], true))) return null;
   const k = b.known ? b : a;
-  return { rows: b.rows.map((x, i) => mergeRow(x, a.rows[i])), items: Object.assign({}, a.items, b.items), top: k.top, bottom: k.bottom, known: a.known || b.known };
+  return { rows: b.rows.map((x, i) => mergeRow(x, a.rows[i])), items: Object.assign({}, a.items, b.items), top: k.top, bottom: k.bottom, known: a.known || b.known,
+    at: a.at != null && b.at != null && Math.abs(a.at - b.at) <= AT_TOL ? b.at : null };
 }
 function takeBag(s, t, r) {
   if (!s.bag || s.bag.v !== 2) s.bag = newBag();   // a run carried over with the old shape starts fresh
@@ -725,6 +735,13 @@ function takeBag(s, t, r) {
   T.pend = pg;
   { const sn = (B.seen || (B.seen = {}))[bag.tab] || (B.seen[bag.tab] = {}); sn.any = true; if (pg.top) sn.top = true; if (pg.bottom) sn.bottom = true; }
   Object.assign(T.items, pg.items);
+  if (T.len != null && grown(T, pg)) {
+    // its length is found again. Pages laid over the old one may have made loot up, so the rows go uncounted and their span isn't
+    // closed (the pickup lines cover it). The top and bottom pages sit right at any length: seen whole in this opening, they stay
+    const keep = (rows, top) => { const tb = rows[0] && rows[0].tb; return tb >= B.openT && rows.length === PAGE_ROWS && rows.every(R => R && R.tb === tb) ? [{ rows: rows.map(R => R.b), top, bottom: !top, items: {} }] : []; };
+    T.strips = T.len > PAGE_ROWS ? keep(T.rows.slice(0, PAGE_ROWS), true).concat(keep(T.rows.slice(-PAGE_ROWS), false)) : [];
+    T.len = null; T.rows = []; T.fullT = null;
+  }
   if (T.len == null) {
     // no length yet: line the page up with every run of pages seen of the tab, joining runs it bridges
     let cur = pg;
