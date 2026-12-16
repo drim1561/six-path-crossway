@@ -957,6 +957,11 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 .hr-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .hr-foot a { color: var(--focus); }
 #hr-minis { display: grid; }
+/* whose name is on screen (2026-12-16): the game's own name picture, the question, its answers. The panel's Home has the same row */
+.hr-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px var(--gap); font: 400 var(--fs-md) var(--font-body); color: var(--ink); }
+.hr-who[hidden] { display: none; }
+.hr-who > img { flex: none; image-rendering: pixelated; padding: 4px 8px; box-sizing: content-box; border-radius: var(--r-b); background: var(--card); }
+.hr-who > .linkish { font-size: var(--fs-sm); }
 .hr-mini { display: flex; align-items: center; gap: var(--gap); }
 .hr-mini > .hr-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--gap); padding: 4px 0; background: none; border: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .hr-mini img { width: 48px; height: 48px; }
@@ -2035,6 +2040,7 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip .g-me .g-me-rk b { font-size: 1.125em; line-height: 1.2; }
 .g-strip .g-me .g-me-by { grid-column: 1 / -1; padding-top: .4em; }
 .g-strip .g-me .g-me-by a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--muted); }
+.g-strip .hr-who { padding: .5em 0; gap: .5em; font-size: .8125em; }
 .g-strip .g-me-add { padding-top: .6em; }
 .g-strip .g-me .g-me-by a:hover { color: var(--lime); }
 .g-strip .g-srow .g-kn { font-size: 1.125em; line-height: 1.2; white-space: nowrap; }
@@ -3202,6 +3208,7 @@ body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
     <section id="home-rank" class="k-win" aria-label="Your character on ClassicRank">
       <div class="k-bar"><h2>Your character</h2><small class="push">ClassicRank</small></div>
       <div id="hr-card"></div>
+      <div id="hr-who" class="hr-who" hidden></div>
       <div id="hr-minis"></div>
       <div id="hr-ask" hidden><label for="hr-ign">Your character on ClassicRank</label><input id="hr-ign" type="text" maxlength="12" autocomplete="off" placeholder="Character name"><button id="hr-look" type="button" class="k-btn sm">Look up</button><button id="hr-cancel" type="button" class="k-btn sm" hidden>Not now</button></div>
       <p id="hr-say" role="status" hidden></p>
@@ -3536,7 +3543,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-16c',
+  version: '2026-12-16d',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4299,7 +4306,7 @@ async function setSession(s) {
   if (reporters.grind && reporters.grind.refresh) reporters.grind.refresh();
   if (boxesView) boxesView.refresh(s);
   sessionKnown = true;
-  if (viewNow() === 'home') { paintHome(); paintBoxes(); paintBoard(); paintRank(); } else if (rankFor !== rankUid()) rankTell('');   // the pop-out's Home reads the names again
+  if (viewNow() === 'home') { paintHome(); paintBoxes(); paintBoard(); paintRank(); } else if (rankFor !== rankUid()) { rankTell(''); if (rankSeen) rankRead(); }   // the pop-out's Home reads the names again
 }
 
 async function send(channel, kind, at) {
@@ -4573,9 +4580,11 @@ function rankAgo(t) {
   return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 48 * 60 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago';
 }
 const rankLocal = () => { try { const a = JSON.parse(store.get('bt.rank.names')); return Array.isArray(a) ? a.filter(x => typeof x === 'string' && x).slice(0, 3) : []; } catch { return []; } };
-let rankNames = [], rankStats = null, rankAsked = 0, rankAsking = false, rankSlot = 0, rankFound = null;
+let rankNames = [], rankStats = null, rankAsked = 0, rankAsking = false, rankOld = '', rankFound = null;
 let rankUnsaved = null;   // { uid, words } while the account refused the last save: the device's list shows until a save works
-async function rankSave(names) {
+let rankSaving = null;     // the save on its way: a read waits for it, so it can't bring the old list back
+function rankSave(names) { ++rankAsked; const p = rankSaveNow(names).finally(() => { if (rankSaving === p) rankSaving = null; }); return rankSaving = p; }
+async function rankSaveNow(names) {
   rankNames = names.slice(0, 3);
   if (!state.session) { store.set('bt.rank.names', JSON.stringify(rankNames)); return; }
   try { await api.setRankNames(rankNames); rankUnsaved = null; }
@@ -4585,15 +4594,16 @@ function rankSays(words) { $('hr-say').textContent = words || ''; $('hr-say').hi
 // '' until the names are read for who is signed in, 'reading', then 'ready'. The pop-out's Home hears every change
 let rankHas = '', rankFor;   // rankFor: whose names they are (null signed out), undefined while the account's couldn't be read
 const rankUid = () => state.session ? state.session.user_id : null;
-function rankTell(has) { rankHas = has; const g = reporters.grind; if (g && g.character) g.character(); }
+function rankTell(has) { rankHas = has; paintWho(); const g = reporters.grind; if (g && g.character) g.character(); }
 // the saved names; true unless a newer ask took over
 async function rankRead() {
   if (rankFor !== rankUid()) rankHas = 'reading';   // the same player's again: the ones there stay up
   const mine = ++rankAsked;
+  while (rankSaving) await rankSaving;
   let names = rankLocal(), uid = rankUid();
   if (state.session && !(rankUnsaved && rankUnsaved.uid === state.session.user_id)) try { names = (await api.rankNames()).slice(0, 3); } catch { uid = undefined; /* the table unreachable: the device's list */ }   // signed in, the account's list
   if (mine !== rankAsked) return false;
-  rankNames = names; rankFor = uid; rankTell('ready');
+  rankNames = names; rankFor = uid; rankTell('ready'); rankFollow();
   return true;
 }
 async function paintRank() {
@@ -4610,7 +4620,7 @@ function drawRank(res) {
   const names = rankNames, s = rankStats;
   const big = rankBig(names[0], res[0]);
   $('hr-card').replaceChildren(...(big ? [big] : []));
-  $('hr-minis').replaceChildren(...names.slice(1).map((n, i) => rankMini(n, res[i + 1], i + 1)).filter(Boolean));
+  $('hr-minis').replaceChildren(...names.slice(1).map((n, i) => rankMini(n, res[i + 1])).filter(Boolean));
   const asking = rankAsking || !names.length;
   $('hr-ask').hidden = !asking || !!rankFound; $('hr-cancel').hidden = !names.length;
   if (!asking) { rankFound = null; $('hr-check').hidden = true; rankSays(rankUnsaved && state.session && rankUnsaved.uid === state.session.user_id ? rankUnsaved.words : ''); }
@@ -4630,7 +4640,7 @@ function rankTop(c) {
 }
 function rankBig(n, r) {
   if (!n || r === null) return null;
-  const tools = [el('button', { type: 'button', class: 'linkish', onclick: () => rankAsk(0, n) }, 'Change'), el('button', { type: 'button', class: 'linkish', onclick: () => rankRemove(0) }, 'Remove')];
+  const tools = [el('button', { type: 'button', class: 'linkish', onclick: () => rankAsk(n) }, 'Change'), el('button', { type: 'button', class: 'linkish', onclick: () => rankRemove(n) }, 'Remove')];
   if (r === undefined) return el('div', { class: 'hr-big' }, el('span', { class: 'hr-nopic' }), el('div', { class: 'hr-nm' }, el('b', {}, n)));
   if (r.none) return el('div', { class: 'hr-none' }, el('p', { class: 'hr-foot' }, el('span', {}, "ClassicRank hasn't listed " + n + ' yet'), ...tools));
   const c = r.c, top = rankTop(c);
@@ -4653,8 +4663,11 @@ function rankPanel(openHome) {
   if (rankHas !== 'ready') return null;
   const n = rankNames[0], all = rankKept(), r = n && all['c:' + n.toLowerCase()], c = r && r.c;
   if (!rankStats && all.stats && all.stats.c) rankStats = all.stats.c;
-  const top = c ? rankTop(c) : '';
-  return { key: JSON.stringify([n, r && r.none, c, top]), node: () => {
+  const top = c ? rankTop(c) : '', q = rankQuestion(), card = rankPanelCard(n, r, c, top, openHome);
+  return { key: JSON.stringify([n, r && r.none, c, top, q && q.key]), node: () => q ? el('div', {}, card(), q.node(openHome)) : card() };
+}
+function rankPanelCard(n, r, c, top, openHome) {
+  return () => {
     if (!n) return el('button', { type: 'button', class: 'g-smore g-me-add', onclick: openHome }, 'Add your character');
     if (r && r.none) return el('p', { class: 'g-snote' }, "ClassicRank hasn't listed " + n + ' yet');
     if (!c) return el('div', { class: 'g-me' }, el('b', { class: 'g-me-nm' }, n));
@@ -4665,22 +4678,92 @@ function rankPanel(openHome) {
       el('div', { class: 'g-me-rk' }, rk(c.overall && '#' + rankFmt(c.overall), 'Overall'), rk(c.jobRank && '#' + rankFmt(c.jobRank), c.job), rk(c.fame != null && rankFmt(c.fame), 'Fame')),
       // the app's panel can't open a window of its own: the page asks for the link, and the app hands it to the browser
       el('small', { class: 'g-me-by' }, c.url ? el('a', { href: c.url, target: '_blank', rel: 'noopener', onclick: e => { if (APP) { e.preventDefault(); window.open(c.url, '_blank'); } } }, 'From ClassicRank') : 'From ClassicRank'));
-  } };
+  };
 }
-function rankMini(n, r, i) {
+function rankMini(n, r) {
   if (r === null) return null;
   const c = r && r.c;
   return el('div', { class: 'k-row hr-mini' },
-    el('button', { type: 'button', class: 'hr-pick', title: 'Show ' + n + ' first', onclick: () => rankFirst(i) }, rankPic(c, ''),
+    el('button', { type: 'button', class: 'hr-pick', title: 'Show ' + n + ' first', onclick: () => rankFirst(n) }, rankPic(c, ''),
       el('span', { class: 'hr-nm' }, el('b', {}, (c && c.name) || n),
         el('small', {}, c ? ['Lv ' + (c.level == null ? '?' : c.level), c.job, rankWorld(c.world)].filter(Boolean).join(' · ') : r && r.none ? 'Not listed on ClassicRank yet' : '')),
       el('span', { class: 'num' }, c && c.overall ? '#' + rankFmt(c.overall) : '')),
-    el('button', { type: 'button', class: 'linkish', 'aria-label': 'Remove ' + n, onclick: () => rankRemove(i) }, 'Remove'));
+    el('button', { type: 'button', class: 'linkish', 'aria-label': 'Remove ' + n, onclick: () => rankRemove(n) }, 'Remove'));
 }
-async function rankFirst(i) { const a = rankNames.slice(); a.unshift(a.splice(i, 1)[0]); await rankSave(a); paintRank(); }
-async function rankRemove(i) { const a = rankNames.slice(); a.splice(i, 1); await rankSave(a); paintRank(); }
-function rankAsk(slot, name) {
-  rankAsking = true; rankSlot = slot; rankFound = null; rankSays(''); $('hr-check').hidden = true;
+// by name: the card can have moved since the button was drawn. Not over a list that isn't this player's (signing in, or it couldn't be read)
+async function rankFirst(n) { if (rankFor !== rankUid() || !rankNames.includes(n)) return; await rankSave([n, ...rankNames.filter(x => x !== n)]); paintRank(); }
+async function rankRemove(n) { inkDrop(n); await rankSave(rankNames.filter(x => x !== n)); paintRank(); }
+/* The card follows the character on screen (2026-12-16, spec docs/superpowers/specs/2026-12-13-card-follows-character-design.md): Grind tells
+   the status bar name's picture when it changes, and bt.rank.inks holds the pictures each name was given, { lowercase name: [up to two, lv: the level last seen with it] },
+   on this device only, never sent. A picture only gets a name from an answer here, with the level on screen held against ClassicRank's */
+let rankSeen = null;       // { ink, level, pic } on screen now; moved: whose list it was followed in; who: the name it was answered with; far: { n, c }, an answer its level speaks against
+let rankAskInk = null;     // the rankSeen the look up is open for: its That's me gives the picture that name
+const rankQuiet = [];      // pictures answered Not now
+const inkKept = () => { try { const o = JSON.parse(store.get('bt.rank.inks')); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+const inksOf = (all, n) => { const a = all[n.toLowerCase()]; return Array.isArray(a) ? a : []; };
+function inkDrop(n) { const all = inkKept(); delete all[n.toLowerCase()]; store.set('bt.rank.inks', JSON.stringify(all)); }
+function inkKeep(n, w) { const all = inkKept(); all[n.toLowerCase()] = inksOf(all, n).concat(Object.assign(window.MapleScreen.packInk(w.ink), { lv: w.level })).slice(-2); store.set('bt.rank.inks', JSON.stringify(all)); }
+function inkLevel(n, lv) { const all = inkKept(); for (const k of inksOf(all, n)) if (k && lv != null) k.lv = lv; store.set('bt.rank.inks', JSON.stringify(all)); }
+// whose it is: a name, '' nobody's yet, null too close to call (nothing happens: a blank beats a wrong card). One letter apart scores like the
+// same name at another window size (Drim1, Drim2: 0.8), so the level has to fit too: it never goes down, and 10 up since last seen asks again.
+// shortcut: two such names within 10 levels can still be taken for each other, reading the name as text would tell them apart
+function inkWho(w) {
+  const S = window.MapleScreen, all = inkKept(), fits = k => !!k && (w.level == null || k.lv == null || (w.level >= k.lv && w.level <= k.lv + 10));
+  const v = rankNames.map(n => Math.max(0, ...inksOf(all, n).filter(fits).map(k => S.sameName(w.ink, S.unpackInk(k))))), best = Math.max(0, ...v), i = v.indexOf(best);
+  return best < 0.45 ? '' : best >= 0.65 && v.every((x, j) => j === i || x < 0.45) ? rankNames[i] : null;
+}
+function rankPlaying(ink, level) {
+  rankSeen = { ink, level, pic: window.MapleScreen.inkPic(ink) };
+  // the names are read again first: moving a card saves the list, and one added on another device since would be lost
+  if (sessionKnown) viewNow() === 'home' ? paintRank() : rankRead();
+}
+// after every read of the names, once a change on screen, so a click on another row stays. Not while the look up is open
+function rankFollow() {
+  const w = rankSeen; if (!w || rankAsking || rankFor !== rankUid() || w.moved === rankFor) return;
+  w.moved = rankFor;
+  const n = w.who || inkWho(w); if (!n) return;
+  inkLevel(n, w.level); if (rankNames.indexOf(n) > 0) rankFirst(n);
+}
+// an answer: n is who is on screen. sure: "It's the right one", past the level check
+async function rankTie(n, sure) {
+  const w = rankSeen; if (!w) return;
+  if (!sure && w.level != null) {
+    const r = await rankChar(n).catch(() => null), c = r && r.c;
+    if (w !== rankSeen) return;   // switched characters meanwhile
+    // ClassicRank lags, so it may be up to 10 behind
+    if (c && c.level != null && (c.level > w.level + 1 || c.level < w.level - 10)) { w.far = { n, c }; rankTell(rankHas); return; }
+  }
+  w.far = null; inkKeep(n, w); w.who = n; w.moved = undefined;
+  await rankRead();   // and rankFollow moves the card
+}
+// the question, or null: { key, node(go) }. go: to the Home page first, where the look up is (the pop-out's)
+function rankQuestion() {
+  const w = rankSeen, S = window.MapleScreen;
+  if (!w || rankHas !== 'ready' || rankFor !== rankUid() || rankAsking || !rankNames.length) return null;
+  const far = w.far && rankNames.includes(w.far.n) ? w.far : null;
+  if (!far && (rankQuiet.some(q => S.sameName(q, w.ink) >= 0.65) || inkWho(w) !== '')) return null;
+  const names = rankNames.slice(), one = names.length === 1;
+  return { key: JSON.stringify([w.pic, w.level, names, far]), node: go => {
+    const btn = (words, onclick, key) => el('button', { type: 'button', class: 'k-btn sm' + (key ? ' key' : ''), onclick }, words);
+    const quiet = (words, onclick) => el('button', { type: 'button', class: 'linkish', onclick }, words);
+    const look = n => () => { if (go) go(); rankAsk(n, w); };
+    const pic = el('img', { src: w.pic, alt: 'The name on your screen', height: w.ink.h * 2 });
+    if (far) return el('div', { class: 'hr-who' }, pic, el('span', {}, "That's a level " + far.c.level + (far.c.job ? ' ' + far.c.job : '') + ", you're playing a level " + w.level + '. Check the spelling?'),
+      btn('Change the name', look(far.n), true), quiet("It's the right one", () => rankTie(far.n, true)), quiet('Go back', () => { w.far = null; rankTell(rankHas); }));
+    return el('div', { class: 'hr-who' }, pic, el('span', {}, one ? 'Is this ' + names[0] + '?' : 'Which character is this?'),
+      ...(one ? [btn('Yes', () => rankTie(names[0]), true)] : names.map(n => btn(n, () => rankTie(n)))),
+      names.length < 3 ? btn('Another character', look('')) : null,   // three is the most the card holds: Remove one first
+      quiet('Not now', () => { rankQuiet.push(w.ink); rankTell(rankHas); }));
+  } };
+}
+let whoKey = null;
+function paintWho() {
+  const q = rankQuestion(), key = q && q.key; if (key === whoKey) return;
+  whoKey = key; $('hr-who').hidden = !q; $('hr-who').replaceChildren(...(q ? q.node().childNodes : []));
+}
+// name: the card to change, '' to add one; seen: whose picture its That's me names
+function rankAsk(name, seen) {
+  rankAsking = true; rankAskInk = seen || null; rankOld = name; rankFound = null; rankSays(''); $('hr-check').hidden = true;
   $('hr-ign').value = name || ''; paintRank(); $('hr-ign').focus();
 }
 async function rankLook() {
@@ -4701,9 +4784,12 @@ async function rankLook() {
 }
 async function rankYes() {
   const n = rankFound; if (!n) return;
-  const a = rankNames.slice(); a[Math.min(rankSlot, a.length)] = n;
-  rankAsking = false; rankFound = null; $('hr-ign').value = '';
+  const a = rankNames.slice(), at = a.indexOf(rankOld), w = rankAskInk; a[at < 0 ? a.length : at] = n;
+  if (at >= 0 && rankOld.toLowerCase() !== n.toLowerCase()) inkDrop(rankOld);
+  rankOld = '';
+  rankAsking = false; rankAskInk = null; rankFound = null; $('hr-ign').value = '';
   await rankSave(a.filter((x, i) => i === a.findIndex(y => y.toLowerCase() === x.toLowerCase())));   // one card per character
+  if (w && w === rankSeen) await rankTie(rankNames.find(x => x.toLowerCase() === n.toLowerCase()) || n);
   paintRank();
 }
 // Home is six blocks in two columns (2026-12-12, one panel spec). Frequent Eater shows once Grind has built the card. Claims (Rimmah
@@ -4927,7 +5013,7 @@ function loadGrind() {
       signOut: () => api.signOut().catch(() => {}).then(() => setSession(null)), app: APP,
       // the flag on the pop out: the small report form, its pictures taken now
       report: (close, done) => loadFlag().then(() => window.Flag.quick({ api, el, config: CONFIG, view: 'grind', reporter: reporters.grind, game: window.Reader && window.Reader.grab ? window.Reader.grab() : null, gameAt: null, session: state.session, onDone: sent => { done(sent); close(); } })), appDownload: CONFIG.appDownload,
-      claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl, board: askBoard, character: rankPanel, crates: () => loadBoxes(),
+      claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl, board: askBoard, character: rankPanel, playing: rankPlaying, crates: () => loadBoxes(),
       // recipes: the panel's Recipes section (recipes.js panel) over the data the Recipes tab loads
       recipes: box => loadRecipes().then(() => { if (box.dataset.on) return; if (!recipesData) { box.innerHTML = '<p class="g-snote">Recipes didn\'t load. Pick Recipes again to try once more.</p>'; return; } box.dataset.on = '1'; window.Recipes.panel(box, { data: recipesData, app: !!APP }); }),
       // path: the panel's Path section (builds.js panel), the Your Path page's own guide; Read stats there is its Read from game
@@ -4987,8 +5073,10 @@ $('home-board-show').addEventListener('click', () => {
 });
 $('hr-look').addEventListener('click', rankLook);
 $('hr-ign').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); rankLook(); } else if (e.key === 'Escape' && rankNames.length) $('hr-cancel').click(); });
-$('hr-cancel').addEventListener('click', () => { rankAsking = false; rankFound = null; rankSays(''); paintRank(); });
-$('hr-add').addEventListener('click', () => rankAsk(rankNames.length, ''));
+function rankShut() { rankAsking = false; rankAskInk = null; rankOld = ''; rankFound = null; rankSays(''); $('hr-ign').value = ''; }
+$('hr-cancel').addEventListener('click', () => { rankShut(); paintRank(); });
+window.addEventListener('hashchange', () => { if (rankAsking && viewNow() !== 'home') { rankShut(); if (sessionKnown) rankRead(); } });   // left open, no card would follow
+$('hr-add').addEventListener('click', () => rankAsk(''));
 $('home-board-cancel').addEventListener('click', () => { boardAsking = false; boardSays(''); if (boardLast) drawBoard(boardLast); });
 $('home-board-save').addEventListener('click', saveBoardName);
 $('home-board-ign').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveBoardName(); } else if (e.key === 'Escape') $('home-board-cancel').click(); });

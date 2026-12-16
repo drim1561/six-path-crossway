@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-16c",
-  "note": "Bought more bag slots? The bag tabs now find their new length and turn green again.",
+  "version": "2026-12-16d",
+  "note": "Your character card follows who you play: switch in game and Home and the panel switch too",
   "past": [
+    {
+      "version": "2026-12-16c",
+      "note": "Bought more bag slots? The bag tabs now find their new length and turn green again."
+    },
     {
       "version": "2026-12-16b",
       "note": "The Holiday Mystery Fashion Crate is on NX Crates, and a crate item under your mouse is read now"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-14e",
       "note": "Grind party reads whole names, keeps a hidden row's level and shows time to level under 5%"
-    },
-    {
-      "version": "2026-12-14d",
-      "note": "New Cozy prices from Dec 13 and the Dec 9 patch numbers, so some training and damage figures changed"
     }
   ]
 }

@@ -435,10 +435,10 @@ function readLevel(src, line, m) {
   const set = setAt('level', m.s), t0 = set['0'];
   if (m.lx != null) {
     const img = region(src, m.lx - 2 * t0.w - 4, m.ly - 4, 5 * t0.w + 8, t0.h + 8), r = levelIn(img, set, t0);
-    if (r.ok) { m.lx = img.x + r.x; m.ly = img.y + r.y; return r; }
+    if (r.ok) { m.lx = img.x + r.x; m.nx = img.x + r.x0; m.ly = img.y + r.y; return r; }
   }
   const a = levelArea(line, m.s), img = region(src, a.x, a.y, a.w, a.h), r = levelIn(img, set, t0);
-  if (r.ok) { m.lx = img.x + r.x; m.ly = img.y + r.y; }
+  if (r.ok) { m.lx = img.x + r.x; m.nx = img.x + r.x0; m.ly = img.y + r.y; }
   return r;
 }
 // searched with the plain digits only (the half pixel copies would make it 4 times slower, 60 ms a tick on the near spot)
@@ -452,7 +452,7 @@ function levelIn(img, set, t0) {
   const l = best(img, set, LEVEL_KEYS, first.x - t0.w - 3, first.x - t0.w + 2, first.y - 1, first.y + 1);
   if (r.score >= LEVEL) ds.push(r);
   if (l.score >= LEVEL) ds.unshift(l);
-  return { ok: true, level: parseInt(ds.map(q => q.d[0]).join(''), 10), score: Math.min(...ds.map(q => q.score)), x: first.x, y: first.y };
+  return { ok: true, level: parseInt(ds.map(q => q.d[0]).join(''), 10), score: Math.min(...ds.map(q => q.score)), x: first.x, x0: ds[0].x, y: first.y };
 }
 
 /* ---------- quickslot counts ---------- */
@@ -804,7 +804,8 @@ function gaugesIn(img, s) {
 // Words in the game's windows are drawn at the client's own size and stretched like the rest, but by the client size's
 // stretch (frame height over 768, or over 720 on the Ideal UI Size, as the pickup lines), not the HUD's measured one.
 // m.tall (768 or 720, off the chat window: PickupLines.readChatFrame) settles it, the HUD's stretch is only a guess.
-const textK = (h, m) => m.tall ? h / m.tall : m.s && Math.abs(m.s - h / 720) < Math.abs(m.s - h / 768) ? h / 720 : h / 768;
+// A window whose HUD is drawn 1:1 draws its words 1:1 too, however tall its share is (a shrunk or full screen share lands outside 0.96 to 1.08).
+const textK = (h, m) => m.s > 0.96 && m.s < 1.08 ? 1 : m.tall ? h / m.tall : m.s && Math.abs(m.s - h / 720) < Math.abs(m.s - h / 768) ? h / 720 : h / 768;
 // game scale ink of a box of the frame: shrunk by k with smoothing, ink 0..1 = how much darker than the box's own background
 // (its median brightness), or lighter with light set, so dark words on the grey list or the white window and white ones on
 // the status bar come out alike (the list is see-through: the scene behind it is mostly lighter, so it stays out).
@@ -919,6 +920,13 @@ function inkPic(I, rgb = '238,240,232') {
   c.putImageData(id, 0, 0);
   return c.canvas.toDataURL('image/png');
 }
+// a name's ink kept as plain data: { w, h, a } with a one hex digit a pixel (16 grey steps match as well as the full picture), and back.
+// What comes back was in storage: anything that isn't a name picture is null
+function packInk(I) { return { w: I.w, h: I.h, a: Array.from(I.a, v => Math.round(Math.max(0, Math.min(1, v)) * 15).toString(16)).join('') }; }
+function unpackInk(o) {
+  if (!o || !(o.w > 0 && o.w <= 120 && o.h > 0 && o.h <= 40) || typeof o.a !== 'string' || o.a.length !== o.w * o.h || /[^0-9a-f]/.test(o.a)) return null;
+  return { w: o.w, h: o.h, a: Float32Array.from(o.a, c => parseInt(c, 16) / 15) };
+}
 
 // The party list, wherever it was dragged above the status bar: its rows top to bottom as { name (trimmed ink) }, or []
 // when no list shows. A grey name says nothing about who is counted (both 2026-12-13 recordings counted grey members). Found from its framed red gauges: the longest
@@ -960,11 +968,13 @@ function readPartyList(src, line, m) {
     return { name: trimInk(I) };
   });
 }
-// your own name on the status bar, right of the level (readLevel finds it first): to tell your row in the party list
+// your own name on the status bar, right of the level (readLevel finds it first): to tell your row in the party list, and
+// which character you're on. Measured from the level's first digit (m.nx): m.lx is whichever digit matched best, so it moved a
+// digit's width on a level up and cut the name's first letters off
 function readMyName(src, m) {
-  if (m.lx == null) return null;
+  if (m.nx == null) return null;
   const k = textK(sizeOf(src).h, m);
-  return trimInk(inkOf(src, m.lx + 34 * k, m.ly + 5 * k, 90 * k, 17 * k, k, true));
+  return trimInk(inkOf(src, m.nx + 34 * k, m.ly + 5 * k, 90 * k, 17 * k, k, true));
 }
 
 // The Party window (Maple Social's Party tab): each member's name (as a picture), job and level, top to bottom, or null
@@ -2774,6 +2784,6 @@ function readMap(src, frameH, opts) {
 }
 function mapHome(spot) { if (arguments.length) mapSpot = spot || null; return mapSpot; }
 
-window.MapleScreen = { expSeeds: s => (s ? (EXP_SEEDS = s) : EXP_SEEDS), loadMaps, readMap, mapHome, load, sizeOf, findExpLine, greenProbe, readExp, expGlyphs, measure, readLevel, readCounts, slotBar, readIcon, readParty, readPartyList, readPartyWindow, readMyName, sameName, inkPic, levelArea, slotArea, partyArea,
+window.MapleScreen = { expSeeds: s => (s ? (EXP_SEEDS = s) : EXP_SEEDS), loadMaps, readMap, mapHome, load, sizeOf, findExpLine, greenProbe, readExp, expGlyphs, measure, readLevel, readCounts, slotBar, readIcon, readParty, readPartyList, readPartyWindow, readMyName, sameName, inkPic, packInk, unpackInk, levelArea, slotArea, partyArea,
   findMesoBox, mesoHome, mesoGlyphs, readMesos, invGeometry, readInventory, loadLoot, readBag, readWorn, wornHome, readRingTip, readTip, readScroll, readShop, shopHome, loadBuffs, readBuffs, gameRect };
 })();

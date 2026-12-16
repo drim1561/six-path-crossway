@@ -1645,6 +1645,7 @@ function mount(root, deps) {
     guard('the map', () => followMap(src, S, h));
     guard('the buffs', () => { if (st.buffsReady && session) GS().add(session, { t: Date.now(), buffs: S.readBuffs(src) }); });
     guard('by person', () => readPerson(src, S));
+    if (exp.ok) guard('your name', () => readPlaying(src, S));   // no EXP line: a login or loading screen, whatever is in the name's spot isn't one
     // here: the map this read shows, null with none (a town, a covered minimap), which a party quest goes by
     const reading = { t: Date.now(), exp: exp.ok ? exp.exp : null, pct: exp.ok ? exp.pct : null, level: null, counts: [], party: null, map: st.mapHere, here: st.mapOk ? st.mapHere : null };
     if (exp.est) reading.est = true;
@@ -2529,6 +2530,26 @@ function mount(root, deps) {
     const got = pairNames(W.map(r => r.name), BP.members.map(m => m.ink));
     for (const [i, j] of got) if (W[i].level) Object.assign(BP.members[j], { level: W[i].level, job: W[i].job || BP.members[j].job });
     BP.hint = null; BP.recheck = false;
+  }
+  // Which character is being played (spec 2026-12-13-card-follows-character): the status bar name's picture, told to the page
+  // (deps.playing) with the level when it settles on another one: three reads in a row alike, and unlike the one told last.
+  // Names a letter apart look alike, so a level that went down, or up by more than one, is another character too
+  const NOW = { at: 0, ink: null, n: 0, told: null, lv: null }, NAME_READS = 3;
+  function readPlaying(src, S) {
+    if (!deps.playing || !st.m || st.ticks < NOW.at) return;
+    NOW.at = st.ticks + PERSON_EVERY;
+    const ink = S.readMyName(src, st.m);
+    // 12 letters are under 88 game px wide, one line of them under 15 tall: more is something else in the name's spot
+    if (!ink || ink.w < 8 || ink.w >= 88 || ink.h >= 15) { NOW.n = 0; return; }
+    NOW.n = NOW.n && S.sameName(NOW.ink, ink) >= 0.8 ? NOW.n + 1 : 1; NOW.ink = ink;
+    if (st.level === NOW.lv + 1) NOW.lv = st.level;   // a level up
+    const same = NOW.told && S.sameName(NOW.told, ink) >= SAME;
+    if (NOW.n < NAME_READS || (same && (st.level == null || st.level === NOW.lv))) return;
+    // read here: st.level can still be the last character's. Covered: told once it reads, the page checks names by it
+    const lv = S.readLevel(src, st.line, st.m);
+    if (!lv.ok) { NOW.n = 0; return; }
+    if (same && lv.level === NOW.lv) return;
+    NOW.told = ink; NOW.lv = lv.level; deps.playing(ink, lv.level);
   }
   // the rows for the Party section, or null (off, the list not seen, or you not found in it): { els() to build them, key, grew }
   function personRows() {
