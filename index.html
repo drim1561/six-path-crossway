@@ -733,7 +733,7 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #ga-win .ga-where { min-width: 0; max-width: 196px; }
 #ga-win .ga-where .g-pickw { max-width: 100%; }
 #ga-win .ga-where .g-pickt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* after End run the column is as wide as Run ended at 12:58 AM, so the words never run over EXP an hour; the map's pick keeps its width */
+/* a saved run: the column is as wide as Run ended at 12:58 AM, so the words never run over EXP an hour; the map's pick keeps its width */
 #ga-win.done .ga-where { max-width: none; }
 #ga-win.done .ga-where .ga-lbl { white-space: nowrap; }
 #ga-win.done .ga-where .g-ghead > :not(.ga-lbl) { max-width: 196px; }
@@ -759,7 +759,7 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 .g-pdots i { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; }
 .g-pdots i:hover::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--num-big); }
 .g-prows { margin-top: var(--gap); }
-/* after End run there's room, so Profit an hour gets EXP an hour's rule and the two numbers stand apart (live, the bar has to stay one row at 953) */
+/* a saved run: there's room, so Profit an hour gets EXP an hour's rule and the two numbers stand apart (live, the bar has to stay one row at 953) */
 #ga-win.done .ga-profit { padding-left: 12px; border-left: 1px solid var(--div); }
 #ga-win .ga-profit .g-gbig { color: var(--ink); }
 #ga-win .ga-profit .g-gbig.pos { color: var(--good); }
@@ -770,7 +770,6 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #ga-win .ga-runbtns .k-btn { padding-inline: 10px; }
 #ga-win .ga-runbtns #g-share > i { display: none; }
 #ga-win .ga-runbtns #g-sharearea { display: contents; }
-#ga-win .ga-runbtns .g-gruns { display: contents; }
 #ga-win .ga-runbtns .g-rundiv { display: none; }
 #ga-win .ga-runbtns .g-runb.k-btn { padding: 8px 10px; text-decoration: none; }
 #ga-win .ga-runbtns .g-runb.k-btn:disabled { color: var(--muted); }
@@ -862,10 +861,10 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #ga-win .ga-line .g-gleadrow { padding: 0; border: 0; }
 #ga-win .ga-line .g-gbig { font-size: calc(var(--n-l) * 0.9); line-height: 1.1; }
 #ga-win .ga-strip .g-mob { zoom: .62; }
-/* after End run: the strip stands still and dims, the live buttons and number card make way for the run's own numbers and Start a new run */
+/* a saved run: the strip stands still and dims, the live buttons and number card make way for the run's own numbers */
 #ga-win .ga-strip.still { opacity: .6; }
 #ga-win .ga-strip.still .g-walker, #ga-win .ga-strip.still .g-mob { animation-play-state: paused; }
-#ga-win.ended .ga-runbtns > :not(#ga-startrun, .g-viewing), #ga-win.done .ga-line > #g-now { display: none; }
+#ga-win.ended .ga-runbtns > :not(.g-viewing), #ga-win.done .ga-line > #g-now { display: none; }
 #ga-win .ga-endnums[hidden], #ga-win .ga-pane[hidden] { display: none; }
 #ga-win .ga-btns .g-viewing { display: flex; gap: var(--gap); align-items: center; margin: 0; padding: 0; border: 0; background: none; }
 #ga-win .ga-btns .g-viewing[hidden] { display: none; }
@@ -1131,7 +1130,6 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #view-grind .g-grows .g-nl { display: inline-flex; align-items: center; gap: 6px; }
 #view-grind .g-grows .g-nl img { width: 24px; height: 24px; object-fit: contain; image-rendering: pixelated; }
 #view-grind .g-grows .g-nv { font: 700 var(--n-s) var(--font-num); font-variant-numeric: tabular-nums; color: var(--ink); }
-#view-grind .g-gruns { display: flex; align-items: center; gap: 12px; }
 #view-grind .g-runb { margin: 0; padding: 2px 0; border: 0; background: none; color: var(--ink); font: 700 var(--fs-md) var(--font-body); text-decoration: underline; text-underline-offset: .15em; cursor: pointer; }
 #view-grind .g-runb:disabled { color: var(--muted); text-decoration: none; cursor: default; }
 #view-grind .g-rundiv { width: 1px; height: 1.1em; background: var(--at-line); }
@@ -1156,7 +1154,7 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #view-grind .g-foldbody[hidden] { display: none; }
 #view-grind #g-alltime > .k-bar h2 { display: none; }
 @media (max-width: 760px) { #view-grind .g-gcols { grid-template-columns: minmax(0, 1fr); } #view-grind .g-gleft { padding-right: 0; } #view-grind .g-gright { padding-left: 0; border-left: 0; } }
-/* the Run summary after End run (mockup G after End run): its head with the one amber button, How it went beside If you sold everything */
+/* the last run's summary (mockup G after End run): How it went beside If you sold everything */
 #view-grind .g-endoff { display: none !important; }
 #view-grind .g-endsum { display: grid; gap: var(--gap); }
 #view-grind .g-endsum[hidden] { display: none; }
@@ -1637,9 +1635,8 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
    the mono. Its rules keep reading --ink, --muted and the font tokens, so they are set here for everything inside it */
 .g-strip { --font-title: var(--font-body); --g-line: var(--hair); }
 .g-strip.g-faint { --muted: var(--c-sub-see); --g-line: var(--hair-see); }
-/* see through (60% or less): no lift under the glass, no halo on the amber button's dark words, the EXP line's dot ringed in the halo */
+/* see through (60% or less): no lift under the glass, the EXP line's dot ringed in the halo */
 .g-strip.g-faint::after { box-shadow: inset 0 0 0 1px var(--g-line); }
-.g-strip.g-faint .g-runs > .g-newrun { text-shadow: none; }
 .g-strip.g-faint .g-spark circle { stroke: var(--halo); }
 /* the frame (Look C): no bark, one pane of glass with a hairline round it and a soft lift under it, both fading with
    See-through. A layer under the panel's own boxes (isolation keeps it in it), so fit() still measures the panel */
@@ -1750,16 +1747,7 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-fresh:hover { color: var(--ink); }
 .g-fresh:active svg { transform: rotate(-90deg); }
 .g-nl > .g-fresh { margin-left: .6em; }
-/* round 7: New run and End run, two plain words at the foot of every view with a line between them; End run greys out when
-   there's nothing to end */
-/* Look C: flat buttons, New run the one filled amber (the next thing to press), End run an outline */
-.g-runs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5em; min-width: 0; }
-.g-runs > button { margin: 0; padding: .4em .3em; border: 1px solid var(--g-line); border-radius: var(--r-b); background: none; color: var(--ink); font-family: var(--font-body); font-size: .8125em; font-weight: 500; line-height: 1.25; white-space: nowrap; cursor: pointer; }
-.g-runs > button:not(:disabled):hover { background-color: var(--hover); }
-.g-runs > .g-newrun { border-color: transparent; background-color: var(--accent); color: var(--key-ink); font-weight: 600; }
-.g-runs > .g-newrun:not(:disabled):hover { background-color: var(--key-hi); }
-.g-runs > button:disabled { color: var(--muted); cursor: default; }
-/* after End run: the Lemon rating (the client's own Lemon, the dim ones are the Lemons it didn't earn) and the way to the
+/* the last run: the Lemon rating (the client's own Lemon, the dim ones are the Lemons it didn't earn) and the way to the
    Run summary */
 .g-sumlink { margin: 0; padding: 0; border: 0; background: none; color: var(--ink); font-family: var(--font-body); font-size: .88em; font-weight: 500; line-height: 1.25; text-decoration: underline; text-underline-offset: .15em; white-space: nowrap; cursor: pointer; }
 .g-rate { display: grid; justify-items: center; align-content: center; gap: .3em; min-width: 0; text-align: center; }
@@ -1796,6 +1784,7 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-pn { font-family: var(--font-num); font-size: 1.3em; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--ink); }
 /* closed: the rest (Profit's parts, EXP gained, Kills so far, Per 1%, In town) waits behind the ▾ button */
 .g-strip[data-open="0"] .g-body :is(.g-sec, .g-secrow, .g-quip) { display: none; }
+.g-strip[data-open="0"] .g-body > :is(.g-k-ptot, .g-parts), .g-strip[data-layout="tile"]:not([data-sec="run"]) .g-body > :is(.g-k-ptot, .g-parts) { display: none !important; }
 /* EXP gained, Kills so far and Per 1% left the pop-out (Grind refresh): still filled, never shown */
 .g-strip .g-k[hidden] { display: none; }
 .g-k-lv { grid-area: lv; } .g-k-profit { grid-area: profit; }
@@ -1908,12 +1897,16 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
    potions; then rows, name on the left and number on the right (Level in, Mesos an hour, opened Profit with its three parts as
    one quiet line under it, Mesos per 1%, Kills a minute), a hairline between rows; the alert; the run buttons.
    The panel itself is the grid here (.g-body steps out of the way) */
-.g-strip[data-layout="tile"] { grid-template: "top" auto "exp" auto "tiles" auto "lv" auto "profit" auto "grid" auto "alert" 1fr "runs" auto / minmax(0, 1fr); gap: 0; padding: 0; }
+.g-strip[data-layout="tile"] { grid-template: "top" auto "exp" auto "tiles" auto "lv" auto "profit" auto "ptot" auto "parts" auto "grid" auto "alert" 1fr / minmax(0, 1fr); gap: 0; padding: 0; }
 /* the tabs out (home first, 2026-12-15): their column down the left, the open part beside it. What is over in height goes under the part, so its words stay put */
-.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"]:not([data-ended="1"]) { grid-template: "top top" auto "tabs exp" auto "tabs tiles" auto "tabs lv" auto "tabs profit" auto "tabs grid" auto "tabs alert" auto "tabs runs" auto "tabs ." 1fr / round(up, 5.25em, 1px) minmax(0, 1fr); }
-/* after End run (round 7): map and how long, the Lemons, EXP an hour, Mesos an hour, if you sold everything, the way to the
-   Run summary, the run buttons */
-.g-strip[data-layout="tile"][data-ended="1"] { grid-template: "top" auto "el" auto "rate" auto "exp" auto "mhr" auto "sold" auto "link" auto "alert" 1fr "runs" auto / minmax(0, 1fr); }
+.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"] { grid-template: "top top" auto "tabs exp" auto "tabs tiles" auto "tabs lv" auto "tabs profit" auto "tabs ptot" auto "tabs parts" auto "tabs grid" auto "tabs alert" auto "tabs ." 1fr / round(up, 5.25em, 1px) minmax(0, 1fr); }
+/* the wider panel (data-wide, grind.js wideNow): in Run EXP an hour has the left half, Level in, Mesos an hour and Profit the right */
+.g-strip[data-layout="tile"][data-wide="1"][data-sec="run"]:not([data-ended="1"]) { grid-template: "top top" auto "exp lv" auto "exp profit" auto "exp ptot" auto "exp parts" auto "tiles tiles" auto "grid grid" auto "alert alert" 1fr / minmax(0, 1fr) minmax(0, 1fr); }
+.g-strip[data-layout="tile"][data-wide="1"][data-tabs="1"][data-sec="run"]:not([data-ended="1"]) { grid-template: "top top top" auto "tabs exp lv" auto "tabs exp profit" auto "tabs exp ptot" auto "tabs exp parts" auto "tabs tiles tiles" auto "tabs grid grid" auto "tabs alert alert" auto "tabs . ." 1fr / round(up, 5.25em, 1px) minmax(0, 1fr) minmax(0, 1fr); }
+/* the last run in Run (round 7): map and how long, the Lemons, EXP an hour, Mesos an hour, if you sold everything, the way to
+   its summary. The tabs stay beside it */
+.g-strip[data-layout="tile"][data-ended="1"] { grid-template: "top" auto "el" auto "rate" auto "exp" auto "mhr" auto "sold" auto "grid" auto "link" auto "alert" 1fr / minmax(0, 1fr); }
+.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"][data-ended="1"] { grid-template: "top top" auto "tabs el" auto "tabs rate" auto "tabs exp" auto "tabs mhr" auto "tabs sold" auto "tabs grid" auto "tabs link" auto "tabs alert" auto "tabs ." 1fr / round(up, 5.25em, 1px) minmax(0, 1fr); }
 .g-strip[data-layout="tile"] .g-body { display: contents; }
 .g-strip[data-layout="tile"] .g-top { grid-area: top; padding: .45em .5em .45em 1em; }
 .g-strip[data-layout="tile"] .g-k-exp { position: relative; display: grid; justify-items: start; text-align: left; padding: .75em 1em; border-top: 1px solid var(--g-line); }
@@ -1926,7 +1919,7 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 /* the bag's tab lights take the map line's place: left like it, in the words' font (the mono is for clocks and the map line) */
 .g-strip[data-layout="tile"] .g-el > .g-flip { justify-content: flex-start; font-family: var(--font-body); }
 /* the EXP line beside the big number: gold, your usual a dashed quiet line, a dot on now; the hover says what it is. Tile only
-   (Bar's column is too narrow), and not with the alert up or after End run */
+   (Bar's column is too narrow), and not with the alert up or on the last run */
 .g-spark { display: none; }
 .g-strip[data-layout="tile"] .g-spark:not([hidden]) { display: block; position: absolute; right: 1em; top: 2.1em; width: 6.25em; height: 2.75em; }
 .g-spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -1942,28 +1935,28 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="tile"][data-pqtop="1"] .g-k-exp .g-us.wait { white-space: nowrap; }
 .g-strip[data-layout="tile"] .g-tiles { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-items: start; column-gap: .5em; padding: .75em 1em; border-top: 1px solid var(--g-line); }
 /* the rows: Level in opens them with a hairline across, the rest have one inside the panel's edge */
-.g-strip[data-layout="tile"] :is(.g-k-lv, .g-k-profit, .g-grid > .g-k, .g-k-mhr, .g-k-sold) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: .75em; padding: .45em 0; text-align: left; border-top: 1px solid var(--g-line); }
+.g-strip[data-layout="tile"] :is(.g-k-lv, .g-k-profit, .g-k-ptot, .g-grid > .g-k, .g-k-mhr, .g-k-sold) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: .75em; padding: .45em 0; text-align: left; border-top: 1px solid var(--g-line); }
 .g-strip[data-layout="tile"] .g-body > .g-k-lv { padding-inline: 1em; }
-.g-strip[data-layout="tile"] :is(.g-k-profit, .g-grid, .g-k-mhr, .g-k-sold) { margin-inline: 1em; }
-.g-strip[data-layout="tile"] :is(.g-k-lv, .g-k-profit, .g-grid > .g-k, .g-k-mhr, .g-k-sold) .g-kl { flex: 1 1 0; min-width: 0; font-family: var(--font-body); font-size: .8125em; font-weight: 400; line-height: 1.25; color: var(--muted); white-space: normal; }
-.g-strip[data-layout="tile"] :is(.g-k-lv, .g-k-profit, .g-grid > .g-k, .g-k-mhr, .g-k-sold) .g-kn { font-size: 1.125em; line-height: 1.2; }
+.g-strip[data-layout="tile"] :is(.g-k-profit, .g-k-ptot, .g-parts, .g-grid, .g-k-mhr, .g-k-sold) { margin-inline: 1em; }
+.g-strip[data-layout="tile"] :is(.g-k-lv, .g-k-profit, .g-k-ptot, .g-grid > .g-k, .g-k-mhr, .g-k-sold) .g-kl { flex: 1 1 0; min-width: 0; font-family: var(--font-body); font-size: .8125em; font-weight: 400; line-height: 1.25; color: var(--muted); white-space: normal; }
+.g-strip[data-layout="tile"] :is(.g-k-lv, .g-k-profit, .g-k-ptot, .g-grid > .g-k, .g-k-mhr, .g-k-sold) .g-kn { font-size: 1.125em; line-height: 1.2; }
 /* the small lines take no width of their own: they wrap under their row */
 .g-strip[data-layout="tile"] .g-ks { flex: 1 1 100%; min-width: 0; contain: inline-size; white-space: normal; font-size: .75em; }
 .g-strip[data-layout="tile"] .g-grid .g-ks { display: none; }
 .g-strip:is([data-layout="tile"], [data-layout="bar"]) :is(.g-k-kills, .g-k-lv) .g-ks { display: none; }
 /* opened: Profit, its three parts in one quiet line under it, Mesos per 1%, Kills a minute, In town */
 .g-strip[data-layout="tile"] .g-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
-.g-strip[data-layout="tile"] .g-k-ptot { order: 1; } .g-strip[data-layout="tile"] .g-parts { order: 2; } .g-strip[data-layout="tile"] .g-k-phr { order: 3; }
-.g-strip[data-layout="tile"] .g-k-kills { order: 4; } .g-strip[data-layout="tile"] .g-town { order: 5; padding: .45em 0; border-top: 1px solid var(--g-line); }
-.g-strip[data-layout="tile"] .g-grid > .g-k-ptot { padding-bottom: .1em; }
-.g-strip[data-layout="tile"] .g-parts { display: flex; flex-wrap: wrap; gap: .1em .9em; padding: 0 0 .45em; font-size: .75em; text-align: left; }
+.g-strip[data-layout="tile"] .g-k-ptot { grid-area: ptot; } .g-strip[data-layout="tile"] .g-parts { grid-area: parts; }
+.g-strip[data-layout="tile"] .g-town { padding: .45em 0; border-top: 1px solid var(--g-line); }
+.g-strip[data-layout="tile"] .g-body > .g-k-ptot { padding-bottom: .1em; }
+.g-strip[data-layout="tile"] .g-parts { display: flex; flex-wrap: wrap; gap: .1em .9em; margin-inline: calc(1em / .75); padding: 0 0 .45em; font-size: .75em; text-align: left; }
 .g-strip[data-layout="tile"] .g-part { display: inline-flex; align-items: baseline; gap: .35em; }
 .g-strip[data-layout="tile"] .g-pn { font-size: 1em; line-height: 1.25; }
 /* Per 1% with two potions: the two counts wrap inside the row, and take no width of their own */
 .g-strip[data-layout="tile"] .g-ppr { justify-self: stretch; flex-wrap: wrap; row-gap: 0; contain: inline-size; }
 /* the one potion Tile's line from the session card takes no width of its own: it wraps in the half it has */
 .g-strip[data-layout="tile"] .g-quip { contain: inline-size; white-space: normal; justify-items: start; text-align: left; padding: 0; }
-.g-strip[data-layout="tile"] .g-l3 { grid-area: alert; align-self: end; margin: .5em 1em 0; }
+.g-strip[data-layout="tile"] .g-l3 { grid-area: alert; align-self: end; margin: .5em 1em .6em; }
 /* the update line's words (update-line.js): one quiet line across the foot of the panel, in every layout, wrapping at its width */
 .g-upd { grid-column: 1 / -1; min-width: 0; margin: .3em 0 0; font-size: .8em; font-weight: 500; line-height: 1.3; white-space: normal; text-align: center; color: var(--muted); }
 .g-strip[data-layout="tile"] .g-upd { grid-row: -1 / span 1; margin: 0 1em .6em; }
@@ -1971,26 +1964,25 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="tile"] .g-over { margin-left: 0; }
 /* Bar: Profit's small line wraps inside its tile, even at its longest ("about, checked 59 min ago") */
 .g-strip[data-layout="bar"] .g-k-profit .g-ks { justify-self: stretch; contain: inline-size; white-space: normal; overflow-wrap: anywhere; }
-.g-strip[data-layout="tile"] .g-runs { grid-area: runs; padding: .75em 1em; border-top: 1px solid var(--g-line); }
 /* one panel step 2 (spec 2026-12-12-one-panel, tabs down the left since 2026-12-15-home-first): ▾ opens the tabs and the one picked,
    Tile only. The section's part is at most 26.25em (420px at 100% size), 20em under Run's and PQ's numbers, and scrolls inside past that. They take no
    width of their own, so the panel's text keeps its size. Bar and the rest keep today's open rows (.g-sec steps out of the way) */
 .g-sec { display: contents; }
 .g-secrow, .g-ssec { display: none; }
-.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"]:not([data-ended="1"]) .g-secrow { grid-area: tabs; display: grid; align-content: start; gap: .125em; padding: .5em; border-top: 1px solid var(--g-line); border-right: 1px solid var(--g-line); }
-.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"]:not([data-ended="1"]) .g-upd { grid-column: 2; }
+.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"] .g-secrow { grid-area: tabs; display: grid; align-content: start; gap: .125em; padding: .5em; border-top: 1px solid var(--g-line); border-right: 1px solid var(--g-line); }
+.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"] .g-upd { grid-column: 2; }
 .g-strip .g-secb { margin: 0; padding: .35em .5em; border: 0; border-radius: var(--r-b); background: none; color: var(--muted); font: 400 .8125em/1.25 var(--font-body); text-align: left; cursor: pointer; }
 .g-strip .g-secb[hidden] { display: none; }
 .g-strip .g-secb:hover { background-color: var(--hover); color: var(--ink); }
 .g-strip .g-secb[aria-pressed="true"] { color: var(--lime); font-weight: 500; background-color: color-mix(in srgb, var(--lime) 8%, transparent); }
 .g-strip[data-layout="tile"] .g-sec { grid-area: grid; display: block; max-height: 26.25em; overflow-y: auto; overscroll-behavior: contain; }
 .g-strip[data-layout="tile"]:is([data-sec="run"], [data-sec="pq"]) .g-sec { max-height: 20em; }
-/* the site's window can't grow by itself: Home is as tall as Run there (New run's foot goes once a run is going), so the move to Run squeezes nothing */
-.g-strip.g-noroom[data-layout="tile"][data-sec="home"] .g-sec { box-sizing: border-box; min-height: 23em; }
-.g-strip.g-noroom[data-layout="tile"][data-sec="home"][data-going="1"] .g-sec { min-height: 26.25em; }
+/* the site's window can't grow by itself: Home is as tall as Run there, so the move to Run squeezes nothing */
+.g-strip.g-noroom[data-layout="tile"][data-wide="0"][data-sec="home"] .g-sec { box-sizing: border-box; min-height: 27.5em; }
+.g-strip.g-noroom[data-layout="tile"][data-wide="1"][data-sec="home"] .g-sec { min-height: 21em; }
 /* the numbers on top are Run's (and PQ's own there). On any other tab only the bag's tab lights still come out, under the light */
-.g-strip[data-layout="tile"][data-open="1"]:not([data-sec="run"], [data-sec="pq"], [data-ended="1"]) .g-body > :is(.g-tiles, .g-k-lv, .g-k-profit, .g-k-exp:not(:has(.g-flip:not([hidden])))),
-.g-strip[data-layout="tile"][data-open="1"]:not([data-sec="run"], [data-sec="pq"], [data-ended="1"]) .g-k-exp > :not(.g-el) { display: none !important; }
+.g-strip[data-layout="tile"][data-open="1"]:not([data-sec="run"], [data-sec="pq"]) .g-body > :is(.g-tiles, .g-k-lv, .g-k-profit, .g-k-exp:not(:has(.g-flip:not([hidden])))),
+.g-strip[data-layout="tile"][data-open="1"]:not([data-sec="run"], [data-sec="pq"]) .g-k-exp > :not(.g-el) { display: none !important; }
 .g-strip[data-layout="tile"] .g-ssec { contain: inline-size; padding: 0 1em .5em; border-top: 1px solid var(--g-line); }
 .g-strip[data-layout="tile"]:not([data-sec="run"]) .g-sec > .g-grid { display: none; }
 .g-strip[data-layout="tile"][data-sec="party"] .g-sparty, .g-strip[data-layout="tile"][data-sec="drops"] .g-sdrops,
@@ -2026,16 +2018,9 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip .bx-find[hidden] { display: none; }
 .g-strip .g-srow .g-kl small { display: block; font-size: .9em; color: var(--muted); }
 .g-strip .g-sfoot b { color: var(--num-big); font-weight: 600; }
-/* step 3 (Rimmah, 2026-12-13): in Tile a run that's going has no run buttons at the panel's foot, End run sits in Run's own foot; with
-   nothing running or the run ended the foot is New run alone */
-.g-strip[data-layout] .g-runfoot { display: none; }
-.g-strip[data-layout="tile"][data-going="1"][data-sec="run"] .g-runfoot { display: flex; justify-content: flex-end; margin: 0 1em .6em; }
-.g-strip[data-layout="tile"][data-going="1"] .g-runs { display: none; }
-.g-strip[data-layout="tile"] .g-runs { grid-template-columns: minmax(0, 1fr); }
 .g-upd > .g-reload { margin-left: .6em; }
-.g-runfoot > .g-endrun, .g-upd > .g-reload, .g-strip .bx-sdone { margin-top: 0; margin-bottom: 0; padding: .3em .8em; border: 1px solid var(--g-line); border-radius: var(--r-b); background: none; color: var(--ink); font: 500 1em/1.25 var(--font-body); white-space: nowrap; cursor: pointer; }
-.g-runfoot > .g-endrun:not(:disabled):hover, .g-upd > .g-reload:hover, .g-strip .bx-sdone:hover { background-color: var(--hover); }
-.g-runfoot > .g-endrun:disabled { color: var(--muted); cursor: default; }
+.g-upd > .g-reload, .g-strip .bx-sdone { margin-top: 0; margin-bottom: 0; padding: .3em .8em; border: 1px solid var(--g-line); border-radius: var(--r-b); background: none; color: var(--ink); font: 500 1em/1.25 var(--font-body); white-space: nowrap; cursor: pointer; }
+.g-upd > .g-reload:hover, .g-strip .bx-sdone:hover { background-color: var(--hover); }
 .g-strip .g-sh { display: flex; justify-content: space-between; gap: .5em; margin: 0; padding: .6em 0 .15em; font: 500 .8125em/1.3 var(--font-body); color: var(--muted); }
 .g-strip .g-sh small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1em; }
 .g-strip .g-srow { display: flex; align-items: baseline; justify-content: space-between; gap: .75em; padding: .25em 0; }
@@ -2081,18 +2066,50 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip .g-sfoot { display: flex; justify-content: space-between; align-items: baseline; gap: .5em; padding: .45em 0 0; border-top: 1px solid var(--g-line); font-size: .8125em; color: var(--muted); }
 .g-strip .g-smore { margin: 0; padding: 0; border: 0; background: none; color: var(--num-big); font: inherit; cursor: pointer; }
 .g-strip .g-smore:hover { text-decoration: underline; }
-/* after End run: the map and how long up top, the Lemons with their words, EXP an hour, then rows: Mesos an hour, if you sold
+/* Run's folded lines (Tile): where the session went, and money in and out at the foot, each one line with its rows under it when it's open */
+.g-strip[data-layout="tile"][data-open="1"][data-sec="run"] .g-sfold:not([hidden]) { display: block; }
+.g-strip[data-layout="tile"] .g-sfold { padding-bottom: 0; }
+.g-strip .g-sfold > div { padding-bottom: .45em; }
+/* the spots' line has the map and how long, so the line under EXP an hour only keeps its room (the bag's tab lights come out there) */
+.g-strip[data-layout="tile"][data-open="1"][data-sec="run"] .g-k-exp .g-el > :not(.g-flip) { visibility: hidden; }
+.g-strip .g-mfold { display: flex; align-items: baseline; justify-content: space-between; gap: .75em; width: 100%; margin: 0; padding: .45em 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.g-strip .g-mfold .g-kl { font: 400 .8125em/1.25 var(--font-body); color: var(--muted); }
+.g-strip .g-mfold:hover .g-kl { color: var(--ink); }
+.g-strip .g-mfold svg { width: .9em; height: .9em; margin-left: .35em; vertical-align: -.1em; }
+.g-strip .g-mfold[aria-expanded="true"] svg { transform: rotate(180deg); }
+.g-strip .g-mfold .g-kn { font-size: 1.125em; line-height: 1.2; white-space: nowrap; }
+.g-strip .g-sspots .g-mfold .g-kl { color: var(--ink); }
+.g-strip .g-smoney .g-smore { font-size: .8125em; }
+.g-strip .g-smoney .g-kn.pos { color: var(--good); } .g-strip .g-smoney .g-kn.neg { color: var(--bad); }
+/* the party's: how it goes in its tone, opened the share over the session and the two numbers, side by side when there's room */
+.g-strip .g-spower .g-mfold .g-kn { font-size: .875em; font-weight: 500; } .g-strip .g-spower .g-kn.pos { color: var(--good); } .g-strip .g-spower .g-kn.neg { color: var(--bad); }
+.g-strip .g-sharel { display: block; padding: .2em 0; }
+.g-sharel svg { display: block; width: 100%; height: auto; overflow: visible; }
+.g-sharel path { fill: none; stroke: var(--exp); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.g-strip[data-wide="1"] .g-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(10em, 1fr)); column-gap: 1.5em; }
+/* the party has its line in Run while the panel is open, so the one under EXP an hour and the little tab on the side are the closed panel's */
+.g-strip[data-layout="tile"][data-open="1"] :is(.g-party, .g-ptab) { display: none !important; }
+/* the wider Run: its right half's lines stop at the panel's padding, the EXP line goes under the number at the half's width, and Mesos per 1%
+   sits beside Kills a minute */
+.g-strip[data-layout="tile"][data-wide="1"][data-sec="run"]:not([data-ended="1"]) :is(.g-k-lv, .g-k-profit, .g-k-ptot) { margin-inline: .5em 1em; padding-inline: 0; }
+.g-strip[data-layout="tile"][data-wide="1"][data-sec="run"]:not([data-ended="1"]) .g-parts { margin-inline: calc(.5em / .75) calc(1em / .75); align-content: start; }
+.g-strip[data-layout="tile"][data-wide="1"][data-sec="run"]:not([data-ended="1"]) .g-k-exp { padding-right: .5em; align-content: start; }
+.g-strip[data-layout="tile"][data-wide="1"][data-sec="run"] .g-spark:not([hidden]) { position: static; order: 1; width: min(100%, 8.75em); height: auto; aspect-ratio: 100 / 44; margin-top: .5em; }
+.g-strip[data-layout="tile"][data-wide="1"][data-sec="run"] .g-k-exp .g-el { order: 2; }
+.g-strip[data-layout="tile"][data-wide="1"][data-sec="run"] .g-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.5em; }
+/* the last run: the map and how long up top, the Lemons with their words, EXP an hour, then rows: Mesos an hour, if you sold
    everything, and the way to the Run summary */
 .g-strip[data-layout="tile"] .g-body > .g-el { grid-area: el; justify-content: flex-start; padding: 0 1em .4em; text-align: left; }
 .g-strip[data-layout="tile"] .g-rate { grid-area: rate; justify-items: start; padding: 0 1em .6em; text-align: left; }
-.g-strip[data-layout="tile"] .g-rl { display: none; }
+.g-strip[data-layout="tile"] .g-rl { color: var(--muted); font-weight: 500; font-size: .8125em; }
 .g-strip[data-layout="tile"][data-ended="1"] .g-k-exp .g-kn { font-size: 2.25em; }
 .g-strip[data-layout="tile"] .g-k-mhr { grid-area: mhr; }
 .g-strip[data-layout="tile"] .g-k-sold { grid-area: sold; }
 .g-strip[data-layout="tile"] .g-sumlink { grid-area: link; justify-self: start; margin: .4em 1em .6em; }
 /* Column: the light, the map and how long on the window row's left, then EXP an hour with Kills a minute beside it, Level in,
    Profit, the timers side by side, the numbers */
-.g-strip:is([data-layout="column"]) .g-body { grid-template: "exp kills" auto "lv lv" auto "profit profit" auto "tiles tiles" auto "grid grid" auto / minmax(0, 1fr) minmax(0, 1fr); }
+.g-strip:is([data-layout="column"]) .g-body { grid-template: "exp kills" auto "lv lv" auto "profit profit" auto "tiles tiles" auto "ptot ptot" auto "parts parts" auto "grid grid" auto / minmax(0, 1fr) minmax(0, 1fr); }
+.g-strip[data-layout="column"] .g-k-ptot { grid-area: ptot; } .g-strip[data-layout="column"] .g-parts { grid-area: parts; }
 /* Column: no wordmark, no word usual. Each row is a line of its own, a faint line over it: the name with its small line under it on the left, the number on the right */
 .g-strip[data-layout="column"] { gap: .4em; }
 /* a panel held taller than it needs (its height without the alert, fit()): the spare room goes to the body, between its
@@ -2102,7 +2119,7 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="column"] .g-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .g-strip[data-layout="column"] :is(.g-k, .g-k-exp, .g-parts, .g-town) { padding-inline: 0; }
 .g-strip[data-layout="column"] .g-k.g-k-kills { padding-left: .7em; border-left: var(--u) solid var(--g-line); }
-.g-strip[data-layout="column"] :is(.g-k-lv, .g-k-profit, .g-grid > *, .g-tiles) { border-top: var(--u) solid var(--g-line); }
+.g-strip[data-layout="column"] :is(.g-k-lv, .g-k-profit, .g-k-ptot, .g-parts, .g-grid > *, .g-tiles) { border-top: var(--u) solid var(--g-line); }
 .g-strip[data-layout="column"] .g-k { grid-template-columns: minmax(0, 1fr) auto; column-gap: .5em; align-items: center; }
 .g-strip[data-layout="column"] .g-kl { grid-column: 1; grid-row: 1; color: var(--ink); }
 .g-strip[data-layout="column"] .g-ks { grid-column: 1; grid-row: 2; }
@@ -2132,7 +2149,7 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
    keeps its width free on its right (grind.js gives the overlay side()). Surging lime with a glow, slowing amber, steady quiet.
    The Bar has one line under EXP an hour instead, nothing when steady */
 .g-ptab { display: none; --tone: var(--muted); --edge: var(--g-line); }
-.g-strip[data-layout="tile"].g-tabbed { margin-right: 8.25em; }
+.g-strip[data-layout="tile"][data-open="0"].g-tabbed { margin-right: 8.25em; }
 .g-strip[data-layout="tile"] .g-ptab:not([hidden]) { position: absolute; left: 100%; top: 2.75em; width: 8.25em; box-sizing: border-box; display: grid; gap: .125em; padding: .625em .75em;
   background-color: color-mix(in srgb, var(--glass) calc(var(--g-see, 1) * 100%), transparent); border: 1px solid var(--edge); border-left: 0; border-radius: var(--r-win); border-top-left-radius: 0; border-bottom-left-radius: 0; line-height: 1.25; }
 .g-ptab.surge { --tone: var(--lime); --edge: var(--lime); box-shadow: 0 0 1.375em color-mix(in srgb, var(--lime) 40%, transparent); }
@@ -2153,7 +2170,7 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip:is([data-layout="tile"], [data-layout="column"]) .g-k-exp .g-kn { line-height: 1.05; color: var(--num-big); }
 .g-strip[data-layout="column"] .g-k-exp .g-kn { font-size: 2.57em; }
 /* Bar (round 9): one grid of even columns, EXP an hour, Kills a minute, Level in, Profit, the potions, the map and how long,
-   then the right cell (the light, the buttons, New run and End run). Opened, the rest is a second row under the same columns:
+   then the right cell (the light and the buttons). Opened, the rest is a second row under the same columns:
    In town under EXP an hour and Profit's parts across the rest. The title bar, the body and the opened grid are no boxes
    (display: contents), so all of it is placed on the panel's own grid; the alert takes the place of Kills, Level and Profit
    (below), so the window never needs to grow for it. EXP an hour's column grows when its line under the number is longer (a
@@ -2162,8 +2179,8 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="bar"][data-ended="1"] { grid-template-columns: repeat(4, minmax(9.5em, max-content)) minmax(7em, max-content) auto; }
 .g-strip[data-layout="bar"] :is(.g-top, .g-body) { display: contents; }
 .g-strip[data-layout="bar"][data-open="1"] .g-grid { display: contents; }
-/* round 9: the left cell is gone. One cell at the right end holds the light and the buttons, with New run and End run under
-   them; opened, its two rows line up with the panel's two rows (subgrid), so the run buttons sit beside the parts */
+/* round 9: the left cell is gone. One cell at the right end holds the light and the buttons, with the map and how long under
+   them; opened, its two rows line up with the panel's two rows (subgrid), so the map line sits beside the parts */
 .g-strip[data-layout="bar"] .g-right { grid-area: 1 / -2; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; column-gap: .7em; min-width: 0; padding-left: .8em; border-left: var(--u) solid var(--g-line); }
 .g-strip[data-layout="bar"][data-open="1"]:not([data-ended="1"]) .g-right { grid-row: 1 / span 2; grid-template-rows: subgrid; }
 .g-strip[data-layout="bar"] .g-who { grid-area: 1 / 1; display: flex; flex-direction: column; justify-content: center; width: 9.7em; max-width: 100%; min-width: 0; min-height: 32px; margin-bottom: 1.4em; padding: 0; font-size: .9em; color: var(--ink); }
@@ -2175,11 +2192,7 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="bar"] .g-el > .g-flip { margin: 0; padding: 0; font-size: 1em; }
 .g-strip[data-layout="bar"] .g-btns { grid-area: 1 / 2; display: flex; gap: .3em; align-self: center; margin: 0 0 1.25em; }
 .g-strip[data-layout="bar"] .g-btns .k-sq { width: 32px; height: 32px; }
-.g-strip[data-layout="bar"] .g-runs { grid-area: 2 / 1 / 3 / 3; align-self: end; gap: .4em; padding-top: .3em; }
-/* the right cell is three things high now (the light, the map's line, the run buttons): the run buttons give a little so
-   the bar stays thin, and the light's two lines of words fit the buttons' height, so a red light doesn't grow the bar */
-.g-strip[data-layout="bar"] .g-runs > button { padding-block: .2em; }
-/* the map and how long are one quiet line in the right cell, under the light and the buttons and over the run buttons
+/* the map and how long are one quiet line in the right cell, under the light and the buttons
    (Rimmah, 2026-11-24: a cell of their own felt oversized). It sits at the foot of the cell's first row, in the room the
    light and the buttons leave under them (their bottom margins), so the cell keeps its two rows for the opened subgrid.
    A map name too long for the line ends in dots, whole in the hover */
@@ -2197,7 +2210,7 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="bar"] .g-parts { grid-area: 2 / 4; white-space: normal; }
 .g-strip[data-layout="bar"] .g-parts { grid-template-columns: repeat(3, max-content); justify-content: space-between; column-gap: .5em; }
 .g-strip[data-layout="bar"] .g-town { grid-area: 3 / 1 / 4 / -2; }
-/* after End run: How it went, EXP an hour, Mesos an hour, If you sold everything, the map and how long, the way to the Run
+/* the last run: How it went, EXP an hour, Mesos an hour, If you sold everything, the map and how long, the way to the Run
    summary, and the right cell */
 .g-strip[data-layout="bar"] .g-rate { grid-area: 1 / 1; padding: .3em .8em .3em 0; }
 .g-strip[data-layout="bar"] .g-rlem { gap: .3em; }
@@ -2238,9 +2251,11 @@ body.g-ov .g-strip { transition: opacity .15s ease, --g-see .35s ease; }
 .g-strip[data-layout="bar"]:has(> .g-l3:not([hidden])) :is(.g-k-lv, .g-k-profit) { display: none; }
 .g-strip[data-layout="bar"] .g-alert { grid-area: 1 / 2 / 2 / 4; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: .1em .7em; padding: .15em .8em; line-height: 1.15; border: 0; border-left: var(--u) solid var(--g-line); background: none; box-shadow: none; color: var(--ink); white-space: normal; }
 .g-strip[data-layout="bar"] .g-alert > :is(button, .g-l3b) { float: none; margin-left: auto; }
-/* after End run every layout drops the live numbers: Kills a minute, Level in, Mesos an hour, the bottles, the usual and
+/* the last run: every layout drops the live numbers: Kills a minute, Level in, Mesos an hour, the bottles, the usual and
    the opened row */
-.g-strip[data-ended="1"][data-layout] .g-body :is(.g-k-kills, .g-k-lv, .g-k-profit, .g-tiles, .g-sec, .g-secrow, .g-chip, .g-us) { display: none; }
+.g-strip[data-ended="1"][data-layout] .g-body :is(.g-k-kills, .g-k-lv, .g-k-profit, .g-tiles, .g-sec > :not(.g-sspots), .g-k-ptot, .g-parts, .g-chip, .g-us) { display: none; }
+/* in Tile its spots stay, and their line has the map and how long */
+.g-strip[data-layout="tile"][data-open="1"][data-ended="1"] .g-body > .g-el:not(:has(> .g-flip:not([hidden]))) { display: none; }
 /* Settings (grind-settings.js), opened by ⚙ Settings on the top strip: under the panel inside the pop-out, which grows to
    fit it. On the glass in the site's theme (the tokens, no colors of its own): a title row on the glass, flat buttons, flat
    switches. Its sections stack as in the mockup, and sit side by side when the window is wide. Fonts as longhands, as on
@@ -3521,7 +3536,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-15d',
+  version: '2026-12-15e',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

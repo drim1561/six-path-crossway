@@ -10,7 +10,7 @@
 
 const MS = () => window.MapleScreen, GS = () => window.GrindSession;
 const MAP_SEARCH_MS = 5000;
-const KEY_OPEN = 'grind.open', KEY_LOCAL = 'grind.local', KEY_PRICES = 'grind.prices', KEY_HOME = 'grind.mesoHome', KEY_SIZE = 'grind.size';
+const KEY_OPEN = 'grind.open', KEY_LAST = 'grind.last', KEY_LOCAL = 'grind.local', KEY_PRICES = 'grind.prices', KEY_HOME = 'grind.mesoHome', KEY_SIZE = 'grind.size';
 // (no window sizes are kept since round 2: the pop-out fits what it shows, so grind.layoutSizes3 is left behind, never read)
 const KEY_LAYOUT = 'grind.layout', KEY_LOOT = 'grind.loot', KEY_CLASS = 'grind.class';
 // the app's overlay: See-through (25 to 100%, in fives) and Size (60 to 160%, in tens), kept on this device
@@ -71,6 +71,8 @@ function parseMesos(v) {
   return m ? parseFloat(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1) : NaN;
 }
 const fmtDur = mins => { const m = Math.round(mins); return m < 60 ? m + ' min' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; };
+// "1h 40m, 2 spots" for a session over more than one spot (GrindSession.spotsOf), else '': one spot goes by its map's name
+const spotsWords = (S, mins = S.mins) => S.spots.length > 1 ? fmtDur(mins) + ', ' + S.spots.length + ' spots' : '';
 // a saved run's EXP minutes: its grinding clock, with a run from before that clock rescored (GrindSession.expMinOf)
 const expMinOf = r => GS() ? GS().expMinOf(r) : r.exp_min != null ? r.exp_min : r.active_min || 0;
 // the small line beside EXP an hour (o: GrindSession.stats): EXP an hour counts only the time spent grinding, so from a
@@ -121,8 +123,8 @@ function health(f) {
     : f.counts.ok == null ? { state: 'wait', text: 'looking' } : f.potNone ? { state: 'wait', text: 'none on quickslots' } : { state: 'ok', text: f.potCount ? String(f.potCount) : 'reading' };
   const mesoStale = f.meso.at != null && t - f.meso.at > STALE_MS;
   // "Mesos waiting": the one line (the nudge) is the only place that asks for the inventory
-  // f.loot.lead: the pickup lines count the loot and the mesos, so nothing asks for the bag
-  const lead = !!(f.loot && f.loot.on && f.loot.lead);
+  // f.loot.lead: the pickup lines count the mesos (and the loot, with Count my loot on), so nothing asks for the bag
+  const lead = !!(f.loot && f.loot.lead);
   C.mesos = lead ? { state: 'ok', text: f.meso.at == null ? 'from pickups' : ago(f.meso.at) } : f.meso.unclear ? { state: 'wait', text: "can't read clearly" } : f.meso.at == null ? { state: 'wait', text: 'waiting' } : { state: mesoStale ? 'wait' : 'ok', text: ago(f.meso.at) };
 
   const stuck = ['exp', 'potions', 'level'].some(k => C[k].state === 'bad');
@@ -130,8 +132,6 @@ function health(f) {
   const say = (state, short, text, extra) => ({ checks: C, nudge: Object.assign({ state, short, text }, extra), stuck });
   const app = !!f.app;   // the Windows app has no share step: Start picks the game
   // f.stopped: the player pressed Stop, so in the app the game wasn't lost
-  // f.ended: End run was pressed, so nothing counts until New run, whatever the share is doing
-  if (f.ended) return say('idle', 'Run ended', "Run ended. Press New run when you're ready for the next one");
   // f.waiting: the app that opens to the panel (one panel step 4) looks for the game by itself and starts when it opens
   if (!f.sharing && app && f.waiting) return say('idle', 'Waiting for MapleStory', 'Waiting for MapleStory. Reading starts by itself when the game opens');
   if (!f.sharing) return app ? (!f.hasSession ? say('idle', 'Press Start', 'Press Start to begin') : f.stopped ? say('idle', 'Stopped', 'Stopped. Press Start to carry on') : say('idle', 'Lost the game', 'Lost the game window. Press Start to carry on'))
@@ -261,7 +261,7 @@ function shroomLine(tiles, saved, hrsToLevel, buff, surge) {
 // the session clock: active time, ticking between reads, still in a pause (GrindSession's maxGapMs)
 function elapsedSecs(s, now, live) {
   const gap = now - s.tLast;
-  return s.activeMs / 1000 + (live && gap >= 0 && gap < (GS() ? GS().CFG.maxGapMs : 30000) ? gap / 1000 : 0);
+  return s.activeMs / 1000 + (live && s.firstKillT != null && gap >= 0 && gap < (GS() ? GS().CFG.maxGapMs : 30000) ? gap / 1000 : 0);
 }
 
 // Count my loot: what a loot picture is, for the engine. L is data/loot-icons.json and potions grind.json's potions.
@@ -399,9 +399,9 @@ function runRow(r, rows, o) {
   const diff = stand.usual && stand.value != null ? stand.value / stand.usual - 1 : null;
   const vs = diff != null && Math.abs(diff) >= 0.02 ? { sign: diff > 0 ? '▲' : '▼', pct: Math.round(Math.abs(diff) * 100), text: (diff > 0 ? '▲ ' : '▼ ') + Math.round(Math.abs(diff) * 100) + '%' } : null;
   const edge = stand.usual == null || stand.value == null ? '' : stand.rank === 1 ? 'top' : vs ? (diff > 0 ? 'up' : 'down') : '';
-  const ms = r.mesos_earned;
-  return { edge, map: o.shortMap ? o.shortMap(r.map_id) : String(r.map_id), best: edge === 'top',
-    when: dateOf(Date.parse(r.started_at)) + ' · ' + fmtDur(r.active_min || 0), expHr, vs,
+  const ms = r.mesos_earned, name = id => o.shortMap ? o.shortMap(id) : String(id), S = window.GrindSession.spotsOf(r), many = spotsWords(S);
+  return { edge, map: many || name(r.map_id), spots: many ? S.spots.map(p => name(p.id)).join(', ') : '', best: edge === 'top',
+    when: dateOf(Date.parse(r.started_at)) + (many ? '' : ' · ' + fmtDur(r.active_min || 0)), expHr, vs,
     lemons: count(o.lemon), meat: count(o.meat), mesos: ms == null ? null : (ms >= 0 ? '+' : '−') + o.fmtK(Math.abs(ms)) };
 }
 
@@ -421,11 +421,14 @@ function mount(root, deps) {
   // This map: none until the game shows it or one is picked (Rimmah, 2026-11-09: it used to start on the last map, or Remains <Tomb> I).
   // A run carried on after a reload keeps its own
   let mapId = null;
-  // ended: the run End run finished, shown until New run (memory only: a reload has nothing ended); while it's set no read starts a run
+  // session: what is being read. It's only a run going once it has a kill (going); before that it just keeps what things stand at.
+  // ended: the last run that closed, on show in Run until the next kill (KEY_LAST keeps it for this player over a reload)
   let session = null, viewing = null, ended = null, editing = false, picturesReady = false;
   let lastHealth = null, lastRows = [], lifeAt = 0;   // the checks as last drawn, the saved sessions as last listed, when all time was drawn
   const open = jget(KEY_OPEN, null);
-  if (open && open.tLast && Date.now() - open.tLast < RESUME_MS) { session = open; mapId = open.mapId || null; }   // carry on after a reload or a dropped share
+  const going = () => !!session && session.firstKillT != null;
+  // carry on after a reload or a dropped share. One whose 30 minutes ran out meanwhile is closed as it should be once the page is up (closeDue)
+  if (open && open.tLast && (open.firstKillT != null || Date.now() - open.tLast < RESUME_MS)) { session = open; if (!GS().expire(open, Date.now())) mapId = open.mapId || null; }
   // per share: where the EXP line is, the measured stretch, and what each reader last saw
   const st = { line: null, m: null, fw: 0, fh: 0, reads: 0, ticks: 0, expMiss: 0, measureAt: 0, levelAt: 0, level: null, party: null, slots: {}, lastSave: 0,
     sharing: false, stopped: false, potNone: false, potCount: 0, h: null, recent: [] };
@@ -454,10 +457,6 @@ function mount(root, deps) {
   // the quick reset: look for the bars, measure and name the potions again, keeping the session
   const refindBtn = btn('g-refind', 'find', 'Find my game again', () => refind());
   refindBtn.classList.add('sm');
-  // New run and End run (page G): plain words under the buttons, shown while a run is going or has just ended
-  const newRunBtn = el('button', { type: 'button', id: 'g-newrun', class: 'g-runb', onclick: () => newRun() }, 'New run');
-  const endRunBtn = el('button', { type: 'button', id: 'g-endrun', class: 'g-runb', onclick: () => endRun() }, 'End run');
-  const runsRow = el('div', { class: 'g-gruns', id: 'g-gruns', hidden: '' }, newRunBtn, el('span', { class: 'g-rundiv', 'aria-hidden': 'true' }), endRunBtn);
   // the next frame from the share comes down as a picture, to send when something reads wrong
   const snapBtn = btn('g-snap', 'frame', 'Save a frame', () => { st.wantSnap = true; setStatus('Saving the next frame from your game…'); });
   // the app's power button (an app built before its bridge had quit shows none); the shell saves first, as the tray's Quit does
@@ -527,6 +526,9 @@ function mount(root, deps) {
   // and the window is as tall as the panel shows, plus ROOM above it (round 2: the window fits what's showing)
   const SP = {};
   const WIDTHS = { tile: { 1: 280, 2: 280 }, bar: { 1: 1000, 2: 1000 }, column: { 1: 344, 2: 344 } };
+  // the open panel is this wide (spec 2026-12-15-self-running-sessions) on every tab but PQ, its text the size it has at WIDTHS. With the tabs'
+  // column (TABS_W) it's never over a third of the screen: there it stays at WIDTHS
+  const WIDE = 400, TABS_W = 84;
   // the text is never bigger than the mockups' 14 px (times the app's Size): a layout whose lines are shorter than its width
   // (Column) keeps the room beside them rather than taking a bigger font, one whose lines are longer (Tile) takes a smaller one
   const FONT = 16;
@@ -601,16 +603,11 @@ function mount(root, deps) {
   const layWrap = el('span', { class: 'g-layw', onpointerenter: () => layRow(true, 120), onpointerleave: () => layRow(false, 300),
     onkeydown: e => { if (e.key === 'Escape' && !SP.layRow.hidden) { layRow(false); SP.lay.focus(); } },
     onfocusout: e => { if (!layWrap.contains(e.relatedTarget)) layRow(false, 300); } }, SP.lay, SP.layRow);
-  // the foot of every view (round 7): New run and End run as plain words. End run waits for the run's first EXP and greys
-  // once it's ended. Tile puts them at the panel's foot, Bar in its one right cell under the light and the icons
-  SP.runs = el('div', { class: 'g-runs' },
-    SP.newRun = el('button', { type: 'button', class: 'g-newrun', title: 'Save this run and start the next one', onclick: () => newRun() }, 'New run'),
-    SP.endRun = el('button', { type: 'button', class: 'g-endrun', title: 'Save this run and stop counting', disabled: '', onclick: () => endRun() }, 'End run'));
-  // after End run (round 7): how it went in Lemons, Mesos an hour, what it came to if you sold everything, and a way to the
+  // the last run, between runs (round 7): how it went in Lemons, Mesos an hour, what it came to if you sold everything, and a way to the
   // page's Run summary. The Lemon pictures are filled in when they show (the client's Lemon icon)
-  SP.rate = el('div', { class: 'g-rate', role: 'img', hidden: '' }, el('div', { class: 'g-rl' }, 'How it went'),
+  SP.rate = el('div', { class: 'g-rate', role: 'img', hidden: '' }, el('div', { class: 'g-rl' }, 'Last session'),
     SP.rateLem = el('div', { class: 'g-rlem' }, Array.from({ length: 5 }, () => el('img', { alt: '' }))), SP.rateT = el('div', { class: 'g-rtitle' }));
-  SP.sumLink = el('button', { type: 'button', class: 'g-sumlink', hidden: '', onclick: () => seeSummary() }, 'See the run summary');
+  SP.sumLink = el('button', { type: 'button', class: 'g-sumlink', hidden: '', onclick: () => seeSummary() }, 'See the summary');
   // the EXP line's picture: a dashed usual, the line, the dot, and its words in the hover (renderExp fills them)
   // a bare line's picture (the party line and the Party page): one path, handed to put
   function lineSvg(box, put, more) {
@@ -624,8 +621,17 @@ function mount(root, deps) {
     svg.append(SP.sparkT = mk('title', {}), SP.sparkU = mk('line', { class: 'g-usual', x1: 0, x2: 100 }), SP.sparkP = mk('path', {}), SP.sparkC = mk('circle', { r: 3 }));
     return svg;
   }
-  const strip = el('div', { class: 'g-strip', id: 'g-strip', 'data-layout': layout, 'data-pots': '1', 'data-tabs': FOLDS ? '0' : '1', hidden: '' },
-    // .g-right: Bar's one right cell (the light, the four icons and the run buttons); Tile lays its children out on its own
+  // one of Run's folded lines: its words and a number, its rows under it once it's pressed. Open or closed holds while the panel is up
+  const runOpen = { power: false, spots: false, money: false };
+  const runFold = (k, words, draw) => SP[k] = el('div', { class: 'g-ssec g-sfold g-s' + k, hidden: '' },
+    SP[k + 'B'] = el('button', { type: 'button', class: 'g-mfold', 'aria-expanded': 'false', onclick: () => { runOpen[k] = !runOpen[k]; draw(); overlay.fit(); } },
+      el('span', { class: 'g-kl' }, SP[k + 'W'] = el('span', {}, words), lineIcon('down')), SP[k + 'T'] = el('b', { class: 'g-kn' })),
+    SP[k + 'L'] = el('div', { hidden: '' }));
+  const showFold = (k, on) => { const was = SP[k].hidden; show(SP[k], on); show(SP[k + 'L'], runOpen[k]); attr(SP[k + 'B'], 'aria-expanded', String(runOpen[k])); return was === on; };
+  // name, the quiet line under it, the number
+  const foldRow = ([w, sub, v, c]) => el('div', { class: 'g-srow' }, el('span', { class: 'g-kl' }, w, sub ? el('small', {}, sub) : null), el('b', { class: 'g-kn' + (c ? ' ' + c : '') }, v));
+  const strip = el('div', { class: 'g-strip', id: 'g-strip', 'data-layout': layout, 'data-pots': '1', 'data-tabs': FOLDS ? '0' : '1', 'data-wide': '0', hidden: '' },
+    // .g-right: Bar's one right cell (the light, the four icons); Tile lays its children out on its own
     el('div', { class: 'g-top' }, SP.right = el('div', { class: 'g-right' },
       // the light: is it ready, in a colour and two or three words (green reading, amber it wants something, red paused,
       // grey not running), with the bag's three tabs ticking off beside it during a flip
@@ -665,19 +671,18 @@ function mount(root, deps) {
           SP.pline = el('span', { class: 'g-pline', hidden: '' }))),
       // closed (2026-11-26): EXP an hour with its line, Level in, Mesos an hour, the bottles. The ▾ button opens the rest:
       // Profit and Mesos per 1% over its three parts, then Kills a minute (the 5m 10m run switch and Start fresh left)
-      kTile('lv', 'Level in'), kTile('profit', 'Mesos/hr'),
+      kTile('lv', 'Level in'), kTile('profit', 'Mesos/hr'), kTile('ptot', 'Profit'),
+      SP.partsBox = el('div', { class: 'g-parts' }, ...[['pMesos', 'Mesos'], ['pLoot', 'Loot'], ['pPots', 'Potions']].map(([k, w]) => el('div', { class: 'g-part' }, el('span', { class: 'g-pl' }, w), SP[k] = el('b', { class: 'g-pn' }, '·')))),
       hid(kTile('mhr', 'Mesos/hr')), hid(kTile('sold', 'If you sold everything')),
       // one panel step 2 (spec 2026-12-12-one-panel): ▾ opens the section row and the one section picked, Tile only. Run is
       // today's open rows (.g-grid, as they were), Party and Drops are the big page's numbers (renderSecParty, renderSecDrops)
       SP.secRow = el('div', { class: 'g-secrow', role: 'group', 'aria-label': 'Sections' }, ...SECS.map(([k, w]) => SP.secB[k] = el('button', { type: 'button', class: 'g-secb', 'aria-pressed': 'false', onclick: () => pickSec(k) }, w))),
       SP.sec = el('div', { class: 'g-sec' },
       SP.grid = el('div', { class: 'g-grid' }, hid(kTile('gain', 'EXP gained')), hid(kTile('ksf', 'Kills so far')), hid(perTile()),
-        kTile('ptot', 'Profit'), kTile('phr', 'Mesos per 1%'),
-        SP.partsBox = el('div', { class: 'g-parts' }, ...[['pMesos', 'Mesos'], ['pLoot', 'Loot'], ['pPots', 'Potions']].map(([k, w]) => el('div', { class: 'g-part' }, el('span', { class: 'g-pl' }, w), SP[k] = el('b', { class: 'g-pn' }, '·')))),
-        kTile('kills', 'Kills/min'),
+        kTile('phr', 'Mesos per 1%'), kTile('kills', 'Kills/min'),
         SP.town = el('div', { class: 'g-town', hidden: '' })),
-        // End run's place in Tile while a run is going (step 3, Rimmah 2026-12-13: as the spec says): Run's foot, not the panel's (placeEl)
-        SP.runFoot = el('div', { class: 'g-sfoot g-runfoot' }),
+        // Run's folded lines (spec 2026-12-15-self-running-sessions): the party, where the session went, then money in and out at the foot
+        runFold('power', 'Party', () => renderPartyFold(partyFoldOf)), runFold('spots', '', () => renderClocks(Date.now())), runFold('money', 'Money in and out', () => { moneyAll = false; renderMoney(moneyOf); }),
         SP.sParty = el('div', { class: 'g-ssec g-sparty' }, el('h3', { class: 'g-sh' }, el('span', {}, 'Party'))),
         SP.sDrops = el('div', { class: 'g-ssec g-sdrops' }), SP.sLoot = el('div', { class: 'g-ssec g-sloot' }), SP.sPq = el('div', { class: 'g-ssec g-spq' }), SP.sHome = el('div', { class: 'g-ssec g-shome' }), SP.sCrates = el('div', { class: 'g-ssec g-scrates' }), SP.sRecipes = el('div', { class: 'g-ssec g-srecipes' }), SP.sPath = el('div', { class: 'g-ssec g-spath' })),
       SP.tilesBox = el('div', { class: 'g-tiles' }, SP.pots[0].box, SP.quip = el('div', { class: 'g-quip', hidden: '' }, SP.quipB = el('b', {}), SP.quipS = el('span', {}))),
@@ -715,6 +720,43 @@ function mount(root, deps) {
     const part = (e, v) => put(e, !P || v == null ? '·' : sgnK(v));
     part(SP.pMesos, P && P.mesos); part(SP.pLoot, P && P.loot); part(SP.pPots, !P || P.potions == null ? null : -P.potions);
   }
+  // where the session went (GrindSession.spotsOf): each spot, then Map not read, On the way and Not fighting, so the times add up to the
+  // clock as shown (whole minutes). rows for the panel's fold and the page
+  function spotRows(S, mins = S.mins) {
+    const parts = [...S.spots, S.unread, S.way], raw = parts.map(p => p.mins), whole = raw.concat(Math.max(0, mins - raw.reduce((a, x) => a + x, 0)));
+    // each rounded down, then the minutes left over go to the ones that lost the most
+    const shown = whole.map(Math.floor), left = Math.max(0, Math.round(mins) - shown.reduce((a, x) => a + x, 0));
+    whole.map((x, i) => [x - shown[i], i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(([, i]) => { shown[i]++; });
+    const n = S.spots.length, idle = shown[n + 2], rest = (w, p, m) => m || p.exp > 0 ? [[w, m ? fmtDur(m) : 'under a minute', fmtK(p.exp) + ' EXP']] : [];
+    return S.spots.map((p, i) => [panelMap(p.id), fmtDur(shown[i]) + ', ' + fmtK(p.exp) + ' EXP', p.expHr != null ? fmtK(p.expHr) + '/hr' : '·'])
+      .concat(rest('Map not read', S.unread, shown[n]), rest('On the way', S.way, shown[n + 1]), idle ? [['Not fighting', '', fmtDur(idle)]] : []);
+  }
+  let spotsKey = null;
+  function renderSpots(s, S, where, mins) {
+    const come = showFold('spots', !!s && (!!stripView() || s.firstKillT != null));
+    if (s) {
+      put(SP.spotsW, where);
+      const rows = runOpen.spots ? spotRows(S, mins) : [], key = JSON.stringify(rows);
+      if (key !== spotsKey) { spotsKey = key; SP.spotsL.replaceChildren(...rows.map(foldRow)); }
+    }
+    if (come) overlay.fit();
+  }
+  // what the bag and the shop window showed moving (GrindSession.movesOf), never part of Profit
+  const MOVE_WORDS = { sold: 'Sold at the shop', pots: 'Potions bought', buys: 'Other shop buys', other: 'Trade, market or other' };
+  let moneyAll = false, moneyKey = null, moneyOf = null;
+  function renderMoney(s) {
+    moneyOf = s;
+    const M = s ? GS().movesOf(s) : { list: [], total: 0 }, now = Date.now();
+    showFold('money', M.list.length > 0);
+    put(SP.moneyT, sgnK(M.total)); attr(SP.moneyT, 'class', 'g-kn ' + (M.total >= 0 ? 'pos' : 'neg'));
+    const ago = t => { const m = Math.floor((now - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : 'at ' + timeOfDay(t); };
+    const rows = !runOpen.money ? [] : M.list.slice(0, moneyAll ? Infinity : 5).map(x => [MOVE_WORDS[x.k], (x.n ? fmt(x.n) + ' of them, ' : '') + ago(x.t), sgnK(x.d), x.d >= 0 ? 'pos' : 'neg']);
+    const key = JSON.stringify([rows, M.list.length]);
+    if (key === moneyKey) return;   // drawn again only when it changed, so Show more keeps a press
+    moneyKey = key;
+    SP.moneyL.replaceChildren(...rows.map(foldRow),
+      ...(runOpen.money && M.list.length > rows.length ? [el('button', { type: 'button', class: 'g-smore', onclick: () => { moneyAll = true; renderMoney(moneyOf); overlay.fit(); } }, 'Show more')] : []));
+  }
   const potCount = () => +strip.dataset.pots || 1;
   // ▾ opens the rest of the numbers (Profit's parts, EXP gained, Kills so far, Per 1%, In town), ▴ tucks them away; kept per layout on the device.
   // The window grows and shrinks with it (fit()); the text keeps its size, set by the window's width
@@ -735,7 +777,7 @@ function mount(root, deps) {
     syncOpen();
     overlay.fit();
     if (popOpenNow && secPick === 'home') homeAsk();
-    if (strip.dataset.sec === 'pq') render();   // the top changes with it (pqTop)
+    if (strip.dataset.sec === 'pq' || endView()) render();   // the top changes with it (pqTop, endShown)
   }
   syncOpen();
   // the button (one panel step 4, the app only): the panel shrinks to it and comes back the way it was, its top right corner
@@ -756,11 +798,12 @@ function mount(root, deps) {
   // the window closed: the next one starts over, on Home and unfolded
   function panelReset() {
     if (FOLDS) tabsOut(false);
-    popOpenNow = FIRST_OPEN; syncOpen();
+    popOpenNow = FIRST_OPEN; syncOpen(); runOpen.power = runOpen.spots = runOpen.money = moneyAll = false;
     secPick = FIRST_SEC; movedRun = clickT = null; pqMoved = pqAuto = false; syncSec(); SP.sec.scrollTop = 0;   // (and it may move again for the run going on)
   }
   // the panel moves to the right tab by itself (nextTab has the rules): asked after every reading and every second. movedRun is the run it
   // moved for, or that you picked a tab in once it was going; pqMoved the same for the party quest you're in
+  const inUse = () => (overlay.used() && !strip.classList.contains('g-pass')) || (clickT != null && Date.now() - clickT < CLICK_WAIT);
   let kills = [], killT = null, killRun = null, clickT = null, movedRun = null, pqMoved = false, pqAuto = false;
   strip.addEventListener('click', () => { clickT = Date.now(); }, true);
   function autoTab() {
@@ -799,7 +842,7 @@ function mount(root, deps) {
     secPick = k;
     const was = strip.dataset.sec;
     syncSec(); SP.sec.scrollTop = 0;
-    if ((was === 'pq') !== (strip.dataset.sec === 'pq')) render();   // the top changes with it (pqTop)
+    if ((was === 'pq') !== (strip.dataset.sec === 'pq') || endView()) render();   // the top changes with it (pqTop, endShown)
     overlay.fit();
     if (k === 'home') renderLife();   // Home shows the record as it is now, not as of the last 5 second refresh
   }
@@ -809,25 +852,23 @@ function mount(root, deps) {
   const secSeen = new MutationObserver(() => { if (popOpenNow) overlay.fit(); });
   for (const b of [SP.sCrates, SP.sRecipes, SP.sPath]) secSeen.observe(b, { childList: true, subtree: true });
   // the map and run time: Tile puts them under EXP an hour's switch (round 8), Bar in its right cell as one line under the
-  // light and the icons (2026-11-24). The run buttons: Tile's foot, Bar's right cell under that line
+  // light and the icons (2026-11-24)
   function placeEl() {
     // the bag's tab lights take the map and how long's own place in every view while the bag is open (nothing resizes)
     if (SP.lampF.parentNode !== SP.el) SP.el.append(SP.lampF);
-    const endHome = layout === 'tile' ? SP.runFoot : SP.runs;
-    if (SP.endRun.parentNode !== endHome) endHome.append(SP.endRun);
-    if (layout === 'tile' && endView()) {
-      // ended: map · how long goes up top, over the Lemon rating (round 7)
+    if (layout === 'tile' && endShown()) {
+      // the last run: map · how long goes up top, over the Lemon rating (round 7)
       if (SP.el.nextSibling !== SP.rate) SP.rate.before(SP.el);
-      if (SP.runs.parentNode !== SP.body || SP.body.lastChild !== SP.runs) SP.body.append(SP.runs);
     } else if (layout === 'tile') {
       if (SP.el.previousSibling !== SP.kv) SP.kv.after(SP.el);
-      if (SP.runs.parentNode !== SP.body || SP.body.lastChild !== SP.runs) SP.body.append(SP.runs);
-    } else {
-      if (SP.runs.parentNode !== SP.right) SP.right.append(SP.runs);
-      if (SP.el.nextSibling !== SP.runs) SP.runs.before(SP.el);
-    }
+    } else if (SP.el.parentNode !== SP.right) SP.right.append(SP.el);
   }
   placeEl();
+  // is the open panel the wider one: Tile, any tab but PQ, and room for it with the tabs on the screen it's on
+  function wideNow() {
+    const D = strip.dataset, scr = strip.ownerDocument.defaultView.screen;
+    return layout === 'tile' && D.layout === 'tile' && D.open === '1' && D.sec !== 'pq' && (WIDE + TABS_W) * scale / 100 * 3 <= scr.width;
+  }
   // the window the panel lives in, as wide as its layout and tile count (times the app's Size) and as tall as the panel
   // shows: a window dragged to another size goes back. The app's overlay and Settings are windows of their own, titled
   // as the app's windows are. The text is sized with the panel open (so ▾ and ▴ change only the height) and without the one
@@ -838,14 +879,16 @@ function mount(root, deps) {
     side: () => SP.ptab.getClientRects().length ? SP.ptab.getBoundingClientRect().width : 0,
     font: () => FONT * scale / 100,
     // (and as Run without the tabs, so every tab has the one text size)
-    wide: () => { const D = strip.dataset, was = [D.open, D.tabs, D.sec]; D.open = '1'; D.tabs = '0'; D.sec = 'run'; return () => { [D.open, D.tabs, D.sec] = was; }; },
+    wide: () => { const D = strip.dataset, was = [D.open, D.tabs, D.sec]; D.open = '1'; D.tabs = '0'; D.sec = 'run'; D.wide = '0'; return () => { [D.open, D.tabs, D.sec] = was; D.wide = wideNow() ? '1' : '0'; }; },
+    grow: () => strip.dataset.wide === '1' ? (WIDE - WIDTHS.tile[1]) * scale / 100 : 0, thin: () => { strip.dataset.wide = ''; },
     left: () => SP.secRow.getClientRects().length ? SP.secRow.getBoundingClientRect().width : 0,
     hide: () => [SP.l3, SP.upd, strip.dataset.layout === 'column' && SP.lamp], alert: () => SP.l3,
     // the button: a 44 px square, wider by the bubble while the mushroom says something (its lines go out to the square's left)
     mini: () => strip.classList.contains('g-mini') ? [MINI + (strip.classList.contains('g-out') ? Math.ceil(SP.bubble.scrollWidth) + 6 : 0), MINI] : null,
     // the window closed (Settings with it, if it was open); the share and the session go on
-    // how far the window sits left of its place because of the tabs, kept beside the spot the app keeps
-    shift: v => { if (v != null) store.set('grind.popShift', String(v)); return +store.get('grind.popShift') || 0; },
+    // how far the window sits left of its place because of the tabs and the wider panel, kept beside the spot the app keeps. None kept:
+    // the app places its first window by the size it opens at, the wider panel in it
+    shift: v => { if (v != null) store.set('grind.popShift', String(v)); const was = store.get('grind.popShift'); return was ? +was || 0 : strip.dataset.wide === '1' ? Math.round((WIDE - WIDTHS.tile[1]) * scale / 100) : 0; },
     onOpen: () => { if (FOLDS) tabsOut(true, TABS_START); if (popOpenNow && secPick === 'home') renderLife(); },
     onUse: on => { if (FOLDS) tabsOut(true, on ? 0 : TABS_LEFT); },
     onClose: () => { panelReset(); SP.gear.setAttribute('aria-pressed', 'false'); showPop(); popGone.slice().forEach(cb => { try { cb(); } catch (e) { setTimeout(() => { throw e; }); } }); },
@@ -916,7 +959,7 @@ function mount(root, deps) {
     waiting.delete(id);
     if (sending && sending.id === id) landsDeleted.add(id);
     if (!waiting.size) { failNote = null; clearTimeout(nextT); nextT = null; }
-    const gone = () => { jset(KEY_LOCAL, jget(KEY_LOCAL, []).filter(r => r.id !== id)); viewing = null; V.del.replaceChildren(delButton()); render(); listSessions(); setStatus('Deleted that session.'); };
+    const gone = () => { jset(KEY_LOCAL, jget(KEY_LOCAL, []).filter(r => r.id !== id)); viewing = null; if (ended && ended.id === id) { ended = null; store.set(KEY_LAST, ''); } V.del.replaceChildren(delButton()); render(); listSessions(); setStatus('Deleted that session.'); };
     (signedIn() ? api.deleteGrind(id) : Promise.resolve()).then(gone, e => { landsDeleted.delete(id); setStatus("Couldn't delete it (" + e.message + ').'); });
   }
   // Count my loot: one switch (remembered on this device), the bag's three tabs as checks under it while it's on, and
@@ -945,7 +988,7 @@ function mount(root, deps) {
             el('button', { type: 'button', class: 'k-btn sm', onclick: () => setLoot(true) }, 'Count my loot next time')))),
       el('div', { class: 'g-res-small' }, V.resLines = el('div', { class: 'g-res-lines', id: 'g-res-lines' }), V.resOther = el('p', { class: 'g-note' }),
         el('details', { class: 'g-howc' }, el('summary', {}, 'How this is counted'),
-          el('p', { class: 'g-note' }, LINES_LEAD ? "Count my loot reads the game's pickup lines, each item at its Free Market price, or its shop price when there isn't one. Opening your bag is never needed, but looks at it make the numbers exact."
+          el('p', { class: 'g-note' }, LINES_LEAD ? "Count my loot reads the game's pickup lines, each item at its Free Market price, or its shop price when there isn't one. Only lines close to a kill count, so a trade, a sale or what's in your bag never moves it."
             : 'Count my loot reads your bag when you flip through Equip, Use and Etc: the first full look and the latest one, at what an NPC pays (the market may pay more later). ' +
             'Without it, selling loot from an earlier session counts as earned. Items you use, wear, drop or hand over count as loot going down.')))));
   function setLoot(on) {
@@ -1182,14 +1225,12 @@ function mount(root, deps) {
     el('div', { class: 'k-pad g-numpad' }, card, V.numFoot = el('div', { class: 'g-numfoot' }, V.mesos, mapNote, partyCompare, V.tradeBox)));
   const duo = el('div', { class: 'g-duo', id: 'g-duo' }, potWin, notices);
   const detail = foldOf('g-detail', 'Run summary', [viewBar, sCard.el, numbers, duo], 'g-detail');
-  // the Run summary after End run (mockup G after End run): when it ended and how long it went with Start a new run, the window's one
-  // amber button; How it went (the Lemon rating, the rows, the minute strip, Lemons and Meat) beside If you sold everything (the total,
-  // its rows, what you looted, the Cozy credit). It takes Run summary's place in the fold while the run that just ended is open
+  // the last run's summary (mockup G after End run): when it ended and how long it went; How it went (the Lemon rating, the rows, the minute strip, Lemons and Meat) beside If you sold everything (the total,
+  // its rows, what you looted, the Cozy credit). It takes Run summary's place in the fold while the last run is the one open
   const E = {};
   V.endSum = el('div', { class: 'g-endsum', id: 'g-endsum', hidden: '' },
     el('div', { class: 'g-endtop' },
-      el('div', { class: 'g-endtitle' }, E.head = el('p', { class: 'g-endhead', id: 'g-endhead' }), el('h2', {}, 'Run summary'), E.mins = el('p', { class: 'g-endmins' })),
-      el('button', { type: 'button', class: 'k-btn key', id: 'g-startrun', onclick: () => newRun().then(() => Object.keys(folds).forEach(id => setFold(id, false))) }, 'Start a new run')),
+      el('div', { class: 'g-endtitle' }, E.head = el('p', { class: 'g-endhead', id: 'g-endhead' }), el('h2', {}, 'Run summary'), E.mins = el('p', { class: 'g-endmins' }))),
     el('div', { class: 'g-gcols g-endcols' },
       el('div', { class: 'g-gleft' },
         el('div', {}, el('h3', { class: 'g-endh' }, 'How it went'), E.lem = el('div', { class: 'g-endlem', role: 'img' }),
@@ -1211,9 +1252,10 @@ function mount(root, deps) {
   const foldHas = { life: false, runs: false, record: false };
   let allTimeWin = null;   // the All time window, set once it is built; it follows its fold: shown with something eaten or while a run is going
   function showDetail() {
-    detail.hidden = !(session || viewing || st.sharing);
-    life.hidden = !(foldHas.life || session); runsWin.hidden = !(foldHas.runs || session); record.hidden = !(foldHas.record || session);
-    if (allTimeWin) allTimeWin.hidden = !(foldHas.life || session);
+    const on = going();
+    detail.hidden = !(on || viewing || st.sharing);
+    life.hidden = !(foldHas.life || on); runsWin.hidden = !(foldHas.runs || on); record.hidden = !(foldHas.record || on);
+    if (allTimeWin) allTimeWin.hidden = !(foldHas.life || on);
     const s = viewing || session;
     numbers.hidden = potWin.hidden = !s;
     notices.hidden = !!viewing || !(st.sharing || st.notes.length);
@@ -1224,7 +1266,7 @@ function mount(root, deps) {
   const tools = el('div', { class: 'k-tools', id: 'g-tools' }, shareArea, popBtn, setBtn, quitBtn);
   // Now grinding (grind-now.js): the window with the map's pick and the lantern in its title bar, the numbers line, the buttons, the
   // lines that need you, then the map's monsters, the best drops there and what you picked up
-  const nowCard = window.GrindNow.build({ el, band: V.now, tools, runs: runsRow, right: el('div', { class: 'g-gres' }, lootBtn, V.res), under: V.resLoot, lamp: V.pill, mapPick, classPick, steps, lines: [V.problem, V.nudge, V.trade, bagCheck, check], mobName: id => (data.mobs[id] || [''])[0],
+  const nowCard = window.GrindNow.build({ el, band: V.now, tools, right: el('div', { class: 'g-gres' }, lootBtn, V.res), under: V.resLoot, lamp: V.pill, mapPick, classPick, steps, lines: [V.problem, V.nudge, V.trade, bagCheck, check], mobName: id => (data.mobs[id] || [''])[0],
     pics: { item: id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null } });
   // all time: Lemons and Meat first (by the client's own pictures), then the totals, the maps, personal bests and the days
   const LEMON_IDS = Object.keys(data.potions).filter(id => data.potions[id][0] === 'Lemon').map(Number);
@@ -1279,7 +1321,7 @@ function mount(root, deps) {
   // place, What it earned and the other stops under its More row. The class picker rides in the Drops here head on the site only
   const appView = oneWindow ? window.GrindAppView.build({ el, K: fmtK, pic: id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null,
     mobPic: id => (mobSprites && mobSprites[id]) || null,
-    parts: { onLoot: () => setLoot(true), strip: nowCard.el.querySelector('.g-ground'), where: nowCard.el.querySelector('.g-ghead'), nums: nowCard.el.querySelector('#g-now'), share: shareArea, pop: popBtn, set: setBtn, quit: quitBtn, runs: runsRow, steps,
+    parts: { onLoot: () => setLoot(true), strip: nowCard.el.querySelector('.g-ground'), where: nowCard.el.querySelector('.g-ghead'), nums: nowCard.el.querySelector('#g-now'), share: shareArea, pop: popBtn, set: setBtn, quit: quitBtn, steps,
       view: viewBar, lines: [V.problem, V.nudge, V.trade, check], loot: V.resLoot, foot: root.querySelector('.g-print'), cls: app ? null : classPick,
         chat: chat && { btn: chat.btn, strip: chat.el } },
     more: [{ key: 'summary', label: 'Run summary', el: detail, show: () => setFold('g-detail', true) }, { key: 'earned', label: 'What it earned', el: nowCard.el.querySelector('.g-gres') },
@@ -1326,7 +1368,7 @@ function mount(root, deps) {
   /* ----- the pickup lines (behind window.BT_PICKUPS) ----- */
   // The strip above the quickslots is cropped from the frame already in hand every tick (lines last a few seconds, so a read
   // every 1.4 s would miss some), fed to the tracker, and each new line is read: an item line for its tab and count (its name
-  // stays unread for now), a mesos line for its amount. Display only: GrindSession keeps them beside the bag, never in the money
+  // stays unread for now), a mesos line for its amount. They are the Profit (GrindSession.roughOf); with Count my loot off only the mesos lines are
   const PICKUPS = window.BT_PICKUPS !== false && !!window.PickupLines;
   // Party Kills (spec 2026-11-28): the EXP and bonus lines go to the session, which splits your kills from the party's
   const PARTYKILLS = window.BT_PARTYKILLS !== false;
@@ -1365,12 +1407,12 @@ function mount(root, deps) {
   }
   function readPickups(src, info) {
     if (PICKUPS) noteFrame(Date.now());
-    if (!PICKUPS || !session || !lootOn) return;
+    if (!PICKUPS || !session) return;
     const PL = window.PickupLines, now = Date.now(), a = PL.stripArea(info.w, info.h, st.tall ? info.h / st.tall : st.m && st.m.s);
     // a new window size or strip starts the tracker over (the strip sits by the frame's size and which client size draws it)
     const key = info.w + 'x' + info.h + 'x' + a.w;
     if (!pickTracker || key !== pickKey) { pickTracker = PL.createTracker(); pickKey = key; }
-    if (!st.pickStart) st.pickStart = now;
+    if (session.lineG == null) session.lineG = session.grindMs || 0;   // the lines are being read from here (linesDead)
     if (!pickCv) pickCv = document.createElement('canvas');
     pickCv.width = a.w; pickCv.height = a.h;
     const g = pickCv.getContext('2d', { willReadFrequently: true });
@@ -1378,10 +1420,9 @@ function mount(root, deps) {
     // the tracker tells the shift between reads by each row's ink (sig), as the gate does
     const id = g.getImageData(0, 0, a.w, a.h), img = { w: id.width, h: id.height, data: id.data }, read = PL.readRows(img), rows = read.rows, born = pickTracker.feed(rows, now, read.sig).births;
     if (!born.length) return;
-    st.lineT = now;
-    const items = [], mesos = [], names = born.some(i => rows[i] === 'I') ? pickupNames(session) : [];
+    const items = [], mesos = [], names = lootOn && born.some(i => rows[i] === 'I') ? pickupNames(session) : [];
     for (const i of born) {
-      if (rows[i] === 'I') { const r = PL.readItem(img, i), name = PL.nameOf(img, i, names); items.push(Object.assign({ tab: r.tab, qty: r.qty, name }, pickupItem(name, r.tab))); }
+      if (rows[i] === 'I') { if (!lootOn) continue; const r = PL.readItem(img, i), name = PL.nameOf(img, i, names); items.push(Object.assign({ tab: r.tab, qty: r.qty, name }, pickupItem(name, r.tab))); }
       else if (rows[i] === 'M') mesos.push(PL.readMesos(img, i).amount);
     }
     // the EXP and bonus rows born, top to bottom (null for one that didn't read), with the EXP of each monster on the map
@@ -1604,7 +1645,7 @@ function mount(root, deps) {
     guard('the map', () => followMap(src, S, h));
     guard('the buffs', () => { if (st.buffsReady && session) GS().add(session, { t: Date.now(), buffs: S.readBuffs(src) }); });
     guard('by person', () => readPerson(src, S));
-    // here: the map this read shows, null with none (a town, a covered minimap), which grace time goes by
+    // here: the map this read shows, null with none (a town, a covered minimap), which a party quest goes by
     const reading = { t: Date.now(), exp: exp.ok ? exp.exp : null, pct: exp.ok ? exp.pct : null, level: null, counts: [], party: null, map: st.mapHere, here: st.mapOk ? st.mapHere : null };
     if (exp.est) reading.est = true;
     if (st.m) {
@@ -1694,9 +1735,9 @@ function mount(root, deps) {
       dot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)', offset: .35 }, { transform: 'scale(1)' }], { duration: 600, easing: 'ease-out' });
     } catch { /* no beat */ }
   }
-  // one reading into the run: the first one starts it, except after End run, when nothing starts until New run
+  // one reading into the run: its first kill starts it, and 30 minutes without one closes it (GrindSession)
   function takeReading(reading, mesos) {
-    // a party quest (grind.json pq): no grind run in any of its maps, bonus stage and exit included, and no New run there. A map that
+    // a party quest (grind.json pq): no grind run in any of its maps, bonus stage and exit included. A map that
     // doesn't read (the stage still loading, a covered minimap) keeps the last one for 2 minutes, or 10 (as the streak) when the stage
     // after the last one read has no minimap picture (KPQ 2 to 4) and there's no finish yet
     const inPq = reading.here != null && (data.pq || []).find(q => q.maps.includes(+reading.here)), bonus = !!inPq && +reading.here === inPq.bonus;
@@ -1708,8 +1749,9 @@ function mount(root, deps) {
     else if (reading.here != null || reading.t - (st.pqSeenT || 0) > (noMap ? 600000 : 120000)) st.pqAt = null;
     const P = pqHere();
     if (inPq && !(reading.t - streakSaved < 10000)) saveStreak(reading.t);
-    reading.pq = !!P;
-    for (const b of [newRunBtn, SP.newRun]) if (b && b.hidden !== !!P) b.hidden = !!P;
+    // a run that was going waits on through the stages with no minimap picture, however long they take
+    reading.pq = !!P || (noMap && reading.here == null && going() && !session.fromPq);
+    closeDue(reading.t);
     const prev = st.lastRead;
     if (reading.exp != null) st.lastRead = reading;
     // this visit's EXP, for the finish (the stages only)
@@ -1729,15 +1771,15 @@ function mount(root, deps) {
       if (v) v.fin = true;
       st.pqFin = null; pqSend();
     }
-    if ((reading.exp != null || reading.counts.length || (session && reading.level)) && !(ended && !session) && !(P && !session)) {
-      if (!session) { session = GS().create({ mapId, t: reading.t, prices, eat: eatCfg() }); session.mode = lootOn ? 'loot' : 'track'; session.fromPq = noMap; }
+    if ((reading.exp != null || reading.counts.length || (session && reading.level)) && !(P && !session)) {
+      if (!session) { session = GS().create({ mapId, t: reading.t, prices, eat: eatCfg() }); session.mode = lootOn ? 'loot' : 'track'; }
+      if (!going()) session.fromPq = noMap;
       GS().add(session, reading); st.reads++;
       if (reading.exp != null) beat();
       if (reading.exp != null) { if (st.prevExp != null && reading.exp !== st.prevExp) st.movedT = reading.t; st.prevExp = reading.exp; }
       // once the EXP number has named the level, that's the level everywhere, and digits it no longer needs can't turn the lantern red
       if (session.levelByExp) { st.level = session.level; mark('level', true); setCheck('level', 'done', 'Level ' + st.level); }
-      // grace time ran out (or a party quest began): the run already stopped where you left, so it ends there
-      if (session.over != null && !session.ending) { session.ending = true; session.drop ? dropRun() : endRun("You left the map, so the run ended when you left. Press New run when you're ready."); }
+      if (session.over != null) closeRun();   // another character, or kills that were a party quest's
     }
     // the last 10 readings, for a Something off? report (an 84 read as 684 shows up here)
     st.recent.push({ t: reading.t, exp: reading.exp, pct: reading.pct, level: reading.level, mesos: mesos == null ? reading.mesos : mesos,
@@ -1853,18 +1895,23 @@ function mount(root, deps) {
     const now = Date.now();
     if (!force && now - st.lastSave < SAVE_MS) return Promise.resolve();
     st.lastSave = now;
+    if (signedIn() && !session.owner) session.owner = me();   // the player it began with, whoever signs in after
     jset(KEY_OPEN, session);
+    if (!going()) return Promise.resolve();
     const row = GS().toRow(session);
     // anonymous funnel step: the first EXP read of a session (once per session)
     if (window.track && row.exp > 0 && !(window.__expSeen = window.__expSeen || new Set()).has(row.id)) { window.__expSeen.add(row.id); window.track('first_exp_read', { app: app ? 1 : 0 }); }
+    if (!GS().keeps(session)) return Promise.resolve();   // under a minute of grinding: nowhere but this page yet
     if (!signedIn()) {
+      if (session.over != null && session.owner) row.owner = session.owner;   // closed as the page loads, before the sign in is back: it goes up with that (resend)
       keepLocal(row);
       listSessions();
       return Promise.resolve();
     }
     // the newest row of a session takes the place of one still waiting; a row that has to wait is kept on the device
     // meanwhile, so a reload can't lose it
-    row.owner = me();
+    row.owner = session.owner;
+    if (row.owner !== me()) { keepLocal(row); listSessions(); return Promise.resolve(); }   // another player's: it waits for them
     waiting.set(row.id, row);
     if (busy || nextT || now < lastOk + SAVE_GAP) { keepLocal(row); listSessions(); }
     if (failNote) setStatus(failNote);   // still not in the account: it keeps saying so
@@ -1933,7 +1980,7 @@ function mount(root, deps) {
     render();
   }
   function resetAverage() {
-    if (!session) { setStatus('Start grinding first, then reset the average.'); return; }
+    if (!going()) { setStatus('Start grinding first, then reset the average.'); return; }
     const now = Date.now();
     GS().mark(session, now);
     sinceFor = session.id;   // its window is picked, for this session only
@@ -1950,7 +1997,7 @@ function mount(root, deps) {
   }
   // Leave out a trade by hand: which way and how much (165k, 1.5m); the boxes only exist while it's open
   function openTrade() {
-    if (!session) { setStatus('Start grinding first, then leave out a trade.'); return; }
+    if (!going()) { setStatus('Start grinding first, then leave out a trade.'); return; }
     const dir = el('select', { id: 'g-tradedir', 'aria-label': 'Which way' }, el('option', { value: 'paid' }, 'I paid'), el('option', { value: 'got' }, 'I was paid'));
     const amt = el('input', { id: 'g-tradeamt', type: 'text', inputmode: 'decimal', placeholder: '165k', 'aria-label': 'How much' });
     const close = () => V.tradeBox.replaceChildren(el('button', { type: 'button', class: 'linkish', id: 'g-tradebtn', onclick: () => openTrade() }, 'Leave out a trade'));
@@ -1967,44 +2014,35 @@ function mount(root, deps) {
       el('button', { type: 'button', class: 'linkish', onclick: close }, 'Cancel'));
     amt.focus();
   }
-  // the run just finished opens on the page as its session card, when it has EXP to rate; the panel carries on with the new
-  // one. Pressed again with nothing in it, the card already open stays
-  function newSession() {
-    const row = session ? GS().toRow(session) : null, opens = !!row && row.exp > 0 && row.active_min > 0;
-    save(true).then(() => {
-      session = null; store.set(KEY_OPEN, '');
-      st.notes = []; st.noted = {}; notesOpen = false; renderNotices();   // Notices last the session
-      if (opens) viewing = GS().fromRow(row, eatCfg());
-      render();
-      if (opens) { setFold('g-detail', true); detail.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
-      setStatus('New session. It starts with your next EXP.');
-    });
-  }
-  // End run: the run is saved and stays on show, and nothing counts until New run. A run with no EXP saves nothing (a row an
-  // earlier minute save kept on the device, or one waiting its turn for the account, goes too) and still ends
-  function endRun(why) {
-    if (!session) return Promise.resolve();
-    const row = GS().toRow(session), keep = row.exp > 0;
-    const done = () => {
-      ended = GS().fromRow(row, eatCfg()); if (keep) viewing = ended;   // nothing kept: the run you were looking at stays open
-      session = null; store.set(KEY_OPEN, '');
-      st.notes = []; st.noted = {}; notesOpen = false; renderNotices();
-      render();
-      setStatus(why || "Run ended. Press New run when you're ready for the next one.");
-      if (keep) setFold('g-detail', true);   // the run just ended opens in Run summary
-    };
-    if (keep) return save(true).then(done);
-    forgetRow(row.id);
-    done(); listSessions();
-    return Promise.resolve();
-  }
   // a row not to keep: one waiting its turn goes, one on its way now is deleted again when it lands (send), and the one kept here goes
   function forgetRow(id) {
     waiting.delete(id);
     if (sending && sending.id === id) landsDeleted.add(id);
     jset(KEY_LOCAL, jget(KEY_LOCAL, []).filter(r => r.id !== id));
   }
-  // a run that turned out to be a party quest's (session.drop): gone, the account's copy too, as if New run had just been pressed
+  // the run going closes by itself: 30 minutes by the clock since its last kill, asked at every reading, every second and as the
+  // page loads. Its last save goes, Run keeps it on show until the next kill, and the panel rests on Home unless you're using it
+  function closeDue(t) { if (session && GS().expire(session, t)) closeRun(); }
+  function closeRun() {
+    if (session.drop) return dropRun();
+    const row = GS().toRow(session), kept = GS().keeps(session);
+    if (kept) {
+      save(true);
+      row.owner = session.owner || undefined;
+      jset(KEY_LAST, row); showLast();
+    }
+    session = null; store.set(KEY_OPEN, '');
+    sinceFor = null; st.notes = []; st.noted = {}; notesOpen = false; renderNotices();
+    if (strip.dataset.sec === 'run' && !inUse()) goSec('home');
+    render();
+  }
+  // the last run that closed, from this device: only the player whose it is sees it
+  function showLast() {
+    const row = jget(KEY_LAST, null);
+    if (!row || (row.owner || null) !== me()) ended = null;
+    else if (!ended || ended.id !== row.id) ended = GS().fromRow(row, eatCfg());
+  }
+  // a run that turned out to be a party quest's (session.drop): gone, the account's copy too
   function dropRun() {
     const id = session.id;
     forgetRow(id);
@@ -2012,19 +2050,6 @@ function mount(root, deps) {
     if (signedIn()) api.deleteGrind(id).catch(() => { /* a short junk run stays in the list */ }).then(listSessions); else listSessions();
     setStatus('Party quest. No run here, the next one starts with your first EXP after it.');
   }
-  // New run: a run still going is saved first; the ended one leaves the panel, Start fresh's mark goes with it, and the next EXP starts one
-  function newRun() {
-    const wasEnded = !!ended;
-    return (session ? save(true) : Promise.resolve()).then(() => {
-      session = null; store.set(KEY_OPEN, '');
-      ended = null; viewing = null; sinceFor = null;
-      st.notes = []; st.noted = {}; notesOpen = false; renderNotices();
-      render();
-      if (wasEnded && !pqHere()) goSec('home');   // the summary closes: the panel rests on Home again
-      setStatus('New run. It starts with your next EXP.');
-    });
-  }
-
   /* ----- the share. In the app it's Start: the app finds the game window itself (beforeStart), and the overlay opens with
      the share ----- */
   const LOST = 'Lost the game window. Press Start to try again.';
@@ -2041,7 +2066,7 @@ function mount(root, deps) {
       if (window.track) window.track(st.sharing ? 'share_started' : 'share_ended', { why: st.sharing ? '' : String(why || ''), app: app ? 1 : 0 });
       if (st.sharing) startChecks();
       else {
-        const stopped = session ? 'Stopped. This session is kept, press Start to carry on.' : "Stopped. Press Start when you're ready.";
+        const stopped = going() ? 'Stopped. This session is kept, press Start to carry on.' : "Stopped. Press Start when you're ready.";
         if (app) setStatus(why === 'denied' || why === 'failed' ? LOST : stopped);
         // the app that opens to the panel: a share that won't start isn't tried again by itself, the big window comes up to say so
         if (AUTO && (why === 'denied' || why === 'failed')) { autoOff = true; app.showMain(); }
@@ -2128,7 +2153,7 @@ function mount(root, deps) {
   function render() {
     const s = viewing || session;
     guard('the PQ section', () => renderSecPq());
-    nowCard.el.classList.toggle('lit', !!session && !viewing && st.sharing);   // the trail's dot: lime only while a run is going
+    nowCard.el.classList.toggle('lit', going() && !viewing && st.sharing);   // the trail's dot: lime only while a run is going
     // what the session worked out on its own since the last draw: a trade left out that was really potions
     if (session) {
       if (st.eventsFor !== session.id) { st.eventsFor = session.id; st.eventsSeen = (session.events || []).length; }
@@ -2255,17 +2280,17 @@ function mount(root, deps) {
   /* ----- is it reading everything: the lantern and checks, and the one thing to do (on the card, and under
      the pop out's tiles) ----- */
   const BAG_COUNTED_MS = 4000;
-  // the pickup lines carry the loot and mesos (rough Profit, Count my loot on), unless kills kept landing for NO_LINES_MS with
-  // no line read (every kill prints one, so this window size isn't read): then the bag is asked for as before
-  function linesLead() { return lootOn && LINES_LEAD && !GS().linesDead(session, st.pickStart, st.lineT); }
+  // the pickup lines carry the mesos and, with Count my loot on, the loot, unless 5 minutes of kills went by with no line read
+  // (every kill prints one, so this window size isn't read): then Profit is the bag's (GrindSession.roughOf) and it's asked for
+  function linesLead() { return LINES_LEAD && !GS().linesDead(session); }
   function renderHealth() {
     const s = session;
     // the bag's opening, in a live run with Count my loot on only; once Bag counted was said for its 4 seconds it's over
-    const savedRun = !!stripView();
+    const savedRun = !endView() && !!stripView();   // between runs the light is live
     const opening = lootOn && !savedRun ? GS().bagOpening(s) : null;
     const bagNow = opening && !(opening.countedT != null && Date.now() - opening.countedT >= BAG_COUNTED_MS) ? opening : null;
     const pq = pqHere() || pqTop() ? pqDoing() : null;
-    const h = lastHealth = health({ t: Date.now(), pq, app: !!app, waiting: !!st.waiting, sharing: st.sharing, stopped: !!st.stopped, hasSession: !!s, ended: !!endView(), noGame: !st.reads && (st.noLine || 0) >= NO_GAME_TICKS, exp: st.h.exp, level: st.h.level, levelNow: st.level,
+    const h = lastHealth = health({ t: Date.now(), pq, app: !!app, waiting: !!st.waiting, sharing: st.sharing, stopped: !!st.stopped, hasSession: going(), noGame: !st.reads && (st.noLine || 0) >= NO_GAME_TICKS, exp: st.h.exp, level: st.h.level, levelNow: st.level,
       size: st.h.size, counts: st.h.counts, potNone: st.potNone, potCount: st.potCount, slotsHidden: !!st.slotsHidden, killed: !!s && (s.gainExp > 0 || s.gainPct > 0), idle: !!s && GS().idleNow(s), timing: !!s && !GS().settled(s), cut: !!(s && s.cut && s.cut.n >= 3),
       meso: { at: s && s.meso && s.meso.last ? s.meso.last.t : null, unclear: !!(st.mesoOpen && st.mesoUnclear && !st.mesoGot) },
       loot: { on: lootOn, pictures: lootReady, started: !!(s && s.bag && s.bag.startT), rough: !!GS().CFG.ROUGH, lead: linesLead(), bagOpen: !!bagNow } });
@@ -2302,8 +2327,8 @@ function mount(root, deps) {
     }
     // the pop out's light says it all in a colour and a few words, live only; a saved run being looked at is grey
     const jump = s && s.meso && s.meso.jump;
-    const ask = !!jump && !pq && !savedRun && h.nudge.state !== 'bad';   // a mesos jump to answer comes before anything amber
-    const lamp = endView() ? ['idle', 'Run ended'] : savedRun ? ['idle', 'Saved run'] : ask ? ['wait', 'Check your mesos'] : [h.nudge.state, short];
+    const ask = !!jump && !linesLead() && !pq && !savedRun && h.nudge.state !== 'bad';   // a mesos jump to answer comes before anything amber (only while the bag counts: a trade can't move what the lines say)
+    const lamp = savedRun ? ['idle', 'Saved run'] : ask ? ['wait', 'Check your mesos'] : [h.nudge.state, short];
     const tabs = savedRun || ask ? null : h.nudge.flip ? bagTabStates(s && s.bag) : open ? open.tabs : null;
     // green says nothing but Bag counted and Timing your EXP: the dot alone (its words stay for screen readers and the hover)
     // (and in a party quest, where it says what the reading is doing)
@@ -2337,12 +2362,14 @@ function mount(root, deps) {
   /* ----- the pop out panel ----- */
   // the run the panel shows, decided here alone: a saved run only while nothing is being shared (a pop-out of a stopped
   // share can show one), else the running one, or none yet (dots)
-  // after End run the panel keeps the ended run on show, shared or not
+  // between runs the panel keeps the last one on show, shared or not
   // (not in a party quest in Tile: How it went would cover the PQ section)
-  function endView() { return layout === 'tile' && pqHere() ? null : ended; }   // a declaration: placeEl asks before this line runs
+  function endView() { return going() || (layout === 'tile' && pqHere()) ? null : ended; }   // a declaration: placeEl asks before this line runs
+  // it takes the panel's numbers in Run and while the panel is folded; on Tile's other tabs it stays out of the way
+  function endShown() { return !!endView() && (layout !== 'tile' || !popOpenNow || strip.dataset.sec === 'run'); }
   // the top of the panel is the party quests' (Rimmah, 2026-12-15: PQ EXP/hr, average time, PQs/hr) while the PQ section shows,
   // and closed too while you're in one: the streak's pace, or null for the run's numbers
-  const pqTop = () => layout === 'tile' && strip.dataset.sec === 'pq' && !endView() && (popOpenNow || pqHere()) ? GS().pqPace(streak) || {} : null;
+  const pqTop = () => layout === 'tile' && strip.dataset.sec === 'pq' && (popOpenNow || pqHere()) ? GS().pqPace(streak) || {} : null;
   const stripView = () => endView() || (st.sharing ? null : viewing);
   const stripSession = () => stripView() || session;
   // the panel writes only what changed, so a frame costs nothing and nothing restarts an animation
@@ -2357,17 +2384,12 @@ function mount(root, deps) {
   // no run yet: the panel waits with dots
   const NO_RUN = { exp: 0, pct: 0, mins: 0, expHr: null, pace: {}, markT: null, since: null, mesosEarned: null, profit: null, mesoLooks: 0, per1: null, hrsToLevel: null, expToLevel: null, deaths: 0 };
   function renderStrip(stats, mains = []) {
-    const s = stripSession(), saved = !!stripView(), now = Date.now(), o = stats || NO_RUN;
-    // End run's view: Kills, Level in, Profit and the potions step aside for the rating, Mesos an hour and If you sold everything
-    const isEnd = !!endView(), endChanged = (strip.dataset.ended === '1') !== isEnd;
+    const s = stripSession(), saved = !!stripView(), now = Date.now(), o = stats || (s ? GS().stats(s, s.tLast, avgExp(mapOfNow(s))) : NO_RUN);   // nothing being read: the last session has its own
+    // the last run's view: Kills, Level in, Profit and the potions step aside for the rating, Mesos an hour and If you sold everything
+    const isEnd = endShown(), endChanged = (strip.dataset.ended === '1') !== isEnd;
     if (endChanged) { strip.dataset.ended = isEnd ? '1' : ''; placeEl(); }
-    const endOff = !session || isEnd || !(session.gainExp > 0);
-    if (SP.endRun.disabled !== endOff) SP.endRun.disabled = endOff;
-    // a run going: Tile has no run buttons at its foot (End run is in Run); New run shows only with nothing running or the run ended
     const top = pqTop(), topOn = top ? '1' : '';
     if ((strip.dataset.pqtop || '') !== topOn) { strip.dataset.pqtop = topOn; overlay.fit(); }
-    const going = session && !isEnd ? '1' : '';
-    if (strip.dataset.going !== going) { strip.dataset.going = going; overlay.fit(); }
     // a saved session has no live clock, and its counts are where it stopped: no countdowns and no counts for it; retired
     // slots are marked so a stale count never shows
     const slots = !s ? [] : Object.values(s.slots).map(sl => saved ? Object.assign({}, sl, { count: null }) : sl)
@@ -2387,10 +2409,11 @@ function mount(root, deps) {
     const minus = v => v < 0 ? '−' : '';
     const P = s ? GS().profitOf(s, saved ? s.tLast : now) : null;
     renderMeso(P, top);
+    renderMoney(s);
     // the app window's bar: the run's length beside the light and Profit an hour, the pop-out's own number (a saved run's come from endedOf)
     const po = s && !saved ? partyOf(s, o) : null;
-    if (appView && !saved) appView.live({ len: s ? fmtDur(o.mins) : '', mins: s ? o.mins : 0, profit: !s ? '' : P.perHr != null ? sgnK(P.perHr) : '·', tone: !s || !P.perHr ? '' : P.perHr > 0 ? 'pos' : 'neg', party: po });
-    renderSecParty(po);
+    if (appView && !saved) appView.live({ len: s ? spotsWords(GS().spotsOf(s), o.mins) || fmtDur(o.mins) : '', mins: s ? o.mins : 0, profit: !s ? '' : P.perHr != null ? sgnK(P.perHr) : '·', tone: !s || !P.perHr ? '' : P.perHr > 0 ? 'pos' : 'neg', party: po });
+    renderSecParty(po); renderPartyFold(po);
     // Kills a minute (opened): EXP an hour's number, over the map's average EXP a kill. No map known, no average: a dot. A saved run has no window
     const avg = s ? avgExp(mapOfNow(s)) : null, kp = !saved && avg ? killsPerMin(ep.value, avg) : null;
     show(SP.killsBox, !saved && !isEnd);
@@ -2419,20 +2442,31 @@ function mount(root, deps) {
     renderEnded(isEnd ? stats : null);
     if (endChanged) overlay.fit();
   }
-  // Party in the panel (one panel step 2): one block of four rows with no lines, only in a party (Rimmah, 2026-12-12: no
-  // party count and no even split here). Its word in the section row comes and goes with it. By person's rows (personRows)
-  // sit on top, and your own row's slice takes Your share's place
+  // Party in the panel: By person's rows (personRows), one a member. Its word in the section row comes and goes with them; the party's
+  // numbers are in Run (renderPartyFold)
   let sPartyKey = null;
   function renderSecParty(po) {
-    const was = SP.secB.party.hidden, n = po && po.nums, people = po ? personRows() : null;
-    SP.secB.party.hidden = !po;
-    if (was !== !po) syncSec();
-    const rows = n ? [['Your share', n[0].v, ''], ['From party kills', n[1].v, ''], ['From the party', n[2].v === '·' ? '·' : n[2].v + '/hr', ''],
-      ['Party power', n[3].v + (n[3].n ? ' ' + n[3].n : ''), n[3].tone]].slice(people ? 1 : 0) : [];
-    const key = JSON.stringify([rows, people && people.key]);
-    if (key !== sPartyKey) { sPartyKey = key;
-      SP.sParty.replaceChildren(SP.sParty.firstChild, ...(people ? people.els() : []), ...rows.map(([l, v, t]) => el('div', { class: 'g-srow' }, el('span', { class: 'g-kl' }, l), el('b', { class: 'g-kn' + (t ? ' ' + t : '') }, v)))); }
-    if (was !== !po || (people && people.grew)) overlay.fit();
+    const was = SP.secB.party.hidden, people = po ? personRows() : null;
+    SP.secB.party.hidden = !people;
+    if (was !== !people) syncSec();
+    if (people && people.key !== sPartyKey) { sPartyKey = people.key; SP.sParty.replaceChildren(SP.sParty.firstChild, ...people.els()); }
+    if (was !== !people || (people && people.grew)) overlay.fit();
+  }
+  // the party in Run (spec 2026-12-15-self-running-sessions), only in a party: how it goes against your usual here, its share until there
+  // is one. Opened, its share over the session, then what it brings an hour beside what your own kills bring
+  let powerKeyRun = null, partyFoldOf = null;
+  function renderPartyFold(po) {
+    partyFoldOf = po;
+    const come = showFold('power', !!po), was = powerKeyRun;
+    const key = po && JSON.stringify([po.run, runOpen.power, runOpen.power && partyShares(session).pts]);
+    if (po && key !== powerKeyRun) {
+      powerKeyRun = key;
+      const { head, tone: c, rows } = po.run, S = partyShares(session), drawn = S.pts.length >= 2;
+      arrowed(SP.powerT, head); attr(SP.powerT, 'class', 'g-kn' + (c ? ' ' + c : ''));
+      SP.powerL.replaceChildren(...(!runOpen.power ? [] : [drawn ? el('span', { class: 'g-sharel', title: "The party's share of your EXP over this session, a point a minute" }, lineSvg('0 0 300 40', P => P.setAttribute('d', GS().smoothPath(S.pts, 300, 40, 0, S.top).d))) : null,
+        el('div', { class: 'g-two' }, ...rows.map(foldRow))].filter(Boolean)));
+    }
+    if (come || (po && was !== key && runOpen.power)) overlay.fit();
   }
 
   /* ----- By person (spec 2026-12-13-by-person): one row a party member in the Party section ----- */
@@ -2522,10 +2556,10 @@ function mount(root, deps) {
     const n = cells.length + (hint ? 1 : 0), grew = n !== BP.shown; BP.shown = n;
     return { els, key, grew };
   }
-  // the ended view's numbers: how it went in Lemons (one for showing up, up to three against your usual at this map, one when it
+  // the last run's numbers: how it went in Lemons (one for showing up, up to three against your usual at this map, one when it
   // paid for itself), Mesos an hour after potions, and If you sold everything (loot at FM where its picture is one item)
   function renderEnded(stats) {
-    const on = !!endView();
+    const on = endShown();
     show(SP.rate, on); show(SP.mhrBox, on); show(SP.sumLink, on);
     if (!on) { show(SP.soldBox, false); return; }
     const mapId = mapOfNow(ended), eo = stats || GS().stats(ended, ended.tLast, avgExp(mapId));
@@ -2540,7 +2574,7 @@ function mount(root, deps) {
     put(SP.sold, sold != null ? sgnK(sold) : ''); SP.sold.classList.toggle('neg', sold < 0);
   }
   // a bag cell's price for If you sold everything: the FM usual when its picture is one item Cozy prices, its NPC price otherwise
-  // the Run summary after End run, drawn while the run that just ended is the one open (an ended run with no EXP isn't kept, so it has none)
+  // the last run's summary, drawn while that run is the one open
   function renderEndSum() {
     const on = !!ended && viewing === ended;
     show(V.endSum, on); show(folds['g-detail'].head, !on);
@@ -2553,7 +2587,7 @@ function mount(root, deps) {
     const usual = GS().standing(lastRows, { mapId, exceptId: e.id, metric: 'expHr', value: null }).usual;
     const r = GS().rateRun({ expHr: o.expHr, usual, mesosHr: P.perHr });
     const n = Math.round(o.expMins), K = v => v == null ? '·' : (v < 0 ? '−' : '') + fmtK(Math.abs(v));
-    put(E.head, 'Run ended at ' + timeOfDay(e.tLast));
+    put(E.head, endedAt(e));
     // EXP came in but none of it steadily enough to put on a clock (expMsOf gave 0): say that, not 0 minutes and all idle
     const untimed = o.expMins === 0 && o.exp > 0;
     put(E.mins, (untimed ? 'No steady grinding to time, ' : n + (n === 1 ? ' minute' : ' minutes') + ' of grinding, ' + (o.idleMins >= 1 ? fmtDur(o.idleMins) + ' idle, ' : '')) + timeOfDay(e.t0) + ' to ' + timeOfDay(e.tLast) + '.');
@@ -2577,7 +2611,7 @@ function mount(root, deps) {
     put(E.sold, sold != null ? (sold >= 0 ? '+' : '−') + fmtK(Math.abs(sold)) + ' mesos' : 'Not counted');
     E.sold.classList.toggle('neg', sold < 0);
     const base = R.pickedUp == null ? null : R.pickedUp + (R.sold || 0) - (R.otherBuys || 0) - (R.potions || 0);
-    E.sRows.replaceChildren(row('Mesos picked up', K(R.pickedUp)), row('Sold at the NPC', K(R.sold)),
+    E.sRows.replaceChildren(row('Mesos picked up', K(R.pickedUp)), ...(R.from === 'lines' ? [] : [row('Sold at the NPC', K(R.sold))]),
       ...(R.mode === 'loot' && sold != null && base != null ? [row('Loot at FM prices', K(sold - base))] : []),
       ...(R.otherBuys ? [row('Other shop buys', K(-R.otherBuys))] : []),
       row('Potions', K(R.potions == null ? null : -R.potions)));
@@ -2596,6 +2630,7 @@ function mount(root, deps) {
   // See the run summary: on the site Run summary opens on the page; the app has no page in the pop-out, so the main window comes up.
   // The page sits behind the game while the pop-out is up, so it's brought to the front too (the press in the pop-out lets it)
   function seeSummary() {
+    viewing = ended; render();
     if (app) return backToMain();
     try { window.focus(); } catch (e) { /* the browser keeps the focus where it is */ }
     setFold('g-detail', true); showDetail();
@@ -2682,11 +2717,12 @@ function mount(root, deps) {
     if (line) put(SP.bubble, line);
     if (strip.classList.contains('g-out') !== !!line) { strip.classList.toggle('g-out', !!line); if (strip.classList.contains('g-mini')) overlay.fit(); }
     // no map known: the spot stays empty, and how long runs on its own
-    const pm = mapOfNow(s);
-    const pmW = pm ? panelMap(pm) : '';
-    put(SP.elMap, pmW); if (SP.elMap.title !== pmW) SP.elMap.title = pmW;   // Bar cuts a long name with dots: whole in the hover
-    put(SP.elDot, pm ? ' · ' : '');
-    put(SP.elTime, fmtDur(s ? elapsedSecs(s, now, !saved && st.sharing) / 60 : 0));
+    const pm = mapOfNow(s), mins = s ? elapsedSecs(s, now, !saved && st.sharing) / 60 : 0;
+    const pmW = pm ? panelMap(pm) : '', S = s ? GS().spotsOf(s) : null, many = S ? spotsWords(S, mins) : '', tile = layout === 'tile' && many;   // Bar keeps the map it's on
+    put(SP.elMap, tile ? '' : pmW); hoverText(SP.elMap, pmW);   // Bar cuts a long name with dots: whole in the hover
+    put(SP.elDot, pm && !tile ? ' · ' : '');
+    put(SP.elTime, tile || fmtDur(mins));
+    renderSpots(s, S, many || (pmW ? pmW + ' · ' : '') + fmtDur(mins), mins);
   }
   // a layout picked (from ⇆ Layout's row, or its picture in Settings): the panel fades out, takes the new layout, and the
   // window fits it (the overlay resizes its window when the browser lets it), fades back in, and is kept for next time.
@@ -2699,6 +2735,7 @@ function mount(root, deps) {
     clearTimeout(swapT);
     swapT = setTimeout(() => {
       strip.dataset.layout = layout; placeEl(); strip.classList.remove('g-swap'); store.set(KEY_LAYOUT, layout); syncOpen();
+      if (endView()) render();   // Tile shows the last run in Run only, Bar always (endShown)
       overlay.fit();
     }, 150);
   }
@@ -2827,7 +2864,10 @@ function mount(root, deps) {
     const power = pw ? { v: pw.state === 'surge' ? '▲ Surging' : pw.state === 'slow' ? '▼ Slowing' : 'Steady', tone: pw.state === 'surge' ? 'pos' : pw.state === 'slow' ? 'neg' : '', n: pw.state === 'steady' ? '' : sgnK(pw.delta),
       label: sgnK(pw.delta) + ' an hour ' + (pw.delta < 0 ? 'under' : 'over') + ' your usual here' }
       : { v: '·', label: keptMinutesHere(s).length ? 'Party power needs a few more minutes' : 'Party power needs a run here to compare' };
-    return { head: 'A party of ' + so.size, folded: 'Your share ' + so.you, nums: [
+    const part = Math.round(f * 100) + '%', hr = v => o.expHr != null ? fmtK(o.expHr * v) + '/hr' : '·';
+    return { head: 'A party of ' + so.size, folded: 'Your share ' + so.you,
+      run: { head: pw ? power.v + ', ' + sgnK(pw.delta) + '/hr' : part + ' from party', tone: power.tone || '', rows: [['From the party', part + ' of your EXP', hr(f)], ['Your own kills', so.you + ', even split is ' + so.even, hr(1 - f)]] },
+      nums: [
       { v: so.you, label: 'Your share · an even split gives ' + so.even, tone: 'big' },
       { v: Math.round(f * 100) + '%', label: 'Of your EXP comes from party kills' },
       { v: o.expHr != null ? fmtK(o.expHr * f) : '·', label: 'From the party, EXP an hour' }, power] };
@@ -2881,9 +2921,9 @@ function mount(root, deps) {
     show: g => overlay.showGuest(g), hide: () => overlay.hideGuest(), close: () => overlay.close(),
     grinding: () => !!st.sharing,
     onGone: cb => { popGone.push(cb); },
-    // step 5: the Crates section, box.js's to fill. can(): the panel has sections (Tile, not ended). on(): Crates is showing in
+    // step 5: the Crates section, box.js's to fill. can(): the panel has sections (Tile). on(): Crates is showing in
     // the window. show(): open the panel on Crates, false where it can't
-    sec: { el: SP.sCrates, can: () => strip.dataset.layout === 'tile' && strip.dataset.ended !== '1',
+    sec: { el: SP.sCrates, can: () => strip.dataset.layout === 'tile',
       on: () => !!overlay.win() && popOpenNow && strip.dataset.sec === 'crates' && pop.sec.can(),
       show: () => { if (!pop.sec.can()) return false; if (!popOpenNow) toggleOpen(); if (secPick !== 'crates') goSec('crates'); return true; } },
   };
@@ -2900,18 +2940,16 @@ function mount(root, deps) {
   }
   // the app's Pop out reads Show the overlay, and shows only while the overlay is closed during a session
   // Pop out shows once the game is shared or a session exists (the app also hides it while its overlay is open, or when it is too old);
-  // Reset average and New session need a session. Before that the row is Share and Count my loot (and the app's Settings and Quit)
+  // Before that the row is Share and Count my loot (and the app's Settings and Quit)
   function showPop() {
-    popBtn.hidden = !(st.sharing || session) || (!!app && (appOld || !!overlay.win()));
-    runsRow.hidden = !(session || ended);
-    const endOff = !session || !!ended || !(session.gainExp > 0);
-    if (endRunBtn.disabled !== endOff) endRunBtn.disabled = endOff;
+    popBtn.hidden = !(st.sharing || going()) || (!!app && (appOld || !!overlay.win()));
   }
   // mesos from inventory looks, and the verdict: mesos earned an hour less potions drunk an hour
   function renderMesos(s, o, R) {
-    // no two looks at the bag yet: what the pickup lines came to
-    const picked = R && R.sure && o.mesosEarned == null && GS().pickups(s).mesos.sum > 0 ? R.pickedUp : null;
-    V.trade.hidden = !(o.mesoJump && !viewing);
+    // what the pickup lines came to; from the bag, only until it has had two looks
+    const lines = !!R && R.from === 'lines', picked = (lines && s.firstKillT != null) || (R && R.sure && o.mesosEarned == null && GS().pickups(s).mesos.sum > 0) ? R.pickedUp : null;
+    // a trade can't move what the lines say, so it's asked about only while the bag does the counting
+    V.trade.hidden = !(o.mesoJump && !viewing && !lines);
     if (!o.mesoJump) tradeKey = null;
     if (o.mesoJump) {
       const up = o.mesoJump.amount > 0;
@@ -2919,14 +2957,14 @@ function mount(root, deps) {
       // the two buttons are rebuilt only when the question side flips, so a frame does not take a press off them
       if (tradeKey !== up) { tradeKey = up; V.trade.replaceChildren(V.tradeQ, ' ', up ? V.tradeNo : V.tradeYes, ' ', up ? V.tradeYes : V.tradeNo); }
     }
-    V.tradeBox.hidden = !!viewing;
-    if (o.mesosEarned != null || o.etcValue != null) V.mesos.textContent = mesoLine(o);
-    else if (picked != null) V.mesos.textContent = 'Mesos picked up: ' + fmt(picked);
+    V.tradeBox.hidden = !!viewing || lines;
+    if (picked != null) V.mesos.textContent = 'Mesos picked up: ' + fmt(picked);
+    else if (o.mesosEarned != null || o.etcValue != null) V.mesos.textContent = mesoLine(o);
     // what isn't counted yet says so; asking for the inventory is the nudge's job alone
     else if (o.mesoLooks >= 1) V.mesos.textContent = 'Counting mesos from ' + fmt(s.meso.first.v) + '. What you earned shows after your next look';
     else V.mesos.textContent = 'Mesos: not counted yet';
-    if (o.mesosEarned != null) { V.mesoBig.textContent = (o.mesosEarned >= 0 ? '+' : '−') + fmt(Math.abs(o.mesosEarned)); V.mesoSub.textContent = o.mesosHr != null ? fmtK(o.mesosHr) + ' an hour' : 'this session'; }
-    else if (picked != null) { V.mesoBig.textContent = '+' + fmt(picked); V.mesoSub.textContent = 'from pickups'; }
+    if (picked != null) { V.mesoBig.textContent = '+' + fmt(picked); V.mesoSub.textContent = 'from pickups'; }
+    else if (o.mesosEarned != null) { V.mesoBig.textContent = (o.mesosEarned >= 0 ? '+' : '−') + fmt(Math.abs(o.mesosEarned)); V.mesoSub.textContent = o.mesosHr != null ? fmtK(o.mesosHr) + ' an hour' : 'this session'; }
     // one look is only where the count starts, not +0 earned: earnings show once a later look is a minute or more after it
     else if (o.mesoLooks >= 1) { V.mesoBig.textContent = '·'; V.mesoSub.textContent = 'Counting from ' + fmt(s.meso.first.v); }
     else { V.mesoBig.textContent = '·'; V.mesoSub.textContent = st.mesoUnclear ? "Can't read your mesos clearly yet" : 'Not counted yet'; }
@@ -2964,16 +3002,16 @@ function mount(root, deps) {
     V.res.hidden = false;
     const has = !!R.window, loot = R.mode === 'loot';
     // the same small line as the pop-out's Profit tile; a saved run has no age to tell
-    V.resBar.textContent = !has ? '' : GS().profitWords({ lootCounted: !!R.loot, lootTabs: R.loot ? (R.loot.tabs == null ? 3 : R.loot.tabs) : null, lootOn: viewing ? undefined : s.mode === 'loot', lootStarted: !!(s.bag && s.bag.startT), sure: R.sure,
+    V.resBar.textContent = !has ? '' : GS().profitWords({ lootCounted: !!R.loot, lootTabs: R.loot ? (R.loot.tabs == null ? 3 : R.loot.tabs) : null, lootOn: viewing ? undefined : s.mode === 'loot', lootStarted: !!(s.bag && s.bag.startT), sure: R.sure, from: R.from,
       lookT: R.sure ? (R.lookT == null ? null : R.lookT) : viewing || !s.meso || !s.meso.last ? null : s.meso.last.t }, viewing ? R.lookT : Date.now());
     V.resTotal.textContent = has ? money(R.total) : '·'; V.resTotal.className = 'g-res-total ' + (has ? tone(R.total) : '');
     V.resPill.textContent = R.verdict || 'Counting'; V.resPill.className = 'g-res-pill ' + (R.verdict === 'Profitable' ? 'up' : R.verdict === 'Losing' ? 'down' : '');
     V.resHr.textContent = has && R.perHr != null ? moneyK(R.perHr) + ' an hour · ' + fmtDur(R.window.mins) : 'no hourly number yet';
     V.resHr.className = 'g-res-hr ' + (has ? tone(R.perHr) : '');
     const usual = has && R.perHr != null ? GS().usualOf(lastRows, { mapId: s.mapId, mode: R.mode, exceptId: s.id }) : null;
-    const short = has && R.window.mins < R.window.sessionMins - 1;
-    // the rough Profit (pickup lines lead) asks for nothing, unless its lines can't be read
-    const rough = loot && !viewing && !!GS().CFG.ROUGH;
+    const byLines = R.from === 'lines', short = has && !R.from && R.window.mins < R.window.sessionMins - 1;
+    // the pickup lines ask for nothing, unless they can't be read
+    const rough = !viewing && !!GS().CFG.ROUGH;
     const vsUsual = usual != null && Math.abs(R.perHr - usual) >= 1 ? fmtK(Math.abs(R.perHr - usual)) + ' an hour ' + (R.perHr >= usual ? 'better' : 'worse') + ' than your usual ' + shortMap(s.mapId) + '.' : '';
     const bits = rough ? [vsUsual, linesLead() ? '' : NO_LINES].filter(Boolean) : [vsUsual,
       short ? 'Counted over ' + Math.round(R.window.mins) + ' of your ' + Math.round(R.window.sessionMins) + ' minutes. ' + (loot ? 'Open your bag before you stop to count it all.' : 'Open your inventory before you stop to count it all.') : '',
@@ -2983,9 +3021,10 @@ function mount(root, deps) {
     V.resSub.textContent = bits.join(' '); V.resSub.hidden = !bits.length;
     const rowOf = (label, v, sub, off) => el('div', { class: 'k-row' }, el('span', { class: 'g-nl' }, label, sub ? el('small', {}, sub) : null),
       el('span', { class: 'g-nv ' + (off ? 'quiet' : tone(v)) }, off ? 'Not counted' : money(v)));
-    V.resRows.replaceChildren(rowOf('Picked up', R.pickedUp), rowOf('Sold at the NPC', R.sold, R.otherBuys ? 'bought ' + fmt(R.otherBuys) + ' besides potions' : ''),
+    V.resRows.replaceChildren(rowOf('Picked up', R.pickedUp), ...(byLines ? [] : [rowOf('Sold at the NPC', R.sold, R.otherBuys ? 'bought ' + fmt(R.otherBuys) + ' besides potions' : '')]),
       // until a bag row has been seen twice the mesos seen are counted and the loot waits
-      rowOf('Loot in your bag', R.loot ? R.loot.value : null, loot && !R.loot && has ? (viewing ? 'its bag was looked through once' : rough ? 'nothing picked up yet' : 'counts once a bag row is seen twice') : 'at NPC prices', !loot),
+      byLines ? rowOf('Loot picked up', R.loot ? R.loot.value : null, !loot ? '' : R.loot ? 'at Free Market prices where there is one' : 'nothing picked up yet', !loot)
+        : rowOf('Loot in your bag', R.loot ? R.loot.value : null, loot && !R.loot && has ? (viewing ? 'its bag was looked through once' : rough ? 'nothing picked up yet' : 'counts once a bag row is seen twice') : 'at NPC prices', !loot),
       rowOf('Potions', R.potions == null ? null : -R.potions),
       rowOf('An hour', has ? R.perHr : null));
     V.resOther.textContent = R.other && R.other.n ? 'Plus ' + fmt(R.other.n) + ' other potions, ' + fmt(R.other.cost) + ' mesos of them.' : '';
@@ -3064,6 +3103,7 @@ function mount(root, deps) {
   // the pop out's potion clocks and session length tick every second between frames
   const ticker = setInterval(() => {
     if (!root.isConnected) { clearInterval(ticker); return; }
+    closeDue(Date.now());
     if (!strip.hidden) guard('the pop-out panel', () => { renderClocks(Date.now()); autoTab(); });
   }, 1000);
 
@@ -3172,15 +3212,15 @@ function mount(root, deps) {
   }
   // a saved run being viewed folds the card to its title bar and button row
   function renderCard() {
-    nowCard.update({ fold: !!viewing, nums: !!(session || st.sharing), sharing: st.sharing, session: !!session, label: session ? 'Now grinding' : 'This map',   // page G: a run that's going is Now grinding, even while its share is down
+    nowCard.update({ fold: !!viewing, nums: going() || st.sharing, sharing: st.sharing, session: going(), label: going() ? 'Now grinding' : 'This map',   // page G: a run that's going is Now grinding, even while its share is down
      
       mobs: mapMobs, mobIds: mapMobs.map(m => m.id), D: drops, sprites: mobSprites, L: lootIdx, cls: classId, level: levelNow(),
       noMap: !mapId, lemon: pictures.Icons[LEMON_IDS[0]] || null });
     const log = PICKUPS && session && !viewing ? GS().logOf(session) : null;
     renderSecDrops(log);
-    if (appView) appView.update({ session: !!session, sharing: st.sharing, noMap: !mapId, mobs: mapMobs, D: drops, cls: classId, level: levelNow(), lootOn,
+    if (appView) appView.update({ session: going(), sharing: st.sharing, noMap: !mapId, mobs: mapMobs, D: drops, cls: classId, level: levelNow(), lootOn,
       log, total: session && !viewing ? lootTotal : null,
-      ended: viewing ? endedOf(viewing) : ended && !session ? { empty: true, onNew: startNew } : null });
+      ended: viewing ? endedOf(viewing) : null });
   }
   // Drops in the panel (one panel step 2): the page's Drops here at panel width with the NPC column left out. Monster chips when
   // more than one lives here, then Item, Got and FM for the one picked; five rows, then Show more (the part scrolls past 20em)
@@ -3223,8 +3263,8 @@ function mount(root, deps) {
         n > 5 && !sLootMore ? el('button', { type: 'button', class: 'g-smore', onclick: () => { sLootMore = true; renderSecLoot(...sLootArgs); } }, 'Show more') : null) : null].filter(Boolean));
     if (popOpenNow && strip.dataset.sec === 'loot') overlay.fit();
   }
-  // Home in the panel (spec 2026-12-15-home-first): your character (deps.character, what Home's ClassicRank card kept), what you ate with the
-  // Frequent Eater card as a count and your place on Top eaters, then your record and boxes opened. The board and the box count are asked only while Home is open, at most every 5 minutes (deps.board is Home's own ask)
+  // Home in the panel (spec 2026-12-15-home-first): your character (deps.character, what Home's ClassicRank card kept), what you ate with
+  // your place on Top eaters, beside it your record and boxes opened (under it in a narrow panel). The board and the box count are asked only while Home is open, at most every 5 minutes (deps.board is Home's own ask)
   let sHomeKey = null, meKey = null, meEl = null, homeL = null, hBoard = null, hBoxes = null, homeAt = 0, homeUid = null;
   function homeAsk() {
     const uid = pqUid();
@@ -3237,14 +3277,12 @@ function mount(root, deps) {
   function renderSecHome() {
     const L = homeL, who = deps.character ? deps.character(openHome) : null;
     if (!L) return;   // the runs aren't listed yet
-    const AT = window.GrindAllTime, row = (l, v, sub) => el('div', { class: 'g-srow' }, el('span', { class: 'g-kl' }, l, sub ? el('small', {}, sub) : null), el('b', { class: 'g-kn' }, v));
+    const row = (l, v, sub) => foldRow([l, sub, v]);
     const rows = [], ate = [];
     if (L.sessions) {
       rows.push(['Best EXP/hr', L.best.expHr ? fmtK(L.best.expHr.v) : '·'], ['Time grinding', fmtDur(L.mins)]);
       if (L.kills && L.kills.n > 0) rows.push(['Monsters felled', 'about ' + fmtK(L.kills.n)]);
       for (const [label, n] of [['Lemons', L.lemon.used], ['Meat', L.meat.used], ['Other potions', L.other.drinks]]) if (n > 0) ate.push([label, fmt(n)]);
-      const eaten = L.lemon.used + L.meat.used + L.other.drinks, S = AT.cardOf(eaten, claims.on ? claimRows.length : Math.floor(eaten / AT.CARD_EATS)), left = AT.CARD - S.on;
-      ate.push(['Frequent Eater', S.on + ' of ' + AT.CARD, S.state === 'full' ? 'a full card' : left + (left === 1 ? ' more stamp' : ' more stamps') + ' to fill it']);
     }
     const me = hBoard && signedIn() ? hBoard.rows.find(r => r.me) : null;
     if (me) { const pl = Number(me.place), gap = Number(hBoard.rows[0].eaten) - Number(me.eaten), th = pl % 100 >= 11 && pl % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][pl % 10] || 'th';
@@ -3254,27 +3292,27 @@ function mount(root, deps) {
     if (key === sHomeKey) return;
     sHomeKey = key;
     if (who && who.key !== meKey) { meKey = who.key; meEl = who.node(); }   // built only when it changed, so its picture doesn't blink
-    SP.sHome.replaceChildren(...(who ? [meEl] : []), ...(ate.length ? [el('h3', { class: 'g-sh' }, el('span', {}, 'Eaten')), ...ate.map(r => row(...r))] : []),
-      el('h3', { class: 'g-sh' }, el('span', {}, 'Your record'), L.sessions ? el('small', {}, L.sessions + (L.sessions === 1 ? ' run' : ' runs')) : null),
-      ...(L.sessions ? [] : [el('p', { class: 'g-snote' }, 'Your record starts with your first run.')]), ...rows.map(r => row(...r)));
+    SP.sHome.replaceChildren(...(who ? [meEl] : []), el('div', { class: 'g-two' }, ate.length ? el('div', {}, el('h3', { class: 'g-sh' }, el('span', {}, 'Eaten')), ...ate.map(r => row(...r))) : null,
+      el('div', {}, el('h3', { class: 'g-sh' }, el('span', {}, 'Your record'), L.sessions ? el('small', {}, L.sessions + (L.sessions === 1 ? ' run' : ' runs')) : null),
+        ...(L.sessions ? [] : [el('p', { class: 'g-snote' }, 'Your record starts with your first run.')]), ...rows.map(r => row(...r)))));
     if (popOpenNow && strip.dataset.sec === 'home') overlay.fit();
   }
-  const startNew = () => newRun().then(() => Object.keys(folds).forEach(id => setFold(id, false)));
-  // How it went in the app: the Run summary's own numbers (renderEndSum), one row each, for the run that just ended or a saved one
+  const endedAt = e => 'Run ended ' + (new Date(e.tLast).toDateString() === new Date().toDateString() ? 'at ' + timeOfDay(e.tLast) : dateOf(e.tLast));
+  // How it went in the app: the Run summary's own numbers (renderEndSum), one row each, for a saved run
   function endedOf(e) {
     const mapId = mapOfNow(e), o = GS().stats(e, e.tLast, avgExp(mapId)), R = GS().result(e, e.tLast), P = GS().profitOf(e, e.tLast);
     const usual = GS().standing(lastRows, { mapId, exceptId: e.id, metric: 'expHr', value: null }).usual;
-    const r = GS().rateRun({ expHr: o.expHr, usual, mesosHr: P.perHr }), sold = GS().soldAll(R, soldPrice);
-    const K = v => v == null ? '·' : (v < 0 ? '−' : '') + fmtK(Math.abs(v)), today = new Date(e.tLast).toDateString() === new Date().toDateString();
+    const r = GS().rateRun({ expHr: o.expHr, usual, mesosHr: P.perHr }), sold = GS().soldAll(R, soldPrice), S = GS().spotsOf(e), many = spotsWords(S, o.mins);
+    const K = v => v == null ? '·' : (v < 0 ? '−' : '') + fmtK(Math.abs(v));
     const row = (label, value, sub, t) => ({ label, value, sub: sub || '', tone: t || '' });
-    return { id: e.id, head: e === ended || today ? 'Run ended at ' + timeOfDay(e.tLast) : 'Run ended ' + dateOf(e.tLast),
-      expHr: o.expHr != null ? fmtK(o.expHr) : '·', profit: P.perHr != null ? sgnK(P.perHr) : '·', tone: tone(P.perHr), len: fmtDur(o.mins), small: fmtDur(o.mins) + (o.kpm != null ? ' · about ' + o.kpm.toFixed(1) + ' kills a minute' : ''),
+    return { id: e.id, head: endedAt(e),
+      expHr: o.expHr != null ? fmtK(o.expHr) : '·', profit: P.perHr != null ? sgnK(P.perHr) : '·', tone: tone(P.perHr), len: many || fmtDur(o.mins), small: fmtDur(o.mins) + (o.kpm != null ? ' · about ' + o.kpm.toFixed(1) + ' kills a minute' : ''),
       lemons: r.lemons, title: r.title, how: r.how, howTip: r.howTip, lemon: picOf(LEMON_IDS),
       rows: [row('EXP an hour', o.expHr != null ? fmtK(o.expHr) : '·', usual ? 'your usual here is ' + fmtK(usual) : '', o.expHr != null && usual && o.expHr > usual ? 'gold' : ''),
         row('EXP gained', fmt(o.exp), o.pct.toFixed(2) + '%'), row('Mesos an hour', P.perHr != null ? sgnK(P.perHr) : '·', 'after potions', tone(P.perHr)),
         row('Picked up', K(R.pickedUp), R.pickedUp != null ? 'mesos off the ground' : ''), row('Potions used', K(R.potions == null ? null : -R.potions), o.potUsed ? fmt(o.potUsed) + ' potions' : ''),
-        row('Kept', K(P.total), '', tone(P.total))],
-      sold: 'If you sold everything ' + (sold != null ? (sold >= 0 ? '+' : '−') + fmtK(Math.abs(sold)) : 'is not counted'), onNew: e === ended ? startNew : null };   // only the run that just ended offers Start a new run, as on the site
+        row('Kept', K(P.total), '', tone(P.total)), ...(many ? spotRows(S, o.mins).map(([w, sub, v]) => row(w, v, sub)) : [])],
+      sold: 'If you sold everything ' + (sold != null ? (sold >= 0 ? '+' : '−') + fmtK(Math.abs(sold)) : 'is not counted') };
   }
 
   /* ----- saved sessions, and all time from them ----- */
@@ -3307,7 +3345,7 @@ function mount(root, deps) {
     sessions.replaceChildren(...shown.map(r => {
       const x = runRow(r, rows, { lemon: LEMON_IDS, meat: MEAT_IDS, fmtK, shortMap: panelMap });
       return el('button', { type: 'button', class: 'g-run k-dash' + (x.edge ? ' ' + x.edge : '') + (x.best ? ' best' : ''), onclick: () => openSession(r) },
-        el('span', { class: 'where' }, el('b', {}, x.map), el('small', {}, x.when, x.best ? el('span', { class: 'g-bestw' }, ' · your best') : null)),
+        el('span', { class: 'where' }, el('b', x.spots ? { title: x.spots } : {}, x.map), el('small', {}, x.when, x.best ? el('span', { class: 'g-bestw' }, ' · your best') : null)),
         el('span', { class: 'xp' }, el('b', {}, x.expHr != null ? fmtK(x.expHr) : '·'), el('small', {}, 'an hour'), x.vs ? arrowed(el('em', { class: x.vs.sign === '▲' ? 'up' : 'down' }), x.vs.text) : null),
         pot(lemonPic, x.lemons, 'Lemons'), pot(meatPic, x.meat, 'Meat'), el('span', { class: 'ms' }, el('b', {}, x.mesos || '·')));
     }));
@@ -3325,7 +3363,7 @@ function mount(root, deps) {
     lifeAt = Date.now();
     let rows = lastRows;
     if (session) {
-      try { const r = GS().toRow(session); rows = rows.filter(x => x.id !== r.id).concat(r.active_min > 0 ? [r] : []); } catch (e) { /* not started yet */ }
+      try { const r = GS().toRow(session); if (GS().keeps(session)) rows = rows.filter(x => x.id !== r.id).concat([r]); } catch (e) { /* not started yet */ }
     }
     const L = lifetime(rows, { now: Date.now(), lemon: LEMON_IDS, meat: MEAT_IDS, mobs: data.mobs, maps: data.maps });
     alltime.update(L, { since: 'since you started tracking' + (signedIn() ? '' : ', on this device') + ' · ' + L.sessions + ' run' + (L.sessions === 1 ? '' : 's'), claims: claimRows });
@@ -3357,6 +3395,7 @@ function mount(root, deps) {
     homeL = L; renderSecHome();
   }
 
+  showLast(); closeDue(Date.now());
   showMap(); renderNotices(); render(); resend(); const firstList = listSessions();
   // what the card needs comes after the page is up, each on its own: one that fails leaves the card as it was
   const dataFile = f => fetch('data/' + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
@@ -3364,7 +3403,7 @@ function mount(root, deps) {
   dataFile('mob-sprites.json').then(S => { mobSprites = S; render(); renderLife(); }, () => {});
   if (PICKUPS) dataFile('loot-worth.json').then(w => { GS().setWorth(w); render(); }, () => {});
   loadSheet().catch(() => {});
-  if (session) setStatus('Carrying on your session from ' + timeOfDay(session.t0) + '. Press Start to carry on.');
+  if (going()) setStatus('Carrying on your session from ' + timeOfDay(session.t0) + '. Press Start to carry on.');
   window.Grind.debug = { noteFrame, loadMaps, chat: takeChat, session: () => session, state: () => ({ reads: st.reads, ticks: st.ticks, line: st.line, m: st.m, level: st.level }),
     // the overlay, opened as Start opens it (the app's own test); resolves to whether it's open
     overlay: () => (overlay.win() ? Promise.resolve() : popOut()).then(() => !!overlay.win()), pop,
@@ -3372,11 +3411,11 @@ function mount(root, deps) {
     setByPerson,
     seeList: (inks, mine) => { if (mine) BP.myInk = mine; seeList(inks); return { me: BP.me, levels: BP.members.map(m => m.level) }; },
     person: (list, me, hint) => { BP.members = list.map(m => Object.assign({ pic: MS().inkPic(m.ink) }, m)); BP.me = me; BP.hint = hint ? Date.now() : null; render(); },
-    // End run and New run as their buttons press them; read: one reading through the reading path (a share's frame stood in for)
-    endRun, newRun, ended: () => ended, read: r => takeReading(Object.assign({ counts: [] }, r), null),
+    // close: the run going closes as it does 30 minutes after its last kill; read: one reading through the reading path (a share's frame stood in for)
+    close: () => closeDue(Infinity), ended: () => ended, read: r => takeReading(Object.assign({ counts: [] }, r), null),
     setCheck, save: () => save(true), load: row => { viewing = GS().fromRow(row, eatCfg()); render(); setFold('g-detail', true); }, capture: () => capture, mesoLine, lootReady: () => lootReady,
-    // a session carried in whole (the page tests' mockup session), as if it had been read here
-    use: x => { session = x; viewing = null; if (!session.eat) session.eat = eatCfg(); session.mode = lootOn ? 'loot' : 'track'; render(); },
+    // a session carried in whole (the page tests' mockup session), as if it had just been read here (an old last kill would close it at once)
+    use: x => { session = x; if (x.lastKillT) x.lastKillT = Math.max(x.lastKillT, Date.now()); viewing = null; if (!session.eat) session.eat = eatCfg(); session.mode = lootOn ? 'loot' : 'track'; render(); },
     // a share stood in for (no frames, no checks; read: with every reading check passed, so the light gets past Looking for game), for a test whose run carried in with use() is being read, as a level up line needs
     // the minimap read as another map (what followMap does with a new read)
     mapRead: id => { putMap(id); render(); },
@@ -3407,9 +3446,9 @@ function mount(root, deps) {
   reporter.who = () => claims.ign();
   reporter.pop = pop;
   // a run or share is on: the update line's small print says the run carries on after Reload (update-line.js)
-  reporter.busy = () => !!(st.sharing || session);
+  reporter.busy = () => !!(st.sharing || going());
   reporter.listed = firstList;   // the first listing of runs: until it lands, Home doesn't say there is no record
-  reporter.refresh = () => { resend(); return listSessions(); };
+  reporter.refresh = () => { showLast(); resend(); return listSessions(); };
   // the header's Sign out: the run you were looking at and this player's kept runs leave the page with them; a run still
   // going stays. Nothing is deleted: their kept runs stay hidden and are sent when they sign in again
   reporter.character = renderSecHome;   // Home's character changed

@@ -1,19 +1,17 @@
 // The Grind tab as one window (2026-11-24 in the Six Path Overlay app, on the site too since 2026-11-26): grind.js builds the nodes
 // and hands them in; this only lays them out. Top to bottom: the walking strip, one bar (2026-11-25:
-// the map's pick with the light and the run's length under it, EXP an hour, Profit an hour, the run buttons, a thin rule, then
+// the map's pick with the light and the run's length under it, EXP an hour, Profit an hour, the buttons, a thin rule, then
 // Settings and Quit as icon squares), the first time steps and the lines that need you (never the bag's Equip, Use, Etc rows: the
 // overlay asks for the bag), the Party section in a party (2026-12-11), then What you picked up with Drops here folded to a row
 // under it, or open beside it (each scrolls by itself and keeps at least 280px, a window too short for that scrolls the page; both
 // clean tables, GrindNow.table), a quiet More row, and the small print.
 // window.GrindAppView.build({ el, parts, more, K, pic }) -> { el, update(state), live({ len, mins, profit, tone, party }), open(key) }
-//   parts = { strip, where, nums, share, pop, set, quit, runs, steps, view, lines, loot, foot, chat }: grind.js's own nodes (loot is What you picked up's
+//   parts = { strip, where, nums, share, pop, set, quit, steps, view, lines, loot, foot, chat }: grind.js's own nodes (loot is What you picked up's
 //   block, cls the class picker for the Drops here head (null in the app), view the bar over a run being looked at (Back to live, Delete: it joins the buttons, the line names the run), foot the tab's own small print, which joins the drops' credit,
 //   chat the app's Maple Chat { btn, strip } from chat-strip.js or null: its button is an icon square before Settings, its strip sits under the bar)
 //   more = [{ key, label, el, show }]: blocks that open one at a time in place of the panes (show() runs as one opens; a hidden
 //   el is not offered)
-//   state = { session, sharing, noMap, mobs, D, cls, level, lootOn, log, total, ended }, ended = null | { empty: true, onNew } (a
-//   run with no EXP ended: an idle window) | { id, head, expHr, profit, tone, small, lemons, title, lemon, rows: [{ label, value, sub, tone }], sold, onNew } (onNew
-//   only for the run that just ended; null for a saved one)
+//   state = { session, sharing, noMap, mobs, D, cls, level, lootOn, log, total, ended }, ended = null | { id, head, expHr, profit, tone, small, lemons, title, lemon, rows: [{ label, value, sub, tone }], sold }, a saved run being looked at
 (function () {
 'use strict';
 
@@ -25,7 +23,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
   const strip = el('div', { class: 'ga-strip' }, parts.strip);
   const lbl = parts.where && parts.where.querySelector('h2');
   if (lbl) lbl.classList.add('ga-lbl');   // Now grinding, or Run ended at 12:08 PM
-  // after End run the line keeps the run's final numbers here (the live number card stops drawing once a run is being looked at)
+  // the line keeps a saved run's final numbers here (the live number card stops drawing once a run is being looked at)
   const endBig = el('b', { class: 'g-gbig' }), endSmall = el('span', { class: 'g-gsmall' });
   const endNums = el('div', { class: 'ga-endnums', hidden: '' }, el('div', { class: 'g-gleadrow' }, endBig, el('span', { class: 'g-glbl' }, 'EXP an hour'), endSmall));
   // Profit an hour beside EXP an hour: live from grind.js (live()), the run's own once it has ended
@@ -42,7 +40,6 @@ function build({ el, parts, more, K, pic, mobPic }) {
   const pMin = el('button', { type: 'button', class: 'linkish', id: 'ga-partymin', onclick: () => open('party') }, 'See it by the minute');
   const pBody = el('div', { class: 'ga-pbody' }, pNums, pMin);
   const partySec = el('section', { class: 'ga-party', id: 'ga-party', hidden: '', 'aria-label': 'Party' }, el('div', { class: 'ga-ph' }, el('h3', {}, pFold), pHead), pBody);
-  const startBtn = el('button', { type: 'button', class: 'k-btn key', id: 'ga-startrun', hidden: '', onclick: () => { open(null); if (last && last.ended) last.ended.onNew(); } }, 'Start a new run');
   // the run's length beside the light, under the map's pick
   const len = el('span', { class: 'ga-len' });
   const lamp = parts.where && parts.where.querySelector('.push');
@@ -52,8 +49,6 @@ function build({ el, parts, more, K, pic, mobPic }) {
   const ico = b => { if (!b) return null; const t = b.textContent.trim(); b.title = t; b.setAttribute('aria-label', t); b.classList.add('ga-ico'); return b; };
   const chat = parts.chat || null;
   const icons = [chat && chat.btn, ico(parts.set), ico(parts.quit)].filter(Boolean);
-  // New run and End run are bark buttons here, the same as Stop (on the site they're plain words)
-  if (parts.runs) for (const b of parts.runs.querySelectorAll('button')) b.classList.add('k-btn');
   // Show the overlay (the app) and Pop out over the game (a browser) both read Overlay, so the bar keeps one row at 953:
   // the long words stay for screen readers and hover
   const popWords = parts.pop && parts.pop.querySelector('span');
@@ -63,7 +58,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
     else { popWords.textContent = 'Overlay'; parts.pop.setAttribute('aria-label', popSays); }
     parts.pop.title = popSays;
   }
-  const runBtns = el('div', { class: 'ga-runbtns' }, parts.share || null, parts.runs || null, parts.pop || null, parts.view || null, startBtn);
+  const runBtns = el('div', { class: 'ga-runbtns' }, parts.share || null, parts.pop || null, parts.view || null);
   const line = el('div', { class: 'ga-line' }, where, parts.nums, endNums, profit,
     el('div', { class: 'ga-btns' }, runBtns, icons.length ? el('span', { class: 'ga-rule', 'aria-hidden': 'true' }) : null, ...icons));
   const needs = el('div', { class: 'ga-needs' }, parts.steps, ...(parts.lines || []));
@@ -185,18 +180,17 @@ function build({ el, parts, more, K, pic, mobPic }) {
   function update(x, force) {
     last = x;
     if (force) for (const k of Object.keys(drawn)) delete drawn[k];
-    const E = x.ended || null, done = !!E && !E.empty;
-    // a run that just ended (or one opened from Your runs) takes the window back from whatever More had open
+    const E = x.ended || null, done = !!E;
+    // a saved run opened (from Your runs, or See the summary in the pop-out) takes the window back from whatever More had open
     if (done && E.id !== endId) { endId = E.id; if (openKey) return open(null); } else if (!done) endId = null;
     win.classList.toggle('ended', !!E); win.classList.toggle('done', done);
     // a block from More closes with Back, naming the run only while there is one
     const backSays = done || (!E && (x.session || x.sharing)) ? 'Back to this run' : 'Back';
     if (back.textContent !== backSays) back.textContent = backSays;
     strip.classList.toggle('still', !!E);
-    startBtn.hidden = !(E && E.onNew);   // a saved run being looked at has Back to live instead
     endNums.hidden = !done;
     if (done) { if (endBig.textContent !== E.expHr) endBig.textContent = E.expHr; if (endSmall.textContent !== E.small) endSmall.textContent = E.small; setProfit(E.profit, E.tone); if (len.textContent !== E.len) len.textContent = E.len; drawWent(E); }
-    else if (E || !x.session) setProfit('', '');
+    else if (!x.session) setProfit('', '');
     if (E || !x.session) partyNow = null;
     drawParty();
     if (lbl && done && lbl.textContent !== E.head) lbl.textContent = E.head;

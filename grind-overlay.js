@@ -1,6 +1,6 @@
 // The window the Grind panel lives in. On the site it is a Document Picture-in-Picture window; in the Windows app (app: the
 // bridge) a window of its own the shell makes frameless and transparent, opened with window.open.
-// window.GrindOverlay = { create({ strip, home, app, title, setTitle, width, room, side, left, font, wide, hide, alert, mini, shift, onOpen, onUse, onClose, onSettingsClose, passing }) }
+// window.GrindOverlay = { create({ strip, home, app, title, setTitle, width, grow, thin, room, side, left, font, wide, hide, alert, mini, shift, onOpen, onUse, onClose, onSettingsClose, passing }) }
 //   -> { open(guest), win(), resize(w, h), fit(right), close(), showSettings(el), hideSettings(), swapSettings(el), settingsOpen(), solid(),
 //        used(), showGuest(el), hideGuest(), guest() }
 // A guest (NX Crates' rows, 2026-11-26) is an element that takes the window over in place of the panel: showGuest(el) puts
@@ -48,6 +48,9 @@ function create(o) {
   // In the app the panel's right edge stays put as the column comes and goes, so the window moves left by it and back. shift() is how far left
   // of its place without the column the window sits now: the page keeps it on the device (shift(v) sets it), as the app keeps the window's spot
   const left = () => Math.max(0, Math.round(o.left ? o.left() : 0));
+  // grow(): px the open panel is wider than width() (spec 2026-12-15-self-running-sessions), as the column counts in neither the font nor the
+  // panel's place: the window grows to the left. thin() lays the panel out without it, for a window that hasn't reached that width
+  const grow = () => Math.max(0, Math.round(o.grow ? o.grow() : 0)), wider = () => left() + grow();
   let placed = false;
   let pipWin = null;
   // Settings while it's open (grind-settings.js), and in the app the window Settings has to itself
@@ -105,7 +108,7 @@ function create(o) {
     out.forEach((e, i) => { e.hidden = was[i]; });
     if (undo) undo();
     strip.style.fontSize = best + 'px';
-    const w = W + left();
+    const w = W + wider();
     strip.style.width = (under() ? Math.max(w, SET_W) : w) + 'px';
     const al = o.alert ? o.alert() : null, alWas = al ? al.hidden : true;
     if (al) al.hidden = true;
@@ -127,7 +130,7 @@ function create(o) {
     if (m) strip.style.minHeight = '';
     const want = m || outer(...measure());
     if (o.app && typeof o.app.moveOverlay === 'function') {
-      const x = pipWin.screenX, L = m ? 0 : left(), was = o.shift ? o.shift() : 0;
+      const x = pipWin.screenX, L = m ? 0 : wider(), was = o.shift ? o.shift() : 0;
       let to = x;
       if (right || m) to = x + pipWin.innerWidth - want[0];
       else if (placed) to = x - (L - was);
@@ -143,6 +146,7 @@ function create(o) {
   // the site's pop-out short of its size (waiting for a press, or dragged smaller): the panel takes a smaller font until it
   // fits what the window has across (its longest lines, the hide() parts left out) and down, rather than being cut off
   function squeeze() {
+    if (o.thin && unmet && pipWin.innerWidth < unmet[0] - 2) o.thin();
     const W = pipWin.innerWidth - side(), H = pipWin.innerHeight - room - (under() ? setEl.offsetHeight : 0);
     const out = (o.hide ? o.hide() : []).filter(Boolean), was = out.map(e => e.hidden);
     const across = () => {
@@ -151,7 +155,8 @@ function create(o) {
       strip.style.width = ''; out.forEach((e, i) => { e.hidden = was[i]; });
       return w;
     };
-    const over = () => across() > W + 0.5 || size().height > H + 0.5;
+    // the wider panel's halves wrap their lines, and the window has its whole width here (or thin() has put it away)
+    const over = () => (!grow() && across() > W + 0.5) || size().height > H + 0.5;
     if (!over()) return;
     strip.style.minHeight = '';
     if (!over()) return;
@@ -234,7 +239,7 @@ function create(o) {
     let drag = null, busy = false, next = null, dragged = false;
     const end = () => {
       // where you left it is its place now, the whole column out, also if the screen's left edge had cut the shift short
-      if (drag && drag.on && o.shift && typeof o.app.moveOverlay === 'function' && !(o.mini && o.mini())) o.shift(left());
+      if (drag && drag.on && o.shift && typeof o.app.moveOverlay === 'function' && !(o.mini && o.mini())) o.shift(wider());
       drag = null; strip.classList.remove('g-moving');
     };
     function place(x, y) {
@@ -294,8 +299,8 @@ function create(o) {
     return at || (!!a && a !== d.body && strip.contains(a) && d.hasFocus() && a.matches(':focus-visible'));
   };
   // the app couldn't use the spot it kept (a screen gone) and put the window at the right edge instead: the kept shift isn't that spot's,
-  // and the tabs would open and fold off the screen
-  const offEdge = pip => { const s = pip.screen; if (o.app && o.shift && o.shift() && pip.screenX + pip.innerWidth + o.shift() > (s.availLeft || 0) + s.availWidth) o.shift(0); };
+  // and the tabs would open and fold off the screen. What the window has of it already (wider()) is in its width
+  const offEdge = pip => { const s = pip.screen; if (o.app && o.shift && o.shift() && pip.screenX + pip.innerWidth - wider() + o.shift() > (s.availLeft || 0) + s.availWidth) o.shift(wider()); };
   // the panel moves into a new window (g: opened for a guest, which has it from the start)
   function adopt(pip, cls, g) {
     pipWin = pip;

@@ -6,10 +6,9 @@
 (function () {
 'use strict';
 
-// breakMs: over this long with no EXP read is a break (the page's own RESUME_MS: a reload after it starts a new run), and
-// the mesos that changed across it aren't the run's
+// closeMs: a session closes this long after its last kill (expire)
 // idleMs: the longest stretch between two kills that still counts as grinding (EXP an hour leaves a longer one out whole)
-const CFG = { jumpFrac: 0.04, sizeTol: 0.06, maxGapMs: 30000, breakMs: 1800000, idleMs: 45000, rateWindow: 600000, minUse: 120000, low: 300, ROUGH: false };
+const CFG = { jumpFrac: 0.04, sizeTol: 0.06, maxGapMs: 30000, closeMs: 1800000, idleMs: 45000, rateWindow: 600000, minUse: 120000, low: 300, ROUGH: false };
 // EXP to the next level, by level: up to 70 a copy of builds.js's, kept here so the Grind tab doesn't load Builds (a test
 // checks they match). Past 70 by osmsdataexplorer.com's Tables & Progression (verified, read 2026-11-29): 5.48% more each
 // level to 89, then 2.1 times, cap 100
@@ -69,6 +68,12 @@ function syncLevel(s, exp, pct) {
   if (L !== s.levelPend) { s.levelPend = L; return; }
   if (!s.levelByExp) { s.levelByExp = true; s.level = L; if (!s.levels) s.levelStart = L; }
   else if (L > s.level) { s.levels += L - s.level; s.level = L; }
+  // lower: another character, which closes the session (before its first kill it just takes over). Not while the level box, read
+  // since the EXP last counted, still says this level: a covered digit can look like a lower one
+  else if (L < s.level && !(s.box && s.box.t > (s.lastValidT || 0) && s.box.v >= s.level)) {
+    if (s.firstKillT != null) return endAt(s);
+    s.level = s.levelStart = L; s.levels = 0; s.sizes = {}; s.exact = null; s.last = null; s.pend = null;
+  }
   // the table agrees with the read: take its exact size, so a level up adds the exact amount. At 20% or more the percent's
   // rounding is at most 0.025%, so a right entry always passes 0.03%, and one that passes is at most 0.055% off, which can't
   // trip consistent's 0.06 points even at 100%. Any entry further off keeps learning the size, as a session always has
@@ -270,22 +275,15 @@ function spentBetween(s, a, b) {
 const JUMP = 30000, RATE_MIN = 10;
 // quiet: a step inside a shop visit (buying and selling at the shop is never asked about). Returns the total it moved
 // from when a new total counted, else undefined
-// a break since the latest meso look (the run carried on over 30 minutes after its last EXP read): the next total is
-// taken as a trade, since what was spent or made while away isn't grinding. Called when the EXP line is back and at
-// each meso read (the meso box can be read first)
-function mesoBreak(s, t) {
-  const m = s.meso;
-  if (m && m.last && s.lastValidT != null && t - s.lastValidT > CFG.breakMs && m.last.t <= s.lastValidT + CFG.breakMs) m.away = true;
-}
-// the minutes between the first and latest look, breaks left out
+// the minutes between the first and latest look, party quests left out
 const mesoSpan = m => m.last.t - m.first.t - (m.awayMs || 0);
 function takeMesos(s, t, v, quiet) {
   const m = s.meso || (s.meso = { looks: 0, first: null, last: null, pend: null });
-  mesoBreak(s, t);
   // each look keeps where the session stood (EXP, active time, potions drunk), so the session result can cut costs and
   // time to the window the looks cover
   // the time away comes off the meso clock: the wall time since the latest look, less what the session clock counted of it
   const away = m.away && m.last && m.first !== m.last && m.last.at ? Math.max(0, (t - m.last.t) - (s.activeMs - m.last.at.active)) : 0;
+  if (m.last && !m.away && !quiet && (v === m.last.v || v === m.pend)) stretch(s, m.last, t, v);
   if (m.last && v === m.last.v) { m.awayMs = (m.awayMs || 0) + away; m.away = false; m.pend = null; m.last.t = t; m.last.bought = boughtNow(s); m.last.at = snap(s, t); return; }
   if (m.pend !== v) { m.pend = v; return; }
   m.pend = null;
@@ -303,6 +301,40 @@ function takeMesos(s, t, v, quiet) {
   if (!m.first) { m.first = look; m.firstT = t; }   // m.first is m.last until a second total, and a total seen again moves its t
   m.last = look; m.looks++;
   return from;
+}
+// ---- money in and out (spec 2026-12-15-self-running-sessions): never part of Profit, only what the bag or the shop window shows ----
+// Each stretch between two looks that the pickup lines don't explain is kept (raw, with the pickups p in it); movesOf works the rows
+// out when asked, so a refill that books late or a price put right later still counts. Not over a party quest, and not while the
+// lines can't be read: there's no telling a trade from pickups then
+const MOVE_MIN = 5000, MOVES_KEPT = 20;
+function stretch(s, a, t, v) {
+  if (!CFG.ROUGH || s.firstKillT == null || s.lineG == null || linesDead(s) || a.t < s.deadT) return;
+  const p = lineMesos(s, a.t, t), raw = v - a.v - p;
+  if (Math.abs(raw) >= MOVE_MIN) (s.moves = s.moves || []).push({ t, from: a.t, raw, p });
+}
+// { list: newest first, { t, k: 'sold' | 'pots' | 'buys' | 'other', n: how many potions, d: what it did to your mesos }, total }
+function movesOf(s) {
+  if (s.savedCard) return { list: s.savedCard.moves || [], total: s.savedCard.moved || 0 };
+  const list = [], spare = [], took = new Set(), put = (t, k, d, n) => { if (d) list.push(Object.assign({ t, k, d: Math.round(d) }, n ? { n } : {})); };
+  for (const v of (s.shop && s.shop.visits) || []) {
+    const ups = v.steps.filter(x => x.d > 0), downs = v.steps.filter(x => x.d < 0), sum = xs => xs.reduce((a, x) => a + x.d, 0);
+    if (ups.length) put(ups[ups.length - 1].t, 'sold', sum(ups));
+    if (!v.settled && s.over == null) continue;   // a refill can still book: until then a buy can't say what it was
+    const paid = -sum(downs), at = downs.length ? downs[downs.length - 1].t : v.t1, n = v.refills.reduce((a, x) => a + x.n, 0), cost = v.refills.reduce((a, x) => a + x.n * priceOf(s, x.id), 0);
+    const pots = Math.min(cost, paid), seen = cost ? Math.round(n * pots / cost) : 0;
+    put(at, 'pots', -pots, seen); put(at, 'buys', pots - paid);
+    if (cost > pots) spare.push({ v, n: n - seen, cost: cost - pots });   // a last buy the window closed on: the next look has it
+  }
+  for (const x of s.moves || []) {
+    const refs = (s.refills || []).filter(y => !y.shop && !took.has(y) && y.t > x.from && y.t <= x.t).map(y => ({ y, n: y.n, cost: y.n * priceOf(s, y.id) }))
+      .concat(spare.filter(q => x.from >= q.v.t0 && x.from <= q.v.t1));
+    const cost = refs.reduce((a, q) => a + q.cost, 0), pots = x.raw < 0 ? Math.min(cost, -x.raw) : 0, rest = x.raw + pots;
+    for (const q of refs) took.add(q.y);
+    put(x.t, 'pots', -pots, cost ? Math.round(refs.reduce((a, q) => a + q.n, 0) * pots / cost) : 0);
+    if (Math.abs(rest) >= Math.max(MOVE_MIN, x.p)) put(x.t, 'other', rest);
+  }
+  // the same moment: the later part of a visit first
+  return { list: list.reverse().sort((a, b) => b.t - a.t), total: list.reduce((a, x) => a + x.d, 0) };
 }
 // a jump that waited for held quickslot changes: asked about only if what they booked doesn't explain it
 function settleJump(s) {
@@ -925,13 +957,42 @@ function mapPartsOf(r) {
   }
   return Object.values(P).map(p => ({ id: p.id, w: W ? p.w / W : 0, e: E ? p.e / E : 0 })).filter(p => p.w > 0 || p.e > 0);
 }
+// spots (spec 2026-12-15-self-running-sessions): the maps of a session or a saved row, worked out from its minutes. A map is one
+// once it has SPOT_MIN minutes of grinding in it all told; the ones under that are on the way, EXP with no map read is unread, and
+// idle is the rest of the clock, so the times add up to mins. A run whose minutes have no map at all is all on its own map
+// -> { spots: [{ id, mins, exp, expHr }] by time, way: { mins, exp }, unread: { mins, exp }, idle, mins }
+const SPOT_MIN = 3;
+function spotsOf(r) {
+  const row = 'map_id' in r, own = row ? r.map_id : r.mapId, rate = row ? expMinOf(r) : expMsOf(r) / 60000, mins = row ? r.active_min || 0 : r.activeMs / 60000;
+  const ms = (r.minutes || []).filter(Boolean).map(m => Array.isArray(m) ? { exp: m[1] || 0, g: (m[5] || 0) * 1000, map: m[7] } : m);
+  const timed = ms.some(m => m.g > 0), home = own == null || ms.some(m => m.map != null) ? NO_MAP : own, P = {};
+  let last = home, W = 0;
+  for (const m of ms) {
+    const w = timed ? m.g || 0 : m.exp ? 1 : 0;
+    if (!w && !m.exp) continue;
+    const id = m.map != null ? m.map : m.exp > 0 ? home : last, p = P[id] || (P[id] = { id, w: 0, exp: 0 });   // a death's minute has no map of its own
+    p.w += w; p.exp += m.exp; last = id; W += w;
+  }
+  if (!ms.length && own != null) { P[own] = { id: own, w: 1, exp: r.exp || 0 }; W = 1; }
+  const out = { spots: [], way: { mins: 0, exp: 0 }, unread: { mins: 0, exp: 0 }, idle: 0, mins };
+  for (const p of Object.values(P)) {
+    const m = timed ? p.w / 60000 : W ? p.w / W * rate : 0, over = W ? p.w / W * rate : 0;   // over: what EXP an hour goes over, as the run's own (expMsOf)
+    if (p.id !== NO_MAP && m >= SPOT_MIN) { out.spots.push({ id: +p.id, mins: m, exp: p.exp, expHr: over > 0 ? p.exp / (over / 60) : null }); continue; }
+    const to = p.id === NO_MAP ? out.unread : out.way;
+    to.mins += m; to.exp += p.exp;
+  }
+  out.spots.sort((a, b) => b.mins - a.mins);
+  out.idle = Math.max(0, mins - out.way.mins - out.unread.mins - out.spots.reduce((a, p) => a + p.mins, 0));
+  return out;
+}
 
 /* ---------- one reading ---------- */
 
 // reading: { t, exp, pct, level, counts: [{ key, id, name, price, value }], party }; any part null when unread
 /* ---------- Pickup lines ----------
-   What the game's pickup lines said, kept beside the session. With the rough Profit on (CFG.ROUGH) result() adds the
-   lines the bag's looks don't cover; off, nothing reads them for money.
+   What the game's pickup lines said, kept beside the session. With CFG.ROUGH on they are the Profit (roughOf); off, nothing
+   reads them for money. A line counts within CFG.idleMs of a kill, and an EXP line is a kill too (the EXP bar can be covered):
+   mesos that move any other time (a trade, a market sale) are no grinding.
    s.pick is live only (not in toRow) and plain JSON, so it travels with the running session across a reload. */
 // what a picked up item is worth on the live log: its FM price when data/loot-worth.json has one (the worth rule in
 // tools/make-loot-worth.js), else its NPC price. W is that file, set by grind.js once it loads
@@ -969,7 +1030,11 @@ function pickedItems(s, fromT, toT) {
 function takePickup(s, t, p) {
   const K = s.pick || (s.pick = { items: {}, unnamed: { Equip: 0, Use: 0, Etc: 0 }, equips: 0, mesos: { sum: 0, unsure: 0 }, lines: 0, lastLineT: null, cum: [], counted: 0 });
   K.ev = K.ev || []; K.mev = K.mev || [];
-  for (const it of p.items || []) {
+  if (linesDead(s)) s.deadT = t;   // back from a stretch with none read: what it missed was pickups (stretch)
+  s.lineG = s.grindMs || 0;   // a line of any kind was read: the lines aren't dead
+  if (p.exp && p.exp.length) s.lineKillT = t;
+  const near = t - Math.max(s.lastKillT || 0, s.lineKillT || 0) <= CFG.idleMs;
+  for (const it of (near && p.items) || []) {
     const n = it.qty == null ? 1 : it.qty, tab = it.tab, id = it.id != null ? it.id : null;
     K.ev.push([t, id != null ? id : it.name != null ? tab + '|' + it.name : '?' + tab, n]);
     // an equip the reader can't name has no value until the bag names it
@@ -980,8 +1045,8 @@ function takePickup(s, t, p) {
     if (it.npc != null) x.npc = it.npc;
     x.count += n; x.lastT = t;
   }
-  for (const m of p.mesos || []) { K.mev.push([t, m == null ? null : m]); if (m == null) K.mesos.unsure++; else K.mesos.sum += m; }
-  if (p.lines > 0) { K.lines += p.lines; K.lastLineT = t; }
+  for (const m of (near && p.mesos) || []) { K.mev.push([t, m == null ? null : m]); if (m == null) K.mesos.unsure++; else K.mesos.sum += m; }
+  if (near && p.lines > 0) { K.lines += p.lines; K.lastLineT = t; }
   K.cum.push([t, K.counted]);
   if (p.exp && p.exp.length) takeExpLines(s, t, p.exp, p.mobs);
 }
@@ -1009,11 +1074,9 @@ function countedBy(s, t) {
   for (const e of c) { if (e[0] <= t) n = e[1]; else break; }
   return n;
 }
-// kills kept landing for NO_LINES_MS with no pickup line read since start (the lines' first try) or lineT (the last one read)
+// NO_LINES_MS of grinding with no line of any kind read. s.lineG: the grinding clock at the last one, or when the page began reading them
 const NO_LINES_MS = 5 * 60000;
-function linesDead(s, start, lineT) {
-  return !!s && start != null && s.lastKillT != null && s.lastKillT - Math.max(start, lineT || 0, s.t0) >= NO_LINES_MS;
-}
+function linesDead(s) { return !!s && s.lineG != null && s.grindMs - s.lineG >= NO_LINES_MS; }
 function pickups(s) {
   const K = s.pick || { items: {}, unnamed: { Equip: 0, Use: 0, Etc: 0 }, equips: 0, mesos: { sum: 0, unsure: 0 }, lines: 0, lastLineT: null };
   return { items: Object.values(K.items).map(x => Object.assign({}, x)), unnamed: Object.assign({}, K.unnamed), equips: K.equips, mesos: Object.assign({}, K.mesos), lines: K.lines, lastLineT: K.lastLineT };
@@ -1280,35 +1343,61 @@ function buffsNow(s, t) {
 }
 // { kind: 'out' | 'soon', id, item } for the mushroom, or null
 function buffNow(s, t) { return buffsNow(s, t)[0] || null; }
-/* ---------- grace time: a run ends by itself when you leave its maps (spec 2026-12-13-party-quests-and-grace-design.md) ---------- */
+/* ---------- a session starts and closes by itself (spec 2026-12-15-self-running-sessions-design.md) ---------- */
 
-// r.here: the map read now, null when no map reads (a town, or a covered minimap); r.pq: in a party quest (grind.js's takeReading).
-// s.used: the maps the run has had kills in. Out of all of them for 3 seconds running (one misread can't do it) and the run
-// waits: back within 5 minutes, or a kill anywhere but a party quest, and it carries on; else it ends at the moment it left.
-// A party quest ends it after the 3 seconds, and add takes nothing from one. A run with no kill in a known map by then has only the
-// stage's own kills from before its map read, so it is dropped (s.drop), unless it went on for longer than a map stays unread on
-// the way in: that is grinding with the minimap shut, and it is saved. s.fromPq: the last map read before it began was a party
-// quest stage with one without a minimap picture next (KPQ 2 to 4). The page held it 10 minutes, and KPQ is over in 30, so it may
-// go on for 20
-const GRACE_MS = 5 * 60000, LEAVE_HOLD_MS = 3000, PQ_UNREAD_MS = 120000, PQ_LONG_MS = 20 * 60000;
-function takeHere(s, t, r) {
-  const used = s.used || [], here = r.here == null ? null : String(r.here);
-  if (!r.pq && (!used.length || (here != null && used.includes(here)))) { s.leave = null; return; }
-  const L = s.leave || (s.leave = { t, active: s.activeMs, pqT: null });
-  L.pqT = r.pq ? (L.pqT != null ? L.pqT : t) : null;
-  if ((L.pqT == null || t - L.pqT < LEAVE_HOLD_MS) && t - L.t < GRACE_MS) return;
-  s.drop = !used.length && (s.firstKillT == null || L.t - s.firstKillT < (s.fromPq ? PQ_LONG_MS : PQ_UNREAD_MS));
-  endAt(s, L);
+// the first kill starts it: its clock and everything counted begin here, and from before it only what things stood at is kept
+// (the EXP, the level, the potion counts, the last meso total and what the bag held)
+function begin(s, t, e, levels) {
+  s.t0 = s.firstKillT = t; s.activeMs = 0; s.pausedMs = 0; s.minutes = []; s.trail = []; s.mark = null;
+  s.gainExp = e.dExp; s.gainPct = e.dPct; s.deaths = s.lostExp = s.lostPct = 0; s.levels -= levels;
+  if (s.level) s.levelStart = s.level - s.levels;
+  for (const sl of Object.values(s.slots)) { sl.used = sl.bought = sl.found = 0; sl.uses = []; sl.firstUse = null; }
+  s.retired = []; s.boughtCost = 0; s.town = null; s.shop = null; s.moves = null; s.lineSales = null; s.boxed = null; s.pick = null;
+  if (s.kills) s.kills.ev = s.kills.ev.filter(k => k[0] >= t - 5000);   // the first kill's own line can be read just before its EXP
+  if (s.partyNow != null) s.party = [[t, s.partyNow]];
+  const m = s.meso, B = s.bag && s.bag.v === 2 ? s.bag : null;
+  if (m && m.last) { m.first = m.last; m.firstT = m.last.t; m.looks = 1; m.trades = []; m.jump = m.jumpPend = null; m.awayMs = 0; m.away = false; m.last.bought = {}; m.last.at = snap(s, t); }
+  if (s.etcs && s.etcs.last) s.etcs.first = s.etcs.last;
+  if (B) { B.banked = 0; for (const T of Object.values(B.tabs)) { T.spans = []; T.pre = null; for (const R of T.rows) if (R) { R.a = R.b; R.ta = R.tb; } } }
 }
-// the run as it was when it left: its clock, its last minute, and nothing after (s.over tells the page to end it)
-function endAt(s, L) {
-  s.over = L.t; s.tLast = L.t; s.activeMs = L.active; s.leave = null;
-  s.minutes.length = Math.min(s.minutes.length, minuteOf(s, L.t) + 1);
+// it closes 30 minutes by the clock after its last kill, and then it is the session as it stood at that kill. s.over tells the page
+function expire(s, t) {
+  if (s.over == null && s.firstKillT != null && t - s.lastKillT >= CFG.closeMs) endAt(s);
+  return s.over != null;
+}
+function endAt(s) {
+  s.over = s.tLast = s.lastKillT; s.activeMs = s.expTo; s.pqT = null;
+  s.minutes.length = Math.min(s.minutes.length, minuteOf(s, s.over) + 1);
+}
+// a session is kept once it has a minute of grinding (a quest turned in or one stray kill is none)
+const KEEP_MS = 60000;
+const keeps = s => s.firstKillT != null && (s.grindMs != null ? s.grindMs : expMsOf(s)) >= KEEP_MS;
+// A party quest is a pause: r.pq (grind.js's takeReading) reads count nothing, and coming back after 3 seconds or more of it (one
+// misread can't do it) goes on from what things stand at then. s.used: the maps the session has had kills in, by r.here (the map read
+// now, null when none reads). With no kill in a known map by then it has only the stage's own kills from before its map read, so it is
+// dropped (s.drop), unless it went on for longer than a map stays unread on the way in: that is grinding with the minimap shut.
+// s.fromPq: the last map read before it began was a party quest stage with one without a minimap picture next (KPQ 2 to 4). The
+// page holds that 10 minutes, and KPQ is over in 30, so it may go on for 20
+const PQ_HOLD_MS = 3000, PQ_UNREAD_MS = 120000, PQ_LONG_MS = 20 * 60000;
+function takePq(s, t, pq) {
+  if (pq) {
+    if (s.pqT == null) s.pqT = t;
+    if (t - s.pqT >= PQ_HOLD_MS && s.firstKillT != null && !(s.used || []).length && s.pqT - s.firstKillT < (s.fromPq ? PQ_LONG_MS : PQ_UNREAD_MS)) { s.drop = true; endAt(s); }
+    return;
+  }
+  if (s.pqT != null && t - s.pqT >= PQ_HOLD_MS) { pause(s, t); s.lastValidT = t; if (s.meso && s.meso.last) s.meso.away = true; }
+  s.pqT = null;
+}
+// the EXP and the potions start over from what the next read shows, counting nothing in between
+function pause(s, t) {
+  if (s.lastValidT != null) s.pausedMs = (s.pausedMs || 0) + (t - s.lastValidT);
+  s.last = null; s.pend = null;
+  for (const sl of Object.values(s.slots)) sl.paused = true;
 }
 function add(s, r) {
   const t = r.t;
-  if (s.over != null) return s;   // left for good: the page ends it, nothing more counts
-  if (s.leave && s.leave.pqT != null && !('here' in r)) return s;   // in a party quest: its mesos, pickups, bag and shop aren't the run's
+  if (expire(s, t)) return s;   // closed: the page puts it away, nothing more counts
+  if (s.pqT != null && !('here' in r)) return s;   // in a party quest: its mesos, pickups, bag and shop aren't the session's
   if (r.buffs) { takeBuffs(s, t, r.buffs); if (Object.keys(r).every(k => k === 't' || k === 'buffs')) return s; }
   if (r.pickup) { takePickup(s, t, r.pickup); if (Object.keys(r).every(k => k === 't' || k === 'pickup')) return s; }
   if (r.boxed) { takeBoxed(s, t, r.boxed); return s; }
@@ -1322,30 +1411,27 @@ function add(s, r) {
       x.grind = s.expFrom != null ? Math.max(0, Math.min(x.active, s.expTo) - s.expFrom) : 0; x.free = x.exp > 0 ? s.expFree : 0;
     }
   }
-  if ('here' in r) { takeHere(s, t, r); if (s.over != null || r.pq) return s; }
-  if (r.level) boxLevel(s, r);
+  if ('here' in r) { takePq(s, t, r.pq); if (r.pq) return s; }
+  if (r.level) { s.box = { t, v: r.level }; boxLevel(s, r); }
   if (r.level && !s.levelByExp && (!s.level || r.level > s.level)) s.level = r.level;   // a stale level read never undoes a level up
   if (s.levelStart == null && s.level) s.levelStart = s.level;
   // the map the game shows: with no EXP yet the run follows it, after that the run is the map with the most EXP (creditMap)
   if (r.map != null) { s.mapNow = r.map; if (!s.mapExp) s.mapId = r.map; }
-  const b = bucket(s, t);
+  let b = bucket(s, t);
   if (r.exp != null && r.pct != null) {
     // over 30 seconds since the last EXP read (the share stopped, the page reloaded, the bar out of sight) is a pause:
     // its time isn't counted, so the EXP gained and potions drunk across it aren't either (counting one without the
     // other inflates the rates)
-    mesoBreak(s, t);
-    if (s.last && s.lastValidT != null && t - s.lastValidT > CFG.maxGapMs) {
-      s.last = null; s.pend = null; s.pausedMs = (s.pausedMs || 0) + (t - s.lastValidT);
-      for (const sl of Object.values(s.slots)) sl.paused = true;
-    }
-    const e = takeExp(s, t, r.exp, r.pct);
+    if (s.last && s.lastValidT != null && t - s.lastValidT > CFG.maxGapMs) pause(s, t);
+    const levels = s.levels, e = takeExp(s, t, r.exp, r.pct);
     // covered numbers running (the light says so from 3); any read that counts clears it. Never saved (toRow)
     if (e.cut) s.cut = { n: (s.cut ? s.cut.n : 0) + 1, exp: r.exp, pct: r.pct }; else if (e.ok) s.cut = null;
     // !s.last is the first read after a pause: a level up in the gap makes the old size refuse the new EXP, so EXP answers anyway
     // a number worked out from the level (r.est) can't be what names the level
     if (!r.est && (e.ok || !s.last)) syncLevel(s, r.exp, r.pct);
+    if (s.over != null) return s;   // another character
     if (e.ok) {
-      if (s.lastValidT != null) { const dt = t - s.lastValidT; if (dt > 0 && dt <= CFG.maxGapMs) s.activeMs += dt; }
+      if (s.lastValidT != null && s.firstKillT != null) { const dt = t - s.lastValidT; if (dt > 0 && dt <= CFG.maxGapMs) s.activeMs += dt; }
       s.lastValidT = t;
       // the EXP clock: a kill (a death isn't one) adds the active time since the kill before, when that is 45 seconds or
       // less. A longer stretch is idle and left out whole, and its kill's EXP, like the first kill's, came with no time
@@ -1353,7 +1439,7 @@ function add(s, r) {
       // death), the share gives it back too. A death gives nothing back, or a real one after a quest's EXP would flatter
       if (e.dExp < 0 && !e.died && s.freeLast > 0) { const back = Math.min(s.freeLast, -e.dExp); s.expFree -= back; s.freeLast -= back; }
       if (e.dExp > 0 || e.dPct > 0) {
-        if (s.firstKillT == null) s.firstKillT = t;
+        if (s.firstKillT == null) { begin(s, t, e, levels); b = bucket(s, t); }
         if (s.expFrom == null) { s.expFrom = s.activeMs; s.expFirst = e.dExp; s.expFree = s.freeLast = Math.max(0, e.dExp); }
         else {
           const gap = Math.max(0, s.activeMs - s.expTo);
@@ -1362,8 +1448,7 @@ function add(s, r) {
         s.expTo = s.activeMs; s.lastKillT = t; { const tw = townIn(s); if (tw.open != null) { tw.ms += Math.max(0, s.activeMs - tw.open); tw.trips++; tw.open = null; } } }
       if (e.dExp) { b.exp += e.dExp; b.pct += e.dPct; b.idle = false; }
       if (e.dExp > 0) { creditMap(s, e.dExp); const h = hereOf(s); if (h !== NO_MAP) b.map = +h; }   // the minute keeps where its EXP came from
-      // a kill keeps the run (a new map joins it, a covered minimap is still here)
-      if (e.dExp > 0) { s.leave = null; if (r.here != null && !(s.used || (s.used = [])).includes(String(r.here))) s.used.push(String(r.here)); }
+      if (e.dExp > 0 && r.here != null && !(s.used || (s.used = [])).includes(String(r.here))) s.used.push(String(r.here));
       if (e.died) b.died = true;
     }
   }
@@ -1526,13 +1611,14 @@ function townOf(s, t) {
 function profitOf(s, t) {
   const o = result(s, t);
   return { total: o.total, perHr: o.perHr, perPct: o.perPct, mesos: o.window ? o.pickedUp + o.sold - o.otherBuys : null, loot: o.loot ? o.loot.value : null, potions: o.potions, lootCounted: !!o.loot,
-    lootTabs: o.loot ? o.loot.tabs : null, lootOn: s.mode === 'loot', lootStarted: !!(s.bag && s.bag.startT), lookT: o.sure ? o.lookT : s.meso && s.meso.last ? s.meso.last.t : null, sure: o.sure };
+    from: o.from, lootTabs: o.loot ? o.loot.tabs : null, lootOn: s.mode === 'loot', lootStarted: !!(s.bag && s.bag.startT), lookT: o.sure ? o.lookT : s.meso && s.meso.last ? s.meso.last.t : null, sure: o.sure };
 }
 // the small line under Profit: how much of the loot is in it, and from 5 minutes how old it is. With no loot in it yet it
 // says why and what adds it (Rimmah, 2026-11-16: loot not counted sat there after the flip with no way to tell why): the
 // switch is off, the bag hasn't been flipped, or it has and loot comes in with the next look at the bag (a row seen twice)
 function profitWords(P, now) {
   if (!P) return '';
+  if (P.from === 'bag') return 'from your bag';   // the lines can't be read
   // the rough Profit (pickup lines lead): about until the looks check it, and how old the latest look is from a minute
   if (P.sure && P.lootOn !== false) {
     if (P.lookT == null) return 'from pickups';
@@ -1556,7 +1642,7 @@ function result(s, t) {
   if (s.savedCard) return s.savedCard;
   const mode = s.mode === 'loot' ? 'loot' : 'track', m = s.meso;
   let a = null, b = null;
-  if (m && m.first && m.last && m.last.t - m.first.t >= 60000 && m.first.at && m.last.at) { a = m.first; b = m.last; }
+  if (!CFG.ROUGH && m && m.first && m.last && m.last.t - m.first.t >= 60000 && m.first.at && m.last.at) { a = m.first; b = m.last; }
   const A = a ? a.at : { active: 0, pct: 0, used: {} }, Z = b ? b.at : snap(s, t);
   const secs = (Z.active - A.active) / 1000, pct = Z.pct - A.pct;
   const drunk = id => Math.max(0, ((Z.used || {})[id] || 0) - ((A.used || {})[id] || 0));
@@ -1565,7 +1651,7 @@ function result(s, t) {
   const o = { mode, window: null, pickedUp: null, sold: null, otherBuys: null, potions: null, found: null, loot: null, total: null, perHr: null, verdict: null,
     mesosOnly: null, flipped: false, perPct: null, eat: { lemon: eatOf(E.lemon), meat: Object.assign(eatOf(E.meat), { hp: 0 }) }, other: eatOf(others) };
   o.eat.meat.hp = o.eat.meat.n * (E.meatHp || 0);
-  if (CFG.ROUGH && mode === 'loot') return roughOf(s, t, o);
+  if (CFG.ROUGH && !s.uncounted) return roughOf(s, t, o, linesDead(s));
   if (!a) return o;
   o.window = { from: a.t, to: b.t, mins: secs / 60, sessionMins: s.activeMs / 60000 };
   const traded = ((m && m.trades) || []).filter(x => x.t > a.t && x.t <= b.t).reduce((x, y) => x + y.amount, 0);
@@ -1587,8 +1673,9 @@ function result(s, t) {
   o.perPct = pct >= 1 ? o.total / pct : null;
   return o;
 }
-// The rough Profit (Count my loot with CFG.ROUGH on): the whole run, the pickup lines filling in what the looks don't
-// cover. Mesos: the meso box from its first look to its latest plus the line mesos before and after, or every line meso
+// The Profit with CFG.ROUGH on, over the whole run. From the pickup lines alone (spec 2026-12-15-self-running-sessions): their mesos,
+// with Count my loot on their items at worth, less the potions drunk. An hour goes by the grinding clock, as EXP an hour does.
+// bag: the lines can't be read (linesDead), so the bag's looks count and the lines fill in what they don't cover. Mesos: the meso box from its first look to its latest plus the line mesos before and after, or every line meso
 // with no look. Items: each tab's bag loot at worth, plus the named lines outside its looks (all of them for a tab never
 // looked at). sure is 'checked' when the meso box and every tab were looked at within 5 minutes after the first kill and
 // within 5 minutes of now, with no sale waiting on a look; 'rough' otherwise. lookT: the latest of those looks
@@ -1607,25 +1694,27 @@ function cutLines(unc, sales) {
   }
   return cut;
 }
-function roughOf(s, t, o) {
-  const m = s.meso, a = m && m.first, b = m && m.last, Z = snap(s, t), B = s.bag && s.bag.v === 2 ? s.bag : null;
+function roughOf(s, t, o, bag) {
+  const m = bag ? s.meso : null, a = m && m.first, b = m && m.last, Z = snap(s, t), B = bag && s.bag && s.bag.v === 2 ? s.bag : null, loot = o.mode === 'loot';
+  o.from = bag ? 'bag' : 'lines';
   const ids = Object.keys(Z.used || {});
   const cost = ids.reduce((x, id) => x + (Z.used[id] || 0) * priceOf(s, +id), 0);
   const got = Object.keys(Z.found || {}).reduce((x, id) => x + (Z.found[id] || 0) * priceOf(s, +id), 0);
   o.found = Math.min(cost, got); o.potions = cost - o.found;
-  o.window = { from: s.t0, to: t, mins: s.activeMs / 60000, sessionMins: s.activeMs / 60000 };
-  const all = shopOf(s, -Infinity, t);
+  o.window = { from: s.t0, to: t, mins: expMsOf(s) / 60000, sessionMins: s.activeMs / 60000 };
+  const all = bag ? shopOf(s, -Infinity, t) : { sold: 0, other: 0 };
   o.sold = all.sold; o.otherBuys = all.other;
   if (a && b) {
     const f = m.firstT != null ? m.firstT : a.t, inn = shopOf(s, f, b.t);
     const traded = (m.trades || []).filter(x => x.t > f && x.t <= b.t).reduce((x, y) => x + y.amount, 0);
-    o.pickedUp = (b.v - a.v) + spentBetween(s, a, b) - traded - inn.sold + inn.other + lineMesos(s, -Infinity, f) + lineMesos(s, b.t, t);
-  } else o.pickedUp = lineMesos(s, -Infinity, t);
+    o.pickedUp = (b.v - a.v) + spentBetween(s, a, b) - traded - inn.sold + inn.other + lineMesos(s, -Infinity, f) + lineMesos(s, b.t, Infinity);
+  } else o.pickedUp = lineMesos(s, -Infinity, Infinity);
   // the bag at worth, then the lines its looks don't cover, merged into the bag's row for the same item
-  const L = lootOf(s), items = L ? L.items.map(i => Object.assign({}, i)) : [];
+  const L = bag && loot ? lootOf(s) : null, items = L ? L.items.map(i => Object.assign({}, i)) : [];
   let lines = 0;
   const unc = [];
-  for (const x of pickedItems(s, -Infinity, t)) {
+  // to Infinity: a closed run's t is its last kill, and what that kill dropped came after it
+  for (const x of loot ? pickedItems(s, -Infinity, Infinity) : []) {
     if (B && lineInBag(B.tabs[x.tab], x.t)) continue;
     const each = worthOf(x.id, x.npc, x.tab).each, v = x.n * each;
     lines += v;
@@ -1638,14 +1727,14 @@ function roughOf(s, t, o) {
     items.push({ key: k, name: x.name, n: x.n, price: each, value: v, kind: scroll ? 'scroll' : x.tab === 'Equip' ? 'equip' : x.tab === 'Use' ? 'use' : 'etc', rank: scroll ? 1 : 0, ids: x.id != null ? [+x.id] : [], line: true });
   }
   // sales made before any tab was whole sold some of these lines: take their share off at worth (the item rows keep their counts)
-  const cut = cutLines(unc, s.lineSales);
+  const cut = bag ? cutLines(unc, s.lineSales) : 0;
   lines -= cut;
   if (L || items.length) {
-    const bag = L ? L.value : 0;
+    const held = L ? L.value : 0;
     const best = items.filter(i => i.n > 0 && BEST_KIND[i.kind])
       .sort((x, y) => BEST_KIND[y.kind] - BEST_KIND[x.kind] || (x.kind === 'scroll' ? y.rank - x.rank : 0) || y.price - x.price)[0] || null;
     items.sort((x, y) => (x === best ? -1 : y === best ? 1 : y.value - x.value));
-    o.loot = { value: bag + lines, items, best, banked: L ? L.banked : 0, tabs: L ? L.tabs : 0, bag, lines };
+    o.loot = { value: held + lines, items, best, banked: L ? L.banked : 0, tabs: L ? L.tabs : 0, bag: held, lines };
   }
   o.mesosOnly = o.pickedUp + o.sold - o.otherBuys - o.potions;
   o.total = o.mesosOnly + (o.loot ? o.loot.value : 0);
@@ -1664,7 +1753,7 @@ function roughOf(s, t, o) {
   o.lookT = lookT;
   return o;
 }
-/* ---------- after End run: the Lemon rating and If you sold everything ---------- */
+/* ---------- the last run: the Lemon rating and If you sold everything ---------- */
 // rateRun: one Lemon for showing up, up to three for EXP an hour against your usual at the map, one when mesos an hour
 // after potions is over 0. EXP goes by the whole percent the page shows (126K, 8% over your usual), so 2.75% over reads
 // 3% and counts as 3% over. No usual is a first run (1). title and words are two lines on the page. No mesos an hour yet
@@ -1711,7 +1800,11 @@ function usualOf(rows, { mapId, mode, exceptId }) {
 // one saved run's number for a metric, or null when it doesn't count (too short, no result, no potions)
 // part: the run's share on the map asked about (mapParts), for EXP an hour
 function rowValue(r, q, part) {
-  if (q.metric === 'mesosHr') return (r.loot_mode || 'track') === q.mode && r.result != null && r.result_min >= BEST_MIN_RESULT ? r.result / (r.result_min / 60) : null;
+  if (q.metric === 'mesosHr') {
+    // a result over the whole run (before 2026-12-15) goes on its grinding minutes, as they all do since
+    const min = Math.abs(r.result_min - r.active_min) < 0.002 ? expMinOf(r) : r.result_min;
+    return (r.loot_mode || 'track') === q.mode && r.result != null && min >= BEST_MIN_RESULT ? r.result / (min / 60) : null;
+  }
   if (q.metric === 'expHr') { const p = part || { w: 1, e: 1 }, min = expMinOf(r) * p.w; return min >= BEST_MIN_RESULT ? r.exp * p.e / (min / 60) : null; }   // 10 minutes of grinding
   if (q.metric === 'potPer1') {
     if (!(r.active_min >= BEST_MIN_RESULT) || !(r.pct >= 1) || !Array.isArray(r.potions)) return null;
@@ -1727,9 +1820,9 @@ function standing(rows, q) {
   const others = [];
   for (const r of q.mapId == null ? [] : rows || []) {
     if (r.id === q.exceptId) continue;
-    // EXP an hour counts the part of a run on this map; shortcut: mesos and potions stay on the run's main map, split them if a mixed run skews them
-    const part = q.metric === 'expHr' ? mapParts(r).find(p => p.id === +q.mapId) : +r.map_id === +q.mapId ? null : false;
-    if (part === false || part === undefined) continue;
+    // EXP an hour counts the part of a run on this map; mesos and potions aren't kept by map, so they take 80% of its grinding there
+    const part = mapParts(r).find(p => p.id === +q.mapId);
+    if (!part || (q.metric !== 'expHr' && part.w < 0.8)) continue;
     const v = rowValue(r, q, part);
     if (v != null && isFinite(v)) others.push({ v, t: Date.parse(r.started_at) });
   }
@@ -1802,9 +1895,11 @@ function toRow(s) {
   const card = result(s, s.tLast);
   if (card.loot && card.loot.items.length > 40) card.loot = Object.assign({}, card.loot, { items: card.loot.items.slice(0, 40) });
   // a rough run keeps its pickup log (40 rows at most) so the saved card can show it
-  if (card.sure && !card.log) { const rows = logOf(s).rows.slice(0, 40); if (rows.length) card.log = rows; }
-  // mesos: from the bag's two looks, else what the pickup lines and the shop came to
-  const M = mesosOf(s), byLines = M.earned == null && card.sure && s.pick && s.pick.mesos.sum > 0;
+  if (card.sure && !card.log && card.mode === 'loot') { const rows = logOf(s).rows.slice(0, 40); if (rows.length) card.log = rows; }
+  const money = movesOf(s);
+  if (money.list.length) { card.moves = money.list.slice(0, MOVES_KEPT); card.moved = money.total; }
+  // mesos: what the pickup lines came to; from the bag, its two looks, else the lines and the shop
+  const M = mesosOf(s), byLines = card.from === 'lines' || (M.earned == null && card.sure && s.pick && s.pick.mesos.sum > 0);
   return trimRow({ id: s.id, map_id: s.mapId, started_at: iso(s.t0), ended_at: iso(s.tLast), level_start: s.levelStart, level_end: s.level,
     // counted with loot only once the bag had some to count; before that the Just track way (the usual compares like with like)
     loot_mode: card.mode === 'loot' && !card.loot ? 'track' : card.mode, result: card.total, result_min: card.window ? Math.round(card.window.mins * 1000) / 1000 : null, card,
@@ -1832,6 +1927,7 @@ function fromRow(row, eat) {
   s.mode = row.loot_mode || 'track';
   if (row.card && row.card.mode) s.savedCard = row.card;   // it opens to the card it showed
   else if (row.mesos_earned != null) s.savedCard = olderCard(s, row);
+  else s.uncounted = true;   // it never counted any mesos: no Profit to work out from its potions alone
   return s;
 }
 // a session saved before the result card: its card from the numbers it kept (mesos earned over its peeks, the etc it
@@ -2080,5 +2176,5 @@ function pqPace(K) {
   return { fins: K.fins, ...avg, perHr: K.paceN && K.finT > K.paceT ? K.paceN / ((K.finT - K.paceT) / 3600000) : null,
     expHr: ms >= 300000 ? exp / (ms / 3600000) : null, expPer: K.fins ? (K.done || K.expAt == null ? exp : K.expAt) / K.fins : null };
 }
-window.GrindSession = { CFG, linesDead, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
+window.GrindSession = { CFG, spotsOf, linesDead, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
 })();

@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-15d",
-  "note": "Mesos and loot count from the pickup lines, so nothing asks you to open your bag",
+  "version": "2026-12-15e",
+  "note": "Grind runs start and end by themselves, and Profit is what you pick up less your potions",
   "past": [
+    {
+      "version": "2026-12-15d",
+      "note": "Mesos and loot count from the pickup lines, so nothing asks you to open your bag"
+    },
     {
       "version": "2026-12-15c",
       "note": "Tall maps like The Dimlit Path are read at any scroll, and the party quest panel says more about your pace and boxes"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-14a",
       "note": "Get the app now shows with pictures how to keep the download when your browser warns you"
-    },
-    {
-      "version": "2026-12-13h",
-      "note": "Recipes is in the panel too: press the dots, find a recipe or see what makes the most profit"
     }
   ]
 }
