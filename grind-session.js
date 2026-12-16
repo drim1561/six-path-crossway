@@ -1094,6 +1094,8 @@ function countedBy(s, t) {
 // NO_LINES_MS of grinding with no line of any kind read. s.lineG: the grinding clock at the last one, or when the page began reading them
 const NO_LINES_MS = 5 * 60000;
 function linesDead(s) { return !!s && s.lineG != null && s.grindMs - s.lineG >= NO_LINES_MS; }
+// a minute of it already: the player is asked to clear the corner the lines show in. Every kill prints one
+function linesQuiet(s) { return !!s && s.lineG != null && s.grindMs - s.lineG >= 60000; }
 function pickups(s) {
   const K = s.pick || { items: {}, unnamed: { Equip: 0, Use: 0, Etc: 0 }, equips: 0, mesos: { sum: 0, unsure: 0 }, lines: 0, lastLineT: null };
   return { items: Object.values(K.items).map(x => Object.assign({}, x)), unnamed: Object.assign({}, K.unnamed), equips: K.equips, mesos: Object.assign({}, K.mesos), lines: K.lines, lastLineT: K.lastLineT };
@@ -2124,14 +2126,14 @@ function pqMerge(L, rows, uid, keep) {
   L.fin = L.fin.sort((a, b) => a.t - b.t).slice(-keep); L.box = L.box.sort((a, b) => a.t - b.t).slice(-keep);
   return L;
 }
-// what the PQ tab shows of the log (pqMine's): PQs run and today, boxes opened, unopened (finishes without their box opened, a
-// party quest at a time) and not read, and what they gave, one row an item, the most worth in all first. pqs: grind.json's; worth(item): { each, src } or null
+// what the PQ tab shows of the log (pqMine's): PQs run and today, boxes opened (a finish without its box seen opening counts as opened
+// and not read, a party quest at a time: Rimmah opens them all, 2026-12-16) and not read, and what they gave, one row an item, the most worth in all first. pqs: grind.json's; worth(item): { each, src } or null
 function pqTotals(L, pqs, now, worth) {
   const day = new Date(now).toDateString(), by = new Map();
   for (const b of L.box) for (const x of b.items || []) { const k = x.id || x.name, r = by.get(k); if (r) r.qty += x.qty; else by.set(k, { id: x.id, name: x.name, qty: x.qty }); }
-  return { runs: L.fin.length, today: L.fin.filter(f => new Date(f.t).toDateString() === day).length, opened: L.box.length,
-    unopened: pqs.reduce((n, q) => n + Math.max(0, L.fin.filter(f => f.pq === q.name).length - L.box.filter(b => b.box === q.box).length), 0),
-    unread: L.box.filter(b => !b.read).length, items: [...by.values()].map(x => { const w = worth && worth(x); return worth ? { ...x, each: w ? w.each : null, src: w ? w.src : null, worth: w ? w.each * x.qty : 0 } : x; })
+  const missed = pqs.reduce((n, q) => n + Math.max(0, L.fin.filter(f => f.pq === q.name).length - L.box.filter(b => b.box === q.box).length), 0);
+  return { runs: L.fin.length, today: L.fin.filter(f => new Date(f.t).toDateString() === day).length, opened: L.box.length + missed,
+    unread: L.box.filter(b => !b.read).length + missed, items: [...by.values()].map(x => { const w = worth && worth(x); return worth ? { ...x, each: w ? w.each : null, src: w ? w.src : null, worth: w ? w.each * x.qty : 0 } : x; })
       .sort((a, b) => (b.worth || 0) - (a.worth || 0) || b.qty - a.qty) };
 }
 // ---- the pace of party quests back to back (spec 2026-12-15) ----
@@ -2195,5 +2197,5 @@ function pqPace(K) {
   return { fins: K.fins, ...avg, perHr: K.paceN && K.finT > K.paceT ? K.paceN / ((K.finT - K.paceT) / 3600000) : null,
     expHr: ms >= 300000 ? exp / (ms / 3600000) : null, expPer: K.fins ? (K.done || K.expAt == null ? exp : K.expAt) / K.fins : null };
 }
-window.GrindSession = { CFG, spotsOf, linesDead, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
+window.GrindSession = { CFG, spotsOf, linesDead, linesQuiet, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
 })();

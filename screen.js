@@ -1414,7 +1414,7 @@ function loadLoot(sheet, index) {
     if (idx.length < 8) return;
     // every 7th solid pixel for the quick first pass over all pictures, then every pixel for the few left
     const t = { cell: k, w: c.w, h: c.h, d, idx, all: packed(d, c.w, idx, BAG_CUT), some: packed(d, c.w, idx.filter((_, j) => j % 7 === 0), BAG_CUT), hist: hist(d, idx.map(i => i * 4)).h };
-    for (const tab of tabs[k]) sets[tab].push(t);
+    for (const tab of tabs[k]) if (sets[tab]) sets[tab].push(t);   // a party quest's statues are Setup, a tab the bag isn't read in
   });
   // for readTip: an item's picture by its cell, as something drawImage takes
   const byCell = new Map(sets.Equip.map(t => [t.cell, t])), pics = new Map();

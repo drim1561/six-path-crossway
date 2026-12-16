@@ -1,6 +1,6 @@
 // The window the Grind panel lives in. On the site it is a Document Picture-in-Picture window; in the Windows app (app: the
 // bridge) a window of its own the shell makes frameless and transparent, opened with window.open.
-// window.GrindOverlay = { create({ strip, home, app, title, setTitle, width, grow, thin, room, side, left, font, wide, hide, alert, mini, shift, onOpen, onUse, onClose, onSettingsClose, passing }) }
+// window.GrindOverlay = { create({ strip, home, app, title, setTitle, width, grow, thin, room, side, left, font, wide, scroller, hide, alert, mini, shift, onOpen, onUse, onClose, onSettingsClose, passing }) }
 //   -> { open(guest), win(), resize(w, h), fit(right), close(), showSettings(el), hideSettings(), swapSettings(el), settingsOpen(), solid(),
 //        used(), showGuest(el), hideGuest(), guest() }
 // A guest (NX Crates' rows, 2026-11-26) is an element that takes the window over in place of the panel: showGuest(el) puts
@@ -44,6 +44,10 @@ function create(o) {
   // side(): px the panel's right side needs beyond the panel (Party power's tab, 2026-12-07): the window is that much wider,
   // the font is still fitted to width() alone, and the page's CSS keeps that much free on the panel's right
   const side = () => Math.max(0, Math.ceil(o.side ? o.side() : 0));
+  // where the panel's right edge is too near the screen's for it, the app's window grows to the left instead, the panel still, and the side's
+  // tabs hang on the panel's left (g-sideleft, 2026-12-16). Looked at as the side comes or changes width. onRight: what the window's right has of it
+  let sideLeft = false, sideWas = 0, onRight = 0;
+  const outLeft = () => sideLeft ? side() : 0;
   // left(): px the tab column takes on the panel's left (home first, 2026-12-15): the window is that much wider, the font never counts it
   // In the app the panel's right edge stays put as the column comes and goes, so the window moves left by it and back. shift() is how far left
   // of its place without the column the window sits now: the page keeps it on the device (shift(v) sets it), as the app keeps the window's spot
@@ -123,16 +127,30 @@ function create(o) {
   // the room above it (and Settings under it on the site). mini() (the app's button, one panel step 4): [w, h], the whole
   // window, while the panel is shrunk to its button, else null. right: in the app the window keeps its right edge where it is
   // (always while it's the button), so the button sits at the panel's top right corner and its lines grow out to the left
+  // Measuring lays the panel out another way for a moment (wide()), which sends what scrolls in it (scroller()) back to its top: it goes
+  // back to where it was, so a fit while you scroll doesn't jump (2026-12-16)
   function fit(right) {
     const w = strip.ownerDocument.defaultView;
     if (!pipWin || guestEl || strip.hidden || !w || w === window) return;
+    const sc = o.scroller ? o.scroller() : null, at = sc ? sc.scrollTop : 0;
+    fitNow(right);
+    if (at && sc.scrollTop !== at) sc.scrollTop = at;
+  }
+  function fitNow(right) {
     const m = o.mini ? o.mini() : null;
     if (m) strip.style.minHeight = '';
     const want = m || outer(...measure());
     if (o.app && typeof o.app.moveOverlay === 'function') {
-      const x = pipWin.screenX, L = m ? 0 : wider(), was = o.shift ? o.shift() : 0;
+      const x = pipWin.screenX, was = o.shift ? o.shift() : 0, sw = m ? 0 : side(), turn = !!(right || m), panelR = x + pipWin.innerWidth - onRight;
+      if (placed && sw !== sideWas) {
+        const W = want[0] - sw - wider(), edge = turn ? panelR : x + was + W, s = pipWin.screen, L0 = s.availLeft || 0;
+        sideLeft = sw > 0 && (sideLeft || edge + sw > L0 + s.availWidth) && edge - W - wider() - sw >= L0;
+        sideWas = sw; strip.classList.toggle('g-sideleft', sideLeft);
+      }
+      const L = m ? 0 : wider() + outLeft();
       let to = x;
-      if (right || m) to = x + pipWin.innerWidth - want[0];
+      onRight = sideLeft ? 0 : sw;
+      if (turn) to = panelR - (want[0] - onRight);
       else if (placed) to = x - (L - was);
       // the column never opens off the screen's left edge: there the window only goes as far as it can
       if (!m) to = Math.max(to, Math.min(x, pipWin.screen.availLeft || 0));
@@ -239,7 +257,7 @@ function create(o) {
     let drag = null, busy = false, next = null, dragged = false;
     const end = () => {
       // where you left it is its place now, the whole column out, also if the screen's left edge had cut the shift short
-      if (drag && drag.on && o.shift && typeof o.app.moveOverlay === 'function' && !(o.mini && o.mini())) o.shift(wider());
+      if (drag && drag.on && o.shift && typeof o.app.moveOverlay === 'function' && !(o.mini && o.mini())) o.shift(wider() + outLeft());
       drag = null; strip.classList.remove('g-moving');
     };
     function place(x, y) {
@@ -303,7 +321,7 @@ function create(o) {
   };
   // the app couldn't use the spot it kept (a screen gone) and put the window at the right edge instead: the kept shift isn't that spot's,
   // and the tabs would open and fold off the screen. What the window has of it already (wider()) is in its width
-  const offEdge = pip => { const s = pip.screen; if (o.app && o.shift && o.shift() && pip.screenX + pip.innerWidth - wider() + o.shift() > (s.availLeft || 0) + s.availWidth) o.shift(wider()); };
+  const offEdge = pip => { const s = pip.screen; if (o.app && o.shift && o.shift() && pip.screenX + pip.innerWidth - side() - wider() + o.shift() > (s.availLeft || 0) + s.availWidth) o.shift(wider()); };
   // the panel moves into a new window (g: opened for a guest, which has it from the start)
   function adopt(pip, cls, g) {
     pipWin = pip;
@@ -320,7 +338,7 @@ function create(o) {
     for (const t of [d, d.documentElement]) t.addEventListener('mouseleave', () => { if (!strip.classList.contains('g-moving')) { at = false; feel(); } });
     for (const t of ['focusin', 'focusout']) d.addEventListener(t, feel);
     for (const t of ['focus', 'blur']) pip.addEventListener(t, feel);
-    placed = false;
+    placed = sideLeft = false; sideWas = onRight = 0; strip.classList.remove('g-sideleft');
     setTimeout(() => { if (pipWin === pip) { placed = true; offEdge(pip); if (o.onOpen) o.onOpen(); fit(); } }, OPEN_MS);
     if (!o.app) {
       const press = () => {

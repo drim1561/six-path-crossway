@@ -94,8 +94,8 @@ const plural = name => /s$|^meat$/i.test(name) ? name : name + 's';
 
 // f: what the readers have seen. exp, level, size and counts are { ok, fail }: when the reader last worked, and when its
 // current run of misses began (null while it works). meso: { at, unclear }: the last inventory look.
-// Returns four checks (ok green, wait amber, bad red), the one thing to do (most important first) and stuck, which lights
-// up Find my game again. Red is kept for what breaks the core numbers; mesos only ever ask.
+// Returns four checks (ok green, wait amber, bad red), the one thing to do (most important first), stuck, which lights
+// up Find my game again, and the pop out's asks and steady words (see there). Red is kept for what breaks the core numbers; mesos only ever ask.
 const PQ_SAYS = { run: ['In a PQ', 'In a party quest, counting its time and EXP'], bonus: ['In the bonus stage', 'In the bonus stage, counting its EXP'],
   chat: ['Reading the chat', 'Reading the box lines in the chat window'], wait: ['Watching for a PQ', 'Watching the minimap and the chat for a party quest'] };
 const STUCK_MS = 30000, STALE_MS = 15 * 60000, NO_GAME_TICKS = 20;
@@ -128,51 +128,98 @@ function health(f) {
   C.mesos = lead ? { state: 'ok', text: f.meso.at == null ? 'from pickups' : ago(f.meso.at) } : f.meso.unclear ? { state: 'wait', text: "can't read clearly" } : f.meso.at == null ? { state: 'wait', text: 'waiting' } : { state: mesoStale ? 'wait' : 'ok', text: ago(f.meso.at) };
 
   const stuck = ['exp', 'potions', 'level'].some(k => C[k].state === 'bad');
-  // short: the two or three words the light says (the pop out's, and the page's lantern); text: the whole sentence
-  const say = (state, short, text, extra) => ({ checks: C, nudge: Object.assign({ state, short, text }, extra), stuck });
+  // short: the two or three words the page's lantern says (and the pop out's light, when no ask is up); text: the whole sentence
+  const say = (state, short, text, extra) => Object.assign({ state, short, text }, extra);
+  // what only the player can do (spec 2026-12-16-needs-you), every one that holds now, the first one wins: kind, title and why are the Needs
+  // you tab's, nudge is what the page says. now: it waited 30 seconds already, so no 5 more (askNext); fixed: no Not now; find: with Find
+  // my game again; busy: the player is at it, so the light says that
+  const asks = [], ask = (kind, title, why, nudge, extra) => asks.push(Object.assign({ kind, state: nudge && nudge.state === 'bad' ? 'bad' : 'wait', title, why, nudge }, extra));
+  const STUCK = { now: true, fixed: true, find: stuck };
+  // steady: what it says with nothing to ask (a red one is never left out); looked: the amber asks were looked for, so one that isn't there is done
+  const end = (base, looked = false) => {
+    const red = asks.find(a => a.state === 'bad');
+    if (f.jump) ask('jump', 'Mesos ' + signed(f.jump.amount), f.jump.amount > 0 ? 'Sold loot to someone?' : 'Bought something from someone?', null, { fixed: true });
+    const first = asks.find(a => a.nudge);
+    return { jump: f.jump ? f.jump.amount : 0, checks: C, nudge: first ? first.nudge : base, stuck, asks, steady: red ? red.nudge : base, looked, sharing: !!f.sharing, quiet: !!(f.loot && f.loot.quiet) };
+  };
   const app = !!f.app;   // the Windows app has no share step: Start picks the game
   // f.stopped: the player pressed Stop, so in the app the game wasn't lost
   // f.waiting: the app that opens to the panel (one panel step 4) looks for the game by itself and starts when it opens
-  if (!f.sharing && app && f.waiting) return say('idle', 'Waiting for MapleStory', 'Waiting for MapleStory. Reading starts by itself when the game opens');
-  if (!f.sharing) return app ? (!f.hasSession ? say('idle', 'Press Start', 'Press Start to begin') : f.stopped ? say('idle', 'Stopped', 'Stopped. Press Start to carry on') : say('idle', 'Lost the game', 'Lost the game window. Press Start to carry on'))
-    : f.hasSession ? say('idle', 'Stopped', 'Stopped. Press Start and pick your game window to carry on') : say('idle', 'Press Start', 'Press Start and pick your game window');
+  if (!f.sharing && app && f.waiting) return end(say('idle', 'Waiting for MapleStory', 'Waiting for MapleStory. Reading starts by itself when the game opens'));
+  if (!f.sharing) return end(app ? (!f.hasSession ? say('idle', 'Press Start', 'Press Start to begin') : f.stopped ? say('idle', 'Stopped', 'Stopped. Press Start to carry on') : say('idle', 'Lost the game', 'Lost the game window. Press Start to carry on'))
+    : f.hasSession ? say('idle', 'Stopped', 'Stopped. Press Start and pick your game window to carry on') : say('idle', 'Press Start', 'Press Start and pick your game window'));
   // f.noGame: a share in a browser has gone many frames without ever finding the game's bar, so it is most likely the wrong window
   // (this page, the browser) or a full screen game the window list can't offer; reshare opens the picker again
-  if (f.noGame && !app) return say('bad', "Can't find MapleStory", "Grind can't find MapleStory in what you shared. Pick the game window itself, or Entire Screen if the game is full screen. Firefox often can't do this: try Edge or Chrome, or the Six Path Overlay app", { reshare: true });
-  if (C.exp.state === 'bad') return say('bad', "Can't see EXP bar", app ? "Can't see your EXP bar, paused. Is the game open, with the bar showing?" : "Can't see your EXP bar, paused. Is the game still shared, with the bar showing?");
+  if (f.noGame && !app) ask('game', "Can't find MapleStory", 'Pick the game window itself, or Entire Screen',
+    say('bad', "Can't find MapleStory", "Grind can't find MapleStory in what you shared. Pick the game window itself, or Entire Screen if the game is full screen. Firefox often can't do this: try Edge or Chrome, or the Six Path Overlay app", { reshare: true }), { now: true, fixed: true });   // no button: picking again is on the page
   // f.cut: the EXP number reads, but no level fits it, three reads running: something sits over part of it. In a browser
   // that is Chrome's or Edge's "sharing a window" bar when the game's bottom edge is the screen's (a friend's report, 2026-11-21)
-  if (f.cut) return say('bad', app ? 'EXP bar covered' : 'Hide the sharing bar', app ? "Part of the EXP number is covered, so nothing counts. Move whatever sits over the EXP bar"
-    : "Part of the EXP number is covered, so nothing counts. Press Hide on the browser's sharing bar, or move whatever sits over the EXP bar");
-  if (stuckOn(f.size)) return say('bad', "Can't measure game", app ? "Can't measure the game. Is it minimized, or very small?" : "Can't measure the game. Share the game window itself, at full size");
-  if (f.pq && C.level.state !== 'bad' && f.exp.ok != null && f.size.ok != null) return say('ok', ...PQ_SAYS[f.pq]);
-  if (C.potions.state === 'bad' && !f.pq) return say('bad', "Can't read quickslots", app ? "Can't read your quickslot numbers. Make the game window bigger, or press Find my game again" : "Can't read your quickslot numbers. Make the game window bigger, or start again");
-  if (C.level.state === 'bad') return say('bad', "Can't read level", "Can't read your level. Try Find my game again");
-  if (f.exp.ok == null || f.size.ok == null) return say('wait', 'Looking for game', 'Looking for your game…');
-  if (f.slotsHidden) return say('wait', 'Open your quickslots', "Your quickslot bar is closed, so potions can't count. Press the little arrow at the bottom right of the game to open it");
-  if (f.potNone) return say('wait', 'No quickslot potions', 'Put the potions you drink on your quickslots so they count');
-  // Count my loot (f.loot: { on, pictures, started, rough }): the start flip through the bag also reads the mesos,
-  // so it comes first, once the item pictures are in (a flip before then reads nothing). After it nothing asks for the
-  // bag again: every row seen from then on counts (the forgiving bag, 2026-11-15), so a refill is just a refill
-  if (f.loot && f.loot.on && f.loot.pictures === false) return say('wait', 'Loading pictures', 'Loading the item pictures for Count my loot');
-  // flip: the pop out's light shows the three tabs' own checkmarks beside its words (bagTabStates in renderHealth);
-  // with the rough Profit on (loot.rough) the pickup lines lead and nothing ever asks for a flip
-  // the bag is open: nothing to ask, the tab lights show their progress (bagOpening) and the light is green, so the pop out draws no words
-  if (f.loot && f.loot.on && !f.loot.started && !f.loot.rough && f.loot.bagOpen) return say('ok', 'Reading your bag', 'Reading your bag', { bag: true });
-  if (f.loot && f.loot.on && !f.loot.started && !f.loot.rough) return say('wait', 'Flip your bag', 'Open your bag and flip through Equip, Use and Etc, scrolling to the bottom of each', { flip: true });
-  if (!lead && f.meso.unclear) return say('wait', 'Mouse off mesos', "Can't read your meso total clearly yet. Move the mouse off it");
-  if (!lead && f.meso.at == null) return say('wait', 'Open your bag', 'Open your inventory for a moment so mesos count');
-  if (!lead && mesoStale) return say('wait', 'Open your bag', 'Mesos last seen ' + ago(f.meso.at) + '. Open your inventory for a moment');
+  if (f.cut) ask('cut', 'Uncover your EXP bar', 'Nothing counts until it shows', say('bad', app ? 'EXP bar covered' : 'Hide the sharing bar', app ? "Part of the EXP number is covered, so nothing counts. Move whatever sits over the EXP bar"
+    : "Part of the EXP number is covered, so nothing counts. Press Hide on the browser's sharing bar, or move whatever sits over the EXP bar"));
+  if (C.exp.state === 'bad') ask('exp', "Can't see EXP bar", app ? 'Is the game open, with the bar showing?' : 'Is the game still shared, with the bar showing?',
+    say('bad', "Can't see EXP bar", app ? "Can't see your EXP bar, paused. Is the game open, with the bar showing?" : "Can't see your EXP bar, paused. Is the game still shared, with the bar showing?"), STUCK);
+  if (stuckOn(f.size)) ask('size', "Can't measure game", app ? 'Is it minimized, or very small?' : 'Share the game window itself, at full size',
+    say('bad', "Can't measure game", app ? "Can't measure the game. Is it minimized, or very small?" : "Can't measure the game. Share the game window itself, at full size"), STUCK);
+  else if (C.potions.state === 'bad' && !f.pq) ask('counts', "Can't read quickslots", 'Make the game window bigger',
+    say('bad', "Can't read quickslots", app ? "Can't read your quickslot numbers. Make the game window bigger, or press Find my game again" : "Can't read your quickslot numbers. Make the game window bigger, or start again"), STUCK);
+  if (C.level.state === 'bad') ask('level', "Can't read level", 'Try Find my game again', say('bad', "Can't read level", "Can't read your level. Try Find my game again"), STUCK);
+  if (f.pq && C.level.state !== 'bad' && f.exp.ok != null && f.size.ok != null) return end(say('ok', ...PQ_SAYS[f.pq]));
+  if (f.exp.ok == null || f.size.ok == null) return end(say('wait', 'Looking for game', 'Looking for your game…'));
+  const L = f.loot || {};
+  if (f.slotsHidden) ask('slots', 'Open your quickslots', 'Little arrow, bottom right', say('wait', 'Open your quickslots', "Your quickslot bar is closed, so potions can't count. Press the little arrow at the bottom right of the game to open it"));
+  else if (f.potNone) ask('pots', 'Put potions on your quickslots', 'So what you drink counts', say('wait', 'No quickslot potions', 'Put the potions you drink on your quickslots so they count'));
+  // L.quiet (GrindSession.linesQuiet): a minute of kills with no pickup line read, so something sits over the corner they show in
+  if (lead && L.quiet) ask('corner', 'Clear the bottom right', 'Loot is read there', say('wait', 'Clear the bottom right', "Can't see the game's pickup lines, so loot isn't counting. Move whatever sits over the bottom right corner of the game"));
+  // Count my loot (f.loot: { on, pictures, started, lead, quiet, bagOpen }). A flip before the item pictures are in reads nothing
+  if (L.on && L.pictures === false) return end(say('wait', 'Loading pictures', 'Loading the item pictures for Count my loot'), true);
+  // the pickup lines lead: nothing asks for the bag. Not read (or a page without them): one flip at the start, every row seen from then on
+  // counts (the forgiving bag, 2026-11-15), and a look whenever the last is 15 minutes old (it reads the mesos too)
+  // flip: the pop out's light shows the three tabs' own checkmarks beside its words (bagTabStates in drawAsk)
+  const bag = say('ok', 'Reading your bag', 'Reading your bag', { bag: true }), unclear = say('wait', 'Mouse off mesos', "Can't read your meso total clearly yet. Move the mouse off it");
+  if (L.on && !L.started && !lead) ask('flip', 'Flip through your bag', 'Equip, Use and Etc, to the bottom', L.bagOpen ? bag : say('wait', 'Flip your bag', 'Open your bag and flip through Equip, Use and Etc, scrolling to the bottom of each', { flip: true }), { busy: !!L.bagOpen, now: !!L.quiet });   // now: 5 minutes of no lines went by already
+  else if (!lead && (f.meso.at == null || mesoStale)) ask('bag', 'Open your bag', L.on ? 'To catch up your loot' : 'So your mesos count', f.meso.unclear ? unclear : say('wait', 'Open your bag', f.meso.at == null ? 'Open your inventory for a moment so mesos count'
+    : 'Mesos last seen ' + ago(f.meso.at) + '. Open your inventory for a moment'), { busy: !!f.meso.unclear, now: !!L.quiet });
   // f.idle: everything is read, but no kill came for 45 s (GrindSession.idleNow), so EXP an hour is waiting. Grey, and
   // only once a run has a kill: anything asked for above wins, and before the first kill the light stays Ready to grind
-  // the bag is open (f.loot.bagOpen, until Bag counted has been said): the page's lantern says so, the pop out shows the tab
-  // lights. A flip takes longer than 45 s without a kill, so it wins over Idle
-  if (f.loot && f.loot.on && f.loot.bagOpen) return say('ok', 'Reading your bag', 'Reading your bag', { bag: true });
-  if (f.killed && f.idle) return say('idle', 'Idle', 'No kills for a bit, so EXP an hour is waiting. It picks up at your next kill');
-  // f.timing (not GrindSession.settled): kills are counting, but EXP an hour is not accurate yet. Green, with its words up
-  if (f.killed && f.timing) return say('ok', 'Timing your EXP', 'Reading everything. EXP an hour is still settling, give it a couple of minutes of kills', { timing: true });
-  // green: everything is read. f.killed: the session has gained EXP
-  return say('ok', f.killed ? 'Grinding' : 'Ready to grind', 'Reading everything');
+  // the bag is open (f.loot.bagOpen, until Bag counted has been said): the light says so and shows the tab lights. A flip takes longer
+  // than 45 s without a kill, so it wins over Idle
+  return end(!lead && f.meso.unclear && !(L.on && !L.started) ? unclear : L.on && L.bagOpen ? bag
+    : f.killed && f.idle ? say('idle', 'Idle', 'No kills for a bit, so EXP an hour is waiting. It picks up at your next kill')
+    // f.timing (not GrindSession.settled): kills are counting, but EXP an hour is not accurate yet. Green, with its words up
+    : f.killed && f.timing ? say('ok', 'Timing your EXP', 'Reading everything. EXP an hour is still settling, give it a couple of minutes of kills', { timing: true })
+    // green: everything is read. f.killed: the session has gained EXP
+    : say('ok', f.killed ? 'Grinding' : 'Ready to grind', 'Reading everything'), true);
+}
+// which ask is up, from one look to the next (q: the last answer, null at first; h: health's; notNow: the kind just put off).
+// since: when each one began, up: the one to show (the first that has held for ASK_HOLD), done: the one up was just seen to, said for
+// ASK_DONE, off: the ones put off, each with when it was first gone (0 while it holds): back only after ASK_HOLD without it
+const ASK_HOLD = 5000, ASK_DONE = 2000;
+function askNext(q, h, now, notNow) {
+  q = q || { since: {}, off: {}, up: null, done: null };
+  const since = {}, off = {}, has = k => h.asks.some(a => a.kind === k);
+  for (const a of h.asks) since[a.kind] = q.since[a.kind] != null ? q.since[a.kind] : q.done && q.done.kind === a.kind ? 0 : now;
+  if (notNow) off[notNow] = 0;
+  for (const k of Object.keys(q.off)) {
+    const gone = has(k) || !h.looked ? 0 : q.off[k] || now;
+    if (!gone || now - gone < ASK_HOLD) off[k] = gone;
+  }
+  const up = h.asks.find(a => !(a.kind in off) && (a.now || now - since[a.kind] >= ASK_HOLD)) || null, was = q.up;
+  // (the corner given up on isn't seen to: still no lines, h.quiet)
+  const done = up ? null : was && was.kind !== notNow && !has(was.kind) && !(was.kind === 'corner' && h.quiet) && (h.looked || (was.state === 'bad' && h.sharing)) ? { kind: was.kind, t: now } : q.done && now - q.done.t < ASK_DONE ? q.done : null;
+  return { since, off, up, done };
+}
+// what the light says it just found (Tile): w is the word up, { text, t }, '' for the steady one. finds: what landed together, [kind, words]. A find
+// is said for FOUND_MS, every word stays WORD_MS at least, and what lands meanwhile is skipped, never queued, so it's never behind the game
+const FOUND_MS = 3000, WORD_MS = 2000, FOUND_FIRST = ['level', 'map', 'item', 'potion', 'mesos', 'shop'];
+function foundNext(w, finds, now) {
+  const best = FOUND_FIRST.map(k => finds.find(f => f[0] === k)).find(Boolean);
+  if (best && (!w || now - w.t >= WORD_MS)) return { text: best[1], t: now };
+  return w && w.text && now - w.t >= FOUND_MS ? { text: '', t: now } : w;
+}
+// the pickup lines just counted, as finds: one item (one with a name first) and the mesos together
+function pickupWords(p) {
+  const it = p.items.find(x => x.name) || p.items[0], mesos = p.mesos.reduce((a, m) => a + (m || 0), 0);
+  return [it && ['item', it.name ? it.name + (it.qty > 1 ? ' x' + it.qty : '') : 'Item, no name'], mesos && ['mesos', '+' + fmt(mesos) + ' mesos']].filter(Boolean);
 }
 
 // the panel's potion tiles. slots: Object.values(s.slots).concat(s.retired || []), where a retired slot is flagged
@@ -638,7 +685,7 @@ function mount(root, deps) {
       // the map and how long sit under it in Tile; in Bar they're one quiet line under the light and the buttons
       SP.who = el('span', { class: 'g-who' },
         SP.lamp = el('span', { class: 'g-lamp idle', role: 'status' }, el('i', { class: 'g-dot', 'aria-hidden': 'true' }),
-          el('span', { class: 'g-lw' }, SP.lampT = el('span', { class: 'g-lt' }))),
+          el('span', { class: 'g-lw' }, SP.lampN = el('span', { class: 'g-lf', 'aria-hidden': 'true', hidden: '' }), SP.lampT = el('span', { class: 'g-lt' }))),
         // flipping the bag: a little light for each tab on a row of its own (grey to go, amber scroll on, lime seen), where the
         // map and how long sit otherwise (Rimmah, 2026-11-16: the ticks beside the words were bunched up and cut off)
         SP.lampF = el('span', { class: 'g-flip', role: 'status', hidden: '' }),
@@ -687,7 +734,11 @@ function mount(root, deps) {
         SP.sDrops = el('div', { class: 'g-ssec g-sdrops' }), SP.sLoot = el('div', { class: 'g-ssec g-sloot' }), SP.sPq = el('div', { class: 'g-ssec g-spq' }), SP.sHome = el('div', { class: 'g-ssec g-shome' }), SP.sCrates = el('div', { class: 'g-ssec g-scrates' }), SP.sRecipes = el('div', { class: 'g-ssec g-srecipes' }), SP.sPath = el('div', { class: 'g-ssec g-spath' })),
       SP.tilesBox = el('div', { class: 'g-tiles' }, SP.pots[0].box, SP.quip = el('div', { class: 'g-quip', hidden: '' }, SP.quipB = el('b', {}), SP.quipS = el('span', {}))),
       SP.sumLink),
-    SP.l3 = el('div', { class: 'g-l3 g-alert', hidden: '' }),
+    // what hangs off the Tile's right side: the Needs you tab (drawAsk; on the Bar it's a line under EXP an hour), then Party power's, level
+    // with EXP an hour, only in a party (renderPower). The window is its width wider (the overlay's side())
+    SP.side = el('div', { class: 'g-side' }, SP.l3 = el('div', { class: 'g-l3 g-alert', role: 'status', hidden: '' }),
+      SP.ptab = el('div', { class: 'g-ptab', role: 'status', hidden: '' }, SP.ptabL = el('span', { class: 'g-ptl' }), SP.ptabS = el('span', { class: 'g-pts' }),
+        SP.ptabN = el('span', { class: 'g-ptn' }), SP.ptabU = el('span', { class: 'g-ptl' }))),
     // a newer version is live (update-line.js): the words only, no button (the overlay is small and clicks can pass through it)
     SP.upd = el('p', { class: 'g-upd', role: 'status', hidden: '' }),
     // the Orange Mushroom in the room above the panel's top left (clipped at the glass's top edge) with its bubble: they come out with the one line worth saying (shroomLine) and never size the window
@@ -695,11 +746,7 @@ function mount(root, deps) {
     SP.bubble = el('div', { class: 'g-bub', role: 'status' }),
     // the button the app's panel shrinks to (one panel step 4): the mushroom and the light's colour on a glass square, a click brings the panel back
     app ? el('button', { type: 'button', class: 'g-minib', title: 'Open the panel', 'aria-label': 'Open the panel', onclick: () => setMini(false) },
-      el('i', { class: 'g-om', 'aria-hidden': 'true' }), el('i', { class: 'g-dot', 'aria-hidden': 'true' })) : null,
-    // Party power's tab on the Tile's right side, level with EXP an hour, only in a party (renderPower). Tile only: the window is
-    // its width wider (the overlay's side())
-    SP.ptab = el('div', { class: 'g-ptab', role: 'status', hidden: '' }, SP.ptabL = el('span', { class: 'g-ptl' }), SP.ptabS = el('span', { class: 'g-pts' }),
-      SP.ptabN = el('span', { class: 'g-ptn' }), SP.ptabU = el('span', { class: 'g-ptl' })));
+      el('i', { class: 'g-om', 'aria-hidden': 'true' }), el('i', { class: 'g-dot', 'aria-hidden': 'true' })) : null);
   if (!ROOMY) strip.classList.add('g-noroom');
   // Mesos an hour (2026-11-27, Rimmah: more useful than per 1%, which moved behind ▾): the session card's Profit an hour
   // (GrindSession.profitOf, so the two always agree), green when it pays and red when it costs, a dot until the counted
@@ -787,13 +834,29 @@ function mount(root, deps) {
     strip.classList.toggle('g-mini', on);
     overlay.fit(true);
   }
-  let tabsT = null;
+  // they slide (Rimmah, 2026-12-16): --g-fold is how much of the column the glass has closed over. Opening, the window grows first; folding, it
+  // shrinks once they are gone. FOLD_MS is the transition's length in the CSS
+  const FOLD_MS = 180;
+  let tabsT = null, foldT = null;
+  const foldTo = (px, jump) => {
+    strip.classList.toggle('g-foldjump', !!jump); strip.style.setProperty('--g-fold', px + 'px');
+    if (jump) { getComputedStyle(strip, '::after').left; strip.classList.remove('g-foldjump'); }
+  };
   function tabsOut(on, foldIn) {
-    clearTimeout(tabsT);
+    clearTimeout(tabsT); clearTimeout(foldT);
     if (foldIn) tabsT = setTimeout(() => { if (!overlay.used()) tabsOut(false); }, foldIn);
-    if ((strip.dataset.tabs === '1') === on) return;
-    strip.dataset.tabs = on ? '1' : '0';
-    overlay.fit();
+    const win = overlay.win(), wide = () => win && !win.matchMedia('(prefers-reduced-motion: reduce)').matches ? SP.secRow.getBoundingClientRect().width : 0;
+    if ((strip.dataset.tabs === '1') === on) { if (on) foldTo(0); return; }   // (back while they were folding)
+    if (on) {
+      strip.dataset.tabs = '1';
+      const w = wide();
+      if (w) foldTo(w, true);
+      overlay.fit(); foldTo(0);
+      return;
+    }
+    const gone = () => { strip.dataset.tabs = '0'; foldTo(0, true); overlay.fit(); }, w = wide();
+    if (!w) return gone();
+    foldTo(w); foldT = setTimeout(gone, FOLD_MS);
   }
   // the window closed: the next one starts over, on Home and unfolded
   function panelReset() {
@@ -876,13 +939,15 @@ function mount(root, deps) {
   // it comes and goes
   const overlay = window.GrindOverlay.create({ strip, home: root, app, title: app ? 'Six Path Overlay pop-out' : 'Grind', setTitle: 'Six Path Overlay settings',
     width: () => Math.round((WIDTHS[strip.dataset.layout] || WIDTHS[layout])[potCount() === 2 ? 2 : 1] * scale / 100), room: ROOM,
-    side: () => SP.ptab.getClientRects().length ? SP.ptab.getBoundingClientRect().width : 0,
-    font: () => FONT * scale / 100,
+    // (on the site the Needs you tab sits inside the panel: that window can't grow without a press in it)
+    side: () => (app ? SP.side : SP.ptab).getBoundingClientRect().width,
+    font: () => FONT * scale / 100, scroller: () => SP.sec,
     // (and as Run without the tabs, so every tab has the one text size)
     wide: () => { const D = strip.dataset, was = [D.open, D.tabs, D.sec]; D.open = '1'; D.tabs = '0'; D.sec = 'run'; D.wide = '0'; return () => { [D.open, D.tabs, D.sec] = was; D.wide = wideNow() ? '1' : '0'; }; },
     grow: () => strip.dataset.wide === '1' ? (WIDE - WIDTHS.tile[1]) * scale / 100 : 0, thin: () => { strip.dataset.wide = ''; },
     left: () => SP.secRow.getClientRects().length ? SP.secRow.getBoundingClientRect().width : 0,
-    hide: () => [SP.l3, SP.upd, strip.dataset.layout === 'column' && SP.lamp], alert: () => SP.l3,
+    // (on Tile the Needs you tab is outside the panel, and hiding it to measure would play its slide again)
+    hide: () => [strip.dataset.layout !== 'tile' && SP.l3, SP.upd], alert: () => strip.dataset.layout !== 'tile' ? SP.l3 : null,
     // the button: a 44 px square, wider by the bubble while the mushroom says something (its lines go out to the square's left)
     mini: () => strip.classList.contains('g-mini') ? [MINI + (strip.classList.contains('g-out') ? Math.ceil(SP.bubble.scrollWidth) + 6 : 0), MINI] : null,
     // the window closed (Settings with it, if it was open); the share and the session go on
@@ -1076,6 +1141,7 @@ function mount(root, deps) {
   // This map, picked here or read off the minimap (Settings has none since 2026-11-04), given to the running session. Not kept on the
   // device: the next visit starts blank again
   function putMap(id) { mapId = +id; mapSel.value = String(mapId); mapPick.sync(); st.mapHere = mapId; showMap(); }
+  function newMap(id) { putMap(id); found('map', shortMap(id)); }   // read off the minimap
   function setMap(id) { putMap(id); if (session) GS().pickMap(session, mapId); render(); }
   // the map the live numbers go by: where the game is now (the pick follows the minimap), not the map the run has the most EXP on
   // (that one is what the run saves under and ranks at). A saved run looked at keeps its own map
@@ -1383,10 +1449,12 @@ function mount(root, deps) {
     lastFrameT = now;
     st.pickupSlow = frameGaps.length >= 10 && frameGaps.slice().sort((a, b) => a - b)[frameGaps.length >> 1] > 1500;
   }
-  // the names a pickup line could be (PickupLines.nameOf matches against these, never guesses): what the map the game is on
-  // drops (grind-drops.json through the map's spawns in grind.json) and every name the bag has shown this run; no map, the bag's
-  let dropNames = null, dropNamesAt = null, dropIds = new Set();
+  // the names a pickup line could be (PickupLines.nameOf matches against these, never guesses): every item of the game in the
+  // line's tab, so a name that could be two items stays unnamed, plus what the map the game is on drops (grind-drops.json
+  // through the map's spawns in grind.json) and every name the bag has shown this run, for the few loot-icons.json lacks
+  let tabNames = null, dropNames = null, dropNamesAt = null, dropIds = new Set();
   function pickupNames(s) {
+    if (!lootIdx) return {};
     const id = mapOfNow(s), out = new Set();
     if (id && drops && data.maps[id]) {
       if (dropNamesAt !== id) { dropNamesAt = id; dropNames = []; dropIds = new Set(); for (const [mob] of data.maps[id].s || []) for (const it of drops.mobs[mob] || []) if (drops.items[it]) { dropNames.push(drops.items[it].n); dropIds.add(+it); } }
@@ -1394,7 +1462,8 @@ function mount(root, deps) {
     }
     const tabs = s && s.bag && s.bag.tabs;
     if (tabs) for (const T of Object.values(tabs)) for (const it of Object.values((T && T.items) || {})) if (it && it.name) out.add(it.name);
-    return [...out];
+    if (!tabNames) { tabNames = {}; for (const [t, n] of Object.values(lootIdx.items)) (tabNames[t] = tabNames[t] || []).push(n); }
+    return { Etc: [...(tabNames.Etc || []), ...out], Use: [...(tabNames.Use || []), ...out], Equip: [...(tabNames.Equip || []), ...out] };
   }
   // a named line's item id and NPC price from loot-icons.json: the one item of that name in that tab, or the one the map's
   // monsters drop when two share it; else no id and the lowest NPC price among them (worth is never more than the bag says)
@@ -1421,15 +1490,17 @@ function mount(root, deps) {
     // the tracker tells the shift between reads by each row's ink (sig), as the gate does
     const id = g.getImageData(0, 0, a.w, a.h), img = { w: id.width, h: id.height, data: id.data }, read = PL.readRows(img), rows = read.rows, born = pickTracker.feed(rows, now, read.sig).births;
     if (!born.length) return;
-    const items = [], mesos = [], names = lootOn && born.some(i => rows[i] === 'I') ? pickupNames(session) : [];
+    const items = [], mesos = [], names = lootOn && born.some(i => rows[i] === 'I') ? pickupNames(session) : {};
     for (const i of born) {
-      if (rows[i] === 'I') { if (!lootOn) continue; const r = PL.readItem(img, i), name = PL.nameOf(img, i, names); items.push(Object.assign({ tab: r.tab, qty: r.qty, name }, pickupItem(name, r.tab))); }
+      if (rows[i] === 'I') { if (!lootOn) continue; const r = PL.readItem(img, i), name = PL.nameOf(img, i, names[r.tab]); items.push(Object.assign({ tab: r.tab, qty: r.qty, name }, pickupItem(name, r.tab))); }
       else if (rows[i] === 'M') mesos.push(PL.readMesos(img, i).amount);
     }
     // the EXP and bonus rows born, top to bottom (null for one that didn't read), with the EXP of each monster on the map
     const eRows = PARTYKILLS ? born.filter(i => rows[i] === 'E') : [], ex = eRows.length ? PL.readExp(img) : null;
     const exp = ex ? eRows.map(i => ex[i]) : [], mobs = exp.length ? mobsOf(mapOfNow(session)).map(m => m.exp) : undefined;
     GS().add(session, { t: now, pickup: { items, mesos, lines: items.length + mesos.length, exp, mobs } });
+    // only what counted is said (takePickup: a line too far from a kill isn't)
+    if (session.pick && session.pick.lastLineT === now) for (const f of pickupWords({ items, mesos })) found(...f);
   }
 
   /* ----- party quests (spec 2026-12-13, task 4): the chat window's box lines ----- */
@@ -1522,7 +1593,8 @@ function mount(root, deps) {
   }
   // the PQ section (spec 2026-12-15): PQs run, boxes opened and what they gave, all time (the streak's pace is the panel's top, pqTop). Its word
   // shows once there is a finish or a box, or while you're in a party quest
-  let sPqKey = null, pqMore = false;
+  // Two parts behind chips, Runs and Boxes (Rimmah, 2026-12-16: what the boxes gave made one long list)
+  let sPqKey = null, pqPart = 'runs';
   function renderSecPq() {
     const L = pqLog(), off = !pqHere() && !L.fin.length && !L.box.length;
     if (SP.secB.pq.hidden !== off) { SP.secB.pq.hidden = off; syncSec(); overlay.fit(); }
@@ -1531,17 +1603,17 @@ function mount(root, deps) {
     const T = GS().pqTotals({ fin: L.fin, box: L.box.map(b => (b.items || []).some(x => !x.id) ? { ...b, items: b.items.map(x => x.id ? x : prize(x)) } : b) }, data.pq || [], Date.now(),
       x => x.id && lootIdx && lootIdx.items[x.id] ? GS().prizeWorth(x.id, x.name, lootIdx.items[x.id][2]) : null);
     const rows = [['PQs run', fmt(T.runs), T.today ? fmt(T.today) + ' today' : ''],
-      ['Boxes opened', fmt(T.opened), T.unopened ? fmt(T.unopened) + ' unopened' : '']];
-    const key = JSON.stringify([rows, T.items, T.unread, pqMore, !!lootIdx]);
+      ['Boxes opened', fmt(T.opened), '']];
+    const key = JSON.stringify([rows, T.items, T.unread, pqPart, !!lootIdx]);
     if (key === sPqKey) return;
     sPqKey = key;
-    const pic = id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null, more = T.items.length > 5 && !pqMore;
-    SP.sPq.replaceChildren(...[el('h3', { class: 'g-sh' }, el('span', {}, 'Party quests')),
-      ...rows.map(([l, v, sub]) => el('div', { class: 'g-srow' }, el('span', { class: 'g-kl' }, l, sub ? el('small', {}, sub) : null), el('b', { class: 'g-kn' }, v))),
-      T.items.length ? el('h3', { class: 'g-sh' }, el('span', {}, 'What the boxes gave')) : null,
-      T.items.length ? window.GrindNow.table({ el, fmtK }, ['Got', 'Worth'], (more ? T.items.slice(0, 5) : T.items).map(x => ({ id: x.id, src: pic(x.id), name: x.name, sub: x.each ? (x.src === 'npc' ? 'NPC ' : '') + fmtK(x.each) + ' each' : '', got: x.qty, worth: x.worth }))) : null,
-      T.unread || more ? el('div', { class: 'g-sfoot' }, el('span', {}, T.unread ? fmt(T.unread) + ' not read' : ''),
-        more ? el('button', { type: 'button', class: 'g-smore', onclick: () => { pqMore = true; renderSecPq(); } }, 'Show more') : null) : null].filter(Boolean));
+    const pic = id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null, boxes = pqPart === 'boxes';
+    const chip = (k, w) => el('button', { type: 'button', class: 'g-mchip', 'aria-pressed': String(k === pqPart), onclick: () => { pqPart = k; SP.sec.scrollTop = 0; renderSecPq(); } }, w);
+    SP.sPq.replaceChildren(...[el('h3', { class: 'g-sh' }, el('span', {}, 'Party quests')), el('div', { class: 'g-mobrow' }, chip('runs', 'Runs'), chip('boxes', 'Boxes')),
+      ...(boxes ? [] : rows).map(([l, v, sub]) => el('div', { class: 'g-srow' }, el('span', { class: 'g-kl' }, l, sub ? el('small', {}, sub) : null), el('b', { class: 'g-kn' }, v))),
+      boxes && !T.items.length ? el('p', { class: 'g-snote' }, 'What your boxes give shows here.') : null,
+      boxes && T.items.length ? window.GrindNow.table({ el, fmtK }, ['Got', 'Worth'], T.items.map(x => ({ id: x.id, src: pic(x.id), name: x.name, sub: x.each ? (x.src === 'npc' ? 'NPC ' : '') + fmtK(x.each) + ' each' : '', got: x.qty, worth: x.worth }))) : null,
+      boxes && T.unread ? el('div', { class: 'g-sfoot' }, el('span', {}, fmt(T.unread) + ' not read')) : null].filter(Boolean));
     if (popOpenNow && strip.dataset.sec === 'pq') overlay.fit();
   }
 
@@ -1737,6 +1809,8 @@ function mount(root, deps) {
       dot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)', offset: .35 }, { transform: 'scale(1)' }], { duration: 600, easing: 'ease-out' });
     } catch { /* no beat */ }
   }
+  // how many of each potion the run has drunk, by name
+  function drunkOf(s) { const by = {}; for (const x of Object.values(s.slots).concat(s.retired || [])) if (x.name && x.used) by[x.name] = (by[x.name] || 0) + x.used; return by; }
   // one reading into the run: its first kill starts it, and 30 minutes without one closes it (GrindSession)
   function takeReading(reading, mesos) {
     // a party quest (grind.json pq): no grind run in any of its maps, bonus stage and exit included. A map that
@@ -1776,7 +1850,10 @@ function mount(root, deps) {
     if ((reading.exp != null || reading.counts.length || (session && reading.level)) && !(P && !session)) {
       if (!session) { session = GS().create({ mapId, t: reading.t, prices, eat: eatCfg() }); session.mode = lootOn ? 'loot' : 'track'; }
       if (!going()) session.fromPq = noMap;
+      const drunk = drunkOf(session), levels = session.levels;
       GS().add(session, reading); st.reads++;
+      if (session.levels > levels) found('level', 'Level ' + session.level);
+      for (const [name, n] of Object.entries(drunkOf(session))) if (n > (drunk[name] || 0)) found('potion', (/meat/i.test(name) ? 'Ate ' : 'Drank ') + name);
       if (reading.exp != null) beat();
       if (reading.exp != null) { if (st.prevExp != null && reading.exp !== st.prevExp) st.movedT = reading.t; st.prevExp = reading.exp; }
       // once the EXP number has named the level, that's the level everywhere, and digits it no longer needs can't turn the lantern red
@@ -1816,7 +1893,7 @@ function mount(root, deps) {
     st.mapRead = r.id; st.mapNext = null;
     // two maps with one picture and the pick is one of them: the pick is as good an answer
     if ((r.also || []).includes(mapId)) { st.mapHere = mapId; return; }
-    if (r.id !== mapId) putMap(r.id); else st.mapHere = mapId;
+    if (r.id !== mapId) newMap(r.id); else st.mapHere = mapId;
     st.noted.map = null; noteOf('map', 'done', 'Map: ' + shortMap(r.id));
   }
   // what a look at the meso box says about the bag. mesoGot: the total has read since the bag opened, so a tooltip over
@@ -1859,7 +1936,7 @@ function mount(root, deps) {
       const shome = S.shopHome();
       if (quick ? shome && st.shopOpen : shome || st.ticks % (st.mapOk || (session.lastKillT && Date.now() - session.lastKillT < SHOP_QUIET_MS) ? SHOP_SEARCH_EVERY : SHOP_SEARCH_TOWN) === 0) {
         const sr = S.readShop(src, { search: !quick && (!shome || st.ticks % MESO_SEARCH_EVERY === 2) });
-        if (sr.ok) { GS().add(session, { t: Date.now(), shop: sr.value, shopOpen: true }); st.shopOpen = true; }
+        if (sr.ok) { GS().add(session, { t: Date.now(), shop: sr.value, shopOpen: true }); if (!st.shopOpen) found('shop', 'Reading the shop'); st.shopOpen = true; }
         else if (st.shopOpen && sr.reason === 'no shop') { st.shopOpen = false; GS().add(session, { t: Date.now(), shopOpen: false }); }
       }
     }
@@ -2293,9 +2370,9 @@ function mount(root, deps) {
     const bagNow = opening && !(opening.countedT != null && Date.now() - opening.countedT >= BAG_COUNTED_MS) ? opening : null;
     const pq = pqHere() || pqTop() ? pqDoing() : null;
     const h = lastHealth = health({ t: Date.now(), pq, app: !!app, waiting: !!st.waiting, sharing: st.sharing, stopped: !!st.stopped, hasSession: going(), noGame: !st.reads && (st.noLine || 0) >= NO_GAME_TICKS, exp: st.h.exp, level: st.h.level, levelNow: st.level,
-      size: st.h.size, counts: st.h.counts, potNone: st.potNone, potCount: st.potCount, slotsHidden: !!st.slotsHidden, killed: !!s && (s.gainExp > 0 || s.gainPct > 0), idle: !!s && GS().idleNow(s), timing: !!s && !GS().settled(s), cut: !!(s && s.cut && s.cut.n >= 3),
+      size: st.h.size, counts: st.h.counts, potNone: st.potNone, potCount: st.potCount, slotsHidden: !!st.slotsHidden, killed: !!s && (s.gainExp > 0 || s.gainPct > 0), idle: !!s && GS().idleNow(s), timing: !!s && !GS().settled(s), cut: !!(s && s.cut && s.cut.n >= 3), jump: s && s.meso && s.meso.jump && !linesLead() && !pq ? s.meso.jump : null,
       meso: { at: s && s.meso && s.meso.last ? s.meso.last.t : null, unclear: !!(st.mesoOpen && st.mesoUnclear && !st.mesoGot) },
-      loot: { on: lootOn, pictures: lootReady, started: !!(s && s.bag && s.bag.startT), rough: !!GS().CFG.ROUGH, lead: linesLead(), bagOpen: !!bagNow } });
+      loot: { on: lootOn, pictures: lootReady, started: !!(s && s.bag && s.bag.startT), lead: linesLead(), quiet: GS().linesQuiet(s), bagOpen: !!bagNow } });
     // the pill over the buttons goes by what the core numbers need (mesos only ever ask)
     const core = (pq ? ['exp', 'level'] : ['exp', 'level', 'potions']).map(k => h.checks[k].state);
     const ps = h.nudge.state === 'idle' ? 'idle' : core.includes('bad') ? 'bad' : core.every(x => x === 'ok') ? 'ok' : 'wait';
@@ -2327,38 +2404,65 @@ function mount(root, deps) {
       V.nudge.hidden = false; V.nudge.className = 'g-nudge bad';
       V.nudge.replaceChildren('This page needs a newer app. ', el('a', { href: deps.appDownload || RELEASES, target: '_blank', rel: 'noopener' }, 'Update the app'));
     }
-    // the pop out's light says it all in a colour and a few words, live only; a saved run being looked at is grey
-    const jump = s && s.meso && s.meso.jump;
-    const ask = !!jump && !linesLead() && !pq && !savedRun && h.nudge.state !== 'bad';   // a mesos jump to answer comes before anything amber (only while the bag counts: a trade can't move what the lines say)
-    const lamp = savedRun ? ['idle', 'Saved run'] : ask ? ['wait', 'Check your mesos'] : [h.nudge.state, short];
-    const tabs = savedRun || ask ? null : h.nudge.flip ? bagTabStates(s && s.bag) : open ? open.tabs : null;
-    // green says nothing but Bag counted and Timing your EXP: the dot alone (its words stay for screen readers and the hover)
-    // (and in a party quest, where it says what the reading is doing)
-    const timing = lamp[1] === 'Timing your EXP' || (!!pq && lamp[0] === 'ok'), quiet = lamp[0] === 'ok' && lamp[1] !== 'Bag counted' && !timing;
+    drawAsk();
+  }
+  // the pop out's light and the Needs you tab (spec 2026-12-16-needs-you), from the last health: after every reading, and every second for
+  // the waits (askNext). Live only; a saved run being looked at is grey and asks nothing
+  let askQ = null, askRun = null, askSays = '', askT = null;
+  function drawAsk(notNow) {
+    const h = lastHealth, s = session, now = Date.now();
+    if (!h) return;
+    const savedRun = !endView() && !!stripView();
+    // Not now lasts until the run is another one (the one that starts after it was pressed in no run is still this one)
+    if (notNow && !s) askRun = null;
+    if (s && askRun !== s.id) { if (askRun && askQ) askQ = { ...askQ, off: {} }; askRun = s.id; }
+    askQ = askNext(askQ, savedRun ? { asks: [] } : h, now, notNow);
+    const up = askQ.up, done = !!askQ.done;
+    clearTimeout(askT);
+    if (done) askT = setTimeout(() => guard('the Needs you tab', drawAsk), ASK_DONE - (now - askQ.done.t) + 20);
+    // the light: Needs you while the tab is up, but a flip or a look under way keeps its own words (busy)
+    const opening = lootOn && !savedRun ? GS().bagOpening(s) : null, bagNow = h.steady.bag && opening && !(opening.countedT != null && now - opening.countedT >= BAG_COUNTED_MS) ? opening : null;
+    const need = !!up && !up.busy, counted = !!bagNow && bagNow.countedT != null;
+    const lamp = savedRun ? ['idle', 'Saved run'] : need ? [up.state, 'Needs you'] : [h.steady.state, counted ? 'Bag counted' : h.steady.short];
+    const tabs = savedRun ? null : need ? up.kind === 'flip' ? bagTabStates(s && s.bag) : null : bagNow ? bagNow.tabs : null;
+    // the Bar is tight: its ask is in the line, and green says nothing there but Bag counted, Timing your EXP and what a party quest is doing
+    const timing = lamp[1] === 'Timing your EXP' || (!!(pqHere() || pqTop()) && lamp[0] === 'ok'), quiet = layout !== 'tile' && (need || (lamp[0] === 'ok' && !counted && !timing));
     // drawn again only when what it says changes: this runs on every frame, and the light is a live region
-    const lampKey = lamp.join() + (tabs ? tabs.map(x => x.tab + x.state).join() : '');
+    const lampKey = lamp.join() + quiet + (tabs ? tabs.map(x => x.tab + x.state).join() : '');
     if (SP.lampSays !== lampKey) {
       SP.lampSays = lampKey;
-      SP.lamp.className = 'g-lamp ' + lamp[0] + (quiet ? ' quiet' : ''); SP.lampT.textContent = lamp[1]; strip.dataset.lamp = lamp[0];
-      SP.lamp.title = quiet ? lamp[1] === 'Ready to grind' ? 'Ready to grind. Reads your game about every second' : 'Grinding. Reads your game about every second' : timing ? h.nudge.text : '';
+      SP.lamp.className = 'g-lamp ' + lamp[0] + (quiet ? ' quiet' : ''); put(SP.lampT, lamp[1]); strip.dataset.lamp = lamp[0];
+      SP.lamp.title = /^(Ready to grind|Grinding)$/.test(lamp[1]) ? lamp[1] + '. Reads your game about every second' : timing ? h.steady.text : '';
       SP.lampF.hidden = !tabs;
       SP.lampF.replaceChildren(...(tabs || []).map(({ tab, state }) => { const says = tab + (state === 'done' ? ': seen' : state === 'fix' ? ': scroll to its top and bottom' : ': not seen yet');
         return el('b', { class: state, title: says, 'aria-label': says }, el('i', { 'aria-hidden': 'true' }), el('span', {}, tab)); }));
     }
-    // the alert under the numbers is only for what needs a button: a mesos jump to answer, and Find my game again when it's stuck
-    const alertSays = (key, draw) => { if (SP.l3Says !== key) { SP.l3Says = key; draw(); } };
-    if (ask) {
-      SP.l3.hidden = false; SP.l3.className = 'g-l3 g-alert wait';
-      alertSays('jump ' + jump.amount, () => {
-        const out = el('button', { type: 'button', onclick: () => answerJump(true) }, 'Leave it out'), keep = el('button', { type: 'button', class: 'g-keep', onclick: () => answerJump(false) }, 'Keep it');
-        SP.l3.replaceChildren('Mesos ' + signed(jump.amount) + '. ' + (jump.amount > 0 ? 'Sold loot to someone?' : 'Bought something from someone?'),
-          el('span', { class: 'g-l3b' }, jump.amount > 0 ? [keep, out] : [out, keep]));
-      });
-      return;
-    }
-    SP.l3.hidden = savedRun || h.nudge.state !== 'bad';
-    SP.l3.className = 'g-l3 g-alert ' + h.nudge.state;
-    alertSays([h.nudge.state, h.nudge.text, h.stuck].join(), () => SP.l3.replaceChildren(h.nudge.text, h.stuck ? el('button', { type: 'button', onclick: () => refind() }, railIcon('reset'), ' Find my game again') : ''));
+    const free = !savedRun && !need && st.sharing && lamp[0] !== 'bad';
+    if (free !== foundOk) { foundOk = free; drawFound(); }
+    // the tab (a line on the Bar), redrawn only when what it says changes, so a button keeps its press; the window fits as it comes, changes and goes
+    const key = up ? [up.kind, up.state, up.title, up.why, up.find].join('|') : done ? 'done' : '';
+    if (key === askSays) return;
+    askSays = key;
+    const b = (words, go, cls) => el('button', { type: 'button', class: cls || '', onclick: go }, words);
+    SP.l3.className = 'g-l3 g-alert ' + (up ? up.state + (up.kind === 'jump' ? ' ask' : '') : 'done');
+    SP.l3.replaceChildren(...(up ? [el('b', {}, up.title), el('span', { class: 'g-why' }, up.why),
+      up.kind === 'jump' ? el('span', { class: 'g-l3b' }, ...(h.jump > 0 ? [0, 1] : [1, 0]).map(x => x ? b('Leave it out', () => answerJump(true)) : b('Keep it', () => answerJump(false), 'g-keep')))
+        : up.find ? b('Find my game again', () => refind()) : up.fixed ? null : b('Not now', () => drawAsk(up.kind), 'g-notnow')].filter(Boolean) : done ? [el('b', {}, 'Got it')] : []));
+    SP.l3.hidden = !key;
+    overlay.fit();
+  }
+
+  // a find, said by the light on Tile for a moment in the steady word's place (foundNext). All of one frame's are weighed together. Screen readers
+  // keep the steady word: the light is a live region, and this is hidden from them. Not over Needs you or a red light (foundOk)
+  let finds = [], foundW = null, foundT = null, foundOk = false;
+  function found(kind, words) { finds.push([kind, words]); if (finds.length === 1) setTimeout(() => guard('the light', drawFound), 0); }
+  function drawFound() {
+    const now = Date.now();
+    foundW = foundNext(foundW, finds, now); finds = [];
+    clearTimeout(foundT);
+    if (foundW && foundW.text) foundT = setTimeout(() => guard('the light', drawFound), FOUND_MS - (now - foundW.t) + 10);
+    const text = foundOk && foundW ? foundW.text : '';
+    put(SP.lampN, text); show(SP.lampN, !!text);
   }
 
   /* ----- the pop out panel ----- */
@@ -2758,6 +2862,7 @@ function mount(root, deps) {
     swapT = setTimeout(() => {
       strip.dataset.layout = layout; placeEl(); strip.classList.remove('g-swap'); store.set(KEY_LAYOUT, layout); syncOpen();
       if (endView()) render();   // Tile shows the last run in Run only, Bar always (endShown)
+      drawAsk();   // what Tile says in words, the Bar says in its line
       overlay.fit();
     }, 150);
   }
@@ -3126,7 +3231,7 @@ function mount(root, deps) {
   const ticker = setInterval(() => {
     if (!root.isConnected) { clearInterval(ticker); return; }
     closeDue(Date.now());
-    if (!strip.hidden) guard('the pop-out panel', () => { renderClocks(Date.now()); autoTab(); });
+    if (!strip.hidden) guard('the pop-out panel', () => { renderClocks(Date.now()); drawAsk(); autoTab(); });
   }, 1000);
 
   function renderPots(s) {
@@ -3440,11 +3545,14 @@ function mount(root, deps) {
     use: x => { session = x; if (x.lastKillT) x.lastKillT = Math.max(x.lastKillT, Date.now()); viewing = null; if (!session.eat) session.eat = eatCfg(); session.mode = lootOn ? 'loot' : 'track'; render(); },
     // a share stood in for (no frames, no checks; read: with every reading check passed, so the light gets past Looking for game), for a test whose run carried in with use() is being read, as a level up line needs
     // the minimap read as another map (what followMap does with a new read)
-    mapRead: id => { putMap(id); render(); },
+    mapRead: id => { newMap(id); render(); },
+    found: (kind, words) => found(kind, words),
     // the frames stood in as too slow to catch every pickup line (noteFrame works it out from the gaps)
     pickupSlow: on => { st.pickupSlow = !!on; render(); },
     sharing: (on, read) => { st.sharing = !!on; if (read) for (const k of ['exp', 'level', 'size', 'counts']) st.h[k].ok = Date.now(); render(); },
     // a reader stood in as missing for longer than the light waits (k: exp, level, size or counts), so the red light and its line come up
+    // what a full read found, stood in (potNone, slotsHidden), so the Needs you tab has something to ask
+    stand: o => { Object.assign(st, o); render(); },
     missing: k => { st.h[k].fail = Date.now() - STUCK_MS - 1000; render(); } };
   // what a Something off? report carries from this tab (index.html keeps it), and the pop out to draw beside the page
   const reporter = {
@@ -3480,5 +3588,5 @@ function mount(root, deps) {
   return reporter;
 }
 
-window.Grind = { mount, nextTab, perFmt, perLine, runRow, railIcon, RAIL_ICONS, pixelSvg, arrowed, fmtK, clock, health, potionTile, potionTiles, expPick, killsPerMin, fmtKills, shroomLine, elapsedSecs, lifetime, lootItem, eatLines, clockLine, swapSeen };
+window.Grind = { mount, nextTab, perFmt, perLine, runRow, railIcon, RAIL_ICONS, pixelSvg, arrowed, fmtK, clock, health, askNext, foundNext, pickupWords, potionTile, potionTiles, expPick, killsPerMin, fmtKills, shroomLine, elapsedSecs, lifetime, lootItem, eatLines, clockLine, swapSeen };
 })();

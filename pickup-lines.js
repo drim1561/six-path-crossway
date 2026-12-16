@@ -462,10 +462,10 @@
   // A name is read from its own ink: each game pixel's centre sampled from the frame (bilinear), white (min rgb over 170,
   // grey) with a dark outline pixel (max rgb under 150) among its 8 neighbours. The coverage ink above blurs a stretched
   // name's letters together; the centre sample keeps the 1 to 2 px gaps inside a word. NH rows, from one above the row's top.
-  const NH = 14, NAME_WHITE = 170, NAME_OK = 0.8, NAME_MARGIN = 0.06, X_OK = 0.7, REF_W = 36, NAME_GAP = 6;   // a gap wider than a space ends the name (scenery further left is not text)
-  const SPACE_GAPS = [4, 5], LETTER_GAPS = [1, 2], X_AT = [[15, 17], [19, 23], [24, 29]];   // x1, x10, x100: the x starts this far left of "earned."
-  const NAME_LINE = /^(.+) x\d+ earned\. \((\w+)\)$/;
-  function nameInk(img, row, white) {   // white: a lower floor for a labelled line from a soft recording (the templates tool only)
+  const NH = 14, NAME_WHITE = 170, NAME_OK = 0.75, NAME_GAP = 6;   // a gap wider than a space ends the name (scenery further left is not text)
+  const RIVAL = 0.25, AGREE = 0.75, AGREE_PX = 6, SPACE_GAPS = [4, 5];
+  const NAME_W = [95, 96];   // the widest a name is drawn, in pixels: "Overall Armor D..." is 95 and shows, "Emerald Earrings" is 97 and is cut
+  function nameInk(img, row) {
     const W = img.w, H = img.h, d = img.data, k = W / GW, top = rowTop(row) - 2, n = NH + 2, mn = [], mx = [];
     const px = (x, y, c) => d[((y < 0 ? 0 : y >= H ? H - 1 : y) * W + (x < 0 ? 0 : x >= W ? W - 1 : x)) * 4 + c];
     for (let j = 0; j < n; j++) {
@@ -484,116 +484,77 @@
     for (let y = 1; y <= NH; y++) {
       let s = '';
       for (let x = 0; x < GW; x++) {
-        const w = mn[y][x] > (white || NAME_WHITE) && mx[y][x] - mn[y][x] < 60;
+        const w = mn[y][x] > NAME_WHITE && mx[y][x] - mn[y][x] < 60;
         s += w && (dark(x - 1, y) || dark(x + 1, y) || dark(x, y - 1) || dark(x, y + 1) || dark(x - 1, y - 1) || dark(x + 1, y + 1) || dark(x - 1, y + 1) || dark(x + 1, y - 1)) ? '#' : '.';
       }
       out.push(s);
     }
     return out;
   }
-  const colOn = (b, x) => { for (let y = 1; y < 13; y++) if (b[y] && b[y][x]) return true; return false; };
-  function nameGroups(b, e) {   // [start, width] of each run of inked columns left of e
-    const g = []; let s = -1;
-    for (let x = 0; x <= e; x++) { const on = x < e && colOn(b, x); if (on && s < 0) s = x; if (!on && s >= 0) { g.push([s, x - s]); s = -1; } }
-    return g;
-  }
-  function nameWords(g) {   // groups closer than a space (4 px) are one word
-    const w = [];
-    for (const q of g) { const l = w[w.length - 1], p = l && l[l.length - 1]; if (p && q[0] - (p[0] + p[1]) < SPACE_GAPS[0]) l.push(q); else w.push([q]); }
-    return w;
-  }
   function diceAt(A, B, ax, ay, bx, by, w, h) {
     let i = 0, a = 0, b = 0;
     for (let y = 0; y < h; y++) { const ra = A[ay + y], rb = B[by + y]; for (let x = 0; x < w; x++) { const p = ra && ra[ax + x] || 0, q = rb && rb[bx + x] || 0; a += p; b += q; i += p & q; } }
     return a + b ? 2 * i / (a + b) : 0;
   }
-  const cutCols = (b, s, w) => b.map(r => r.slice(s, s + w));
-  // the stretch can round a line a pixel or two up or down: line it up with the reference "earned." at its tab spot
-  function lineUp(raw, ex, ref) {
+  // the stretch can round a line a pixel or two up or down: line it up with "earned." at its tab spot
+  function lineUp(raw, ex) {
+    const ref = Array.from({ length: NH }, () => new Uint8Array(36)); for (const [x, y] of drawn('earned.').px) if (x - T.font.e.x < 36) ref[y][x - T.font.e.x] = 1;
     let best = -1, dy0 = 0;
-    for (let dy = -2; dy <= 2; dy++) { const s = diceAt(ref, raw, 0, 1, ex, 1 + dy, REF_W, 12); if (s > best) { best = s; dy0 = dy; } }
+    for (let dy = -2; dy <= 2; dy++) { const s = diceAt(ref, raw, 0, 1, ex, 1 + dy, 36, 12); if (s > best) { best = s; dy0 = dy; } }
     const o = []; for (let y = 0; y < NH; y++) o.push(raw[y + dy0] || new Uint8Array(GW));
     return o;
   }
-  // letters from labelled item lines ({ ink: nameInk, text: "Red Potion x1 earned. (Use)" }): a word gives its letters only
-  // when it splits into exactly one group per character (so letters that touch never teach a wrong shape); the x of "x1"
-  // comes from every line. touch: ['ry'] on a line names letter pairs the game draws touching (the y tucks under the r of
-  // Fairy's); the pair is learned as one shape under its two letter key. Up to 8 shapes per character. 'earned.' is the reference that lines rows up.
-  function learnLetters(lines) {
-    const L = {}; let ref = null;
-    const add = (ch, g) => { const v = L[ch] || (L[ch] = []); if (v.length < 8 && !v.some(t => t[0].length === g[0].length && diceAt(t, g, 0, 0, 0, 0, g[0].length, NH) > 0.95)) v.push(g); };
-    for (const l of lines) {
-      const m = NAME_LINE.exec(l.text || ''); if (!m || !TAB_AT[m[2]]) continue;
-      const ex = TAB_AT[m[2]], raw = inkOf(l.ink);
-      if (!ref) ref = cutCols(raw, ex, REF_W);
-      const b = lineUp(raw, ex, ref), W = nameWords(nameGroups(b, ex - 2)), nw = m[1].split(' ');
-      if (W.length - 1 === nw.length) nw.forEach((w, i) => { const tk = []; for (let j = 0; j < w.length; j++) { if ((l.touch || []).includes(w.slice(j, j + 2))) { tk.push(w.slice(j, j + 2)); j++; } else tk.push(w[j]); }
-        if (W[i].length === tk.length) tk.forEach((ch, j) => add(ch, cutCols(b, W[i][j][0], W[i][j][1]))); });
-      const xw = W[W.length - 1]; if (xw && xw.length >= 2 && xw[0][1] <= 7) add('x', cutCols(b, xw[0][0], xw[0][1]));
+  // a text in the game's font (T.font, Arial 12 px as Windows draws it without smoothing): its pixels from the pen, and its
+  // width; null when a letter isn't in the font
+  function drawn(text) {
+    const px = []; let w = 0;
+    for (const ch of text) {
+      const g = T.font[ch]; if (!g) return null;
+      if (!g.px) { g.px = []; g.rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === '#') g.px.push([x + g.x, y]); }); }
+      for (const [x, y] of g.px) px.push([x + w, y]);
+      w += g.a;
     }
-    if (ref) L['earned.'] = [ref];
-    const out = {}; for (const k in L) out[k] = L[k].map(g => g.map(r => Array.from(r, v => v ? '#' : '.').join('')));
+    return { px, w };
+  }
+  // the name as the game shows it: whole, or its first letters and "..." when it is too wide (both, near the limit)
+  let FORMS = new Map();
+  function formsOf(name) {
+    let out = FORMS.get(name); if (out) return out;
+    const wide = t => (drawn(t) || { w: 1e9 }).w, show = new Set(), w = wide(name);
+    if (w <= NAME_W[1]) show.add(name);
+    if (w > NAME_W[0] && w < 1e9) for (const most of NAME_W) { let n = name.length - 1; while (n && wide(name.slice(0, n) + '...') > most) n--; show.add(name.slice(0, n).trim() + '...'); }
+    FORMS.set(name, out = [...show].map(drawn));
     return out;
   }
-  const LETTER_MASKS = new WeakMap();
-  function lettersMask(letters) {
-    let m = LETTER_MASKS.get(letters);
-    if (!m) { m = {}; for (const k in letters) m[k] = letters[k].map(inkOf); LETTER_MASKS.set(letters, m); }
-    return m;
-  }
-  function xAt(b, ex, xs) {
-    for (const [lo, hi] of X_AT) {
-      let best = 0, at = -1;
-      for (const t of xs) for (let o = lo; o <= hi; o++) { const x = ex - o, s = diceAt(t, b, 0, 0, x, 0, t[0].length, NH); if (s > best + 1e-9) { best = s; at = x; } }
-      if (best >= X_OK) return at;
-    }
-    return -1;
-  }
-  // the name as it could show: whole, or cut to its first n letters and "..."
-  function formsOf(name) { const f = [name]; for (let n = 3; n < name.length; n++) { const p = name.slice(0, n); if (!p.endsWith(' ')) f.push(p + '...'); } return f; }
-  // draw s from its letters right to left, ending a space before the x, each letter at the spot (1 or 2 px after the next,
-  // 4 or 5 after a space) where it best fits the ink; then the Dice overlap of the drawing and the ink, from the name's
-  // first ink (so a candidate that is only the end of the name leaves ink unexplained) to the x. -1 when a letter is unknown.
-  // A name with a learned touching pair is drawn both ways (letters apart, pair as one shape) and the better one counts.
-  function placeName(b, s, xpos, L, left, pairs) {
-    if (pairs === undefined) { const one = placeName(b, s, xpos, L, left, false); for (let i = 1; i < s.length; i++) if (L[s[i - 1] + s[i]]) return Math.max(one, placeName(b, s, xpos, L, left, true)); return one; }
-    const P = b.map(r => new Uint8Array(r.length)); let next = xpos, gaps = SPACE_GAPS, first = xpos;
-    for (let i = s.length - 1; i >= 0; i--) {
-      const ch = s[i]; if (ch === ' ') { gaps = SPACE_GAPS; continue; }
-      const pr = pairs && i > 0 && L[s[i - 1] + ch], vs = pr || L[ch]; if (!vs) return -1; if (pr) i--;   // a touching pair is one shape
-      let best = -1e9, bs = 0, bv = null;
-      for (const v of vs) for (const g of gaps) {
-        const w = v[0].length, st = next - g - w; if (st < 0) continue;
-        let sc = 0; for (let y = 0; y < NH; y++) { const vr = v[y], br = b[y]; for (let x = 0; x < w; x++) if (vr[x]) sc += br[st + x] ? 1 : -1; }
-        if (sc > best) { best = sc; bs = st; bv = v; }
-      }
-      if (!bv) return -1;
-      for (let y = 0; y < NH; y++) for (let x = 0; x < bv[0].length; x++) if (bv[y][x]) P[y][bs + x] = 1;
-      next = bs; first = bs; gaps = LETTER_GAPS;
-    }
-    const a = Math.max(0, Math.min(first - 6, left)), e = xpos - 3; let i = 0, p = 0, q = 0;
-    for (let y = 0; y < NH; y++) for (let x = a; x < e; x++) { p += P[y][x]; q += b[y][x]; i += P[y][x] & b[y][x]; }
-    return p + q ? 2 * i / (p + q) : 0;
-  }
-  // The item an item line names, out of the names it could be (the map's drops, what the bag has shown), or null. Every
-  // candidate is drawn from the letter templates; the best must score NAME_OK and beat the next by NAME_MARGIN (the digit
-  // reader's margins). A candidate with a letter no template has is drawn only in its cut off forms that skip that letter,
-  // so it can name a cut line ("Medicine With...") but a whole one scores low and stays null.
-  function nameOf(img, row, candidates, letters) {
-    letters = letters || T.letters; if (!letters || !candidates || !candidates.length) return null;
-    const L = lettersMask(letters), ref = L['earned.'] && L['earned.'][0]; if (!ref || !L.x) return null;
+  // The item an item line names, out of the names it could be, or null. Each is drawn in the game's font at the spot it must
+  // have: it ends a space before the "x", which sits by the number of digits. The best drawing must cover the ink (Dice, from
+  // the line's first ink, so a name that is only the end of the line leaves ink unexplained), and against every other name
+  // that comes close, the pixels where the two drawings differ must side with it: two names that are drawn alike
+  // ("Return Scroll to...") are never told apart, so neither is named.
+  function nameOf(img, row, candidates) {
+    if (!T.font || !candidates || !candidates.length) return null;
     const t = tabOf(rowInk(toGame(img).white, row)); if (!t) return null;
-    const ex = TAB_AT[t.tab], raw = inkOf(nameInk(img, row)), b = lineUp(raw, ex, ref), xpos = xAt(b, ex, L.x); if (xpos < 0) return null;
-    const on = x => b.some(r => r[x]);
-    let edge = xpos - 3; while (edge > 0 && !on(edge - 1)) edge--;   // the name's right end
-    let left = edge, gap = 0; for (let x = edge - 1; x >= 0 && gap <= NAME_GAP; x--) { if (on(x)) { left = x; gap = 0; } else gap++; }
-    const out = [];
-    for (const c of new Set(candidates)) {
-      let best = -1; for (const f of formsOf(c)) { const d = placeName(b, f, xpos, L, left); if (d > best) best = d; }
-      if (best >= 0) out.push({ c, d: best });
+    const ex = TAB_AT[t.tab], b = lineUp(inkOf(nameInk(img, row)), ex), sum = new Uint16Array(GW + 1), all = [];
+    for (let x = 0; x < GW; x++) { let n = 0; for (let y = 0; y < NH; y++) n += b[y][x]; sum[x + 1] = sum[x] + n; }
+    for (const n of ['1', '10', '100']) {
+      const end = ex - T.font.e.x - drawn(' x' + n + ' ').w;   // the pen after the name
+      let left = end - 1, gap = 0; for (let x = end - 1; x >= 0 && gap <= NAME_GAP; x--) { if (sum[x + 1] > sum[x]) { left = x; gap = 0; } else gap++; }
+      for (const c of new Set(candidates)) for (const f of formsOf(c)) for (const at of [end - f.w, end - f.w - 1, end - f.w + 1]) {
+        let i = 0; for (const [x, y] of f.px) i += b[y][at + x] || 0;
+        const d = 2 * i / (f.px.length + sum[end + 1] - sum[Math.max(0, Math.min(at - NAME_GAP, left))]);
+        if (d > NAME_OK - RIVAL) all.push({ c, d, at, px: f.px });
+      }
     }
-    out.sort((a, b) => b.d - a.d); const [a, s] = out;
-    return a && a.d >= NAME_OK && (!s || a.d - s.d >= NAME_MARGIN) ? a.c : null;
+    all.sort((p, q) => q.d - p.d); const a = all[0]; if (!a || a.d < NAME_OK) return null;
+    const keys = o => new Set(o.px.map(([x, y]) => (x + o.at) * NH + y)), mine = keys(a), ink = k => b[k % NH][Math.floor(k / NH)];
+    for (const r of all) {
+      if (r.c === a.c || r.d < a.d - RIVAL) continue;
+      const his = keys(r); let yes = 0, no = 0;
+      for (const k of mine) if (!his.has(k)) { if (ink(k)) yes++; else no++; }
+      for (const k of his) if (!mine.has(k)) { if (ink(k)) no++; else yes++; }
+      if (yes - no < AGREE_PX || yes < AGREE * (yes + no)) return null;
+    }
+    return a.c;
   }
 
   // ---- the chat window: "[05:45] Zelya's Magic Box x1 has been lost. (Use)" ----
@@ -697,11 +658,12 @@
     for (const n of names) if (!all.has(chatKey(n))) all.set(chatKey(n), n);
     if (all.has(key)) return all.get(key);
     if (key.replace(/\?/g, '').length * 3 < key.length * 2) return null;
-    const fits = (one, enough) => { const re = new RegExp('^' + [...key].map(c => c === '?' ? '.{1,2}' : one(c)).join('') + '$'); 
+    const fits = (one, enough, most = 2) => { const re = new RegExp('^' + [...key].map(c => c === '?' ? '.{1,' + most + '}' : one(c)).join('') + '$'); 
       const found = [...all.keys()].map(k => [k, re.exec(k)]).filter(([k, m]) => m && enough(k)).map(([k, m]) => [k, m.slice(1).filter(Boolean).length]), least = Math.min(...found.map(x => x[1]));
       return found.filter(x => x[1] === least).map(x => x[0]); };
     let hits = fits(esc, k => key.replace(/\?/g, '').length * 3 >= k.length * 2);
-    if (!hits.length && taught) hits = fits(c => '(?:' + esc(c) + '|([^' + esc(taught) + ']))', k => [...k].filter(c => taught.includes(c)).length * 3 >= k.length * 2);
+    // last, a ? over three letters that run together (GlovesMagic?ackBcroll, 2026-12-15: Att)
+    for (const most of [2, 3]) if (!hits.length && taught) hits = fits(c => '(?:' + esc(c) + '|([^' + esc(taught) + ']))', k => [...k].filter(c => taught.includes(c)).length * 3 >= k.length * 2, most);
     return hits.length === 1 ? all.get(hits[0]) : null;
   }
   // The box lines among chatLines' lines; boxes: [{ id, name }] (grind.json pq). { box: id, kind: earned or lost, stamp, y }.
@@ -738,7 +700,7 @@
     return top;
   }
 
-  function setTemplates(t) {
+  function setTemplates(t) { FORMS = new Map();
     T = { words: {}, glyphs: {}, ...t }; for (const k in T.words) delete T.words[k].mask;
     for (const set of [T.glyphs, T.expGlyphs || {}, (T.chat && T.chat.letters) || {}]) for (const k in set) for (const g of set[k]) delete g.mask;
     T.expAll = mergeGlyphs(T.glyphs, T.expGlyphs);
@@ -759,5 +721,5 @@
     return { words: want.map((t, i) => ({ text: t, x: spans[i][0], w: spans[i][1] - spans[i][0] + 1, rows: ink.map(r => Array.from(r.slice(spans[i][0], spans[i][1] + 1), v => v ? '#' : '.').join('')) })) };
   }
 
-  root.PickupLines = { chatName, mesosOn: () => T.mesosGate !== false, stripArea, toGame, rowsOf, readRows, setTemplates, wordsOf, births, createTracker, learnDigits, readMesosInk, mesosInk, readMesos, readExp, readExpInk, expInk, expFaint, learnExpDigits, mergeGlyphs, readItem, matchName, nameInk, learnLetters, nameOf, chatArea, chatLines, chatBoxes, chatKey, readChat, readChatFrame, MESOS_GATE, ROWS, GW, GH, _slide: slide, _tpl: () => T, _rowInk: rowInk, _readItemInk: readItemInk, _itemGroups: (rows) => itemGroups(inkOf(rows)), _xRegion: (rows, d0) => xRegion(inkOf(rows), d0), _dice: dice, _groupsOf: groupsOf };
+  root.PickupLines = { chatName, mesosOn: () => T.mesosGate !== false, stripArea, toGame, rowsOf, readRows, setTemplates, wordsOf, births, createTracker, learnDigits, readMesosInk, mesosInk, readMesos, readExp, readExpInk, expInk, expFaint, learnExpDigits, mergeGlyphs, readItem, matchName, nameInk, nameOf, chatArea, chatLines, chatBoxes, chatKey, readChat, readChatFrame, MESOS_GATE, ROWS, GW, GH, _slide: slide, _tpl: () => T, _rowInk: rowInk, _readItemInk: readItemInk, _itemGroups: (rows) => itemGroups(inkOf(rows)), _xRegion: (rows, d0) => xRegion(inkOf(rows), d0), _dice: dice, _groupsOf: groupsOf };
 })(typeof window !== 'undefined' ? window : globalThis);
