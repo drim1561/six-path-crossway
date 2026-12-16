@@ -562,10 +562,10 @@
   // aligned behind a "[hh:mm]" stamp, grey for the game's own lines. Every glyph is its own run of inked columns, so a line
   // is read glyph by glyph against letters learned from labelled lines (tools/make-chat-letters.js, T.chat.letters) and comes
   // out without its spaces ("[05:15]Zelya'sMagicBoxx1earned.(Use)"). A glyph no letter fits reads as ?.
-  // shortcut: the letters come from two 1440p recordings (a 2x and a 1.875 client). A copy shrunk to 1.5 (1080p) reads nothing,
-  // the time stamps must be on, and no line showed a capital C. Teach more lines (chat-truth.json) when a recording at
+  // shortcut: the letters come from two 1440p recordings (a 2x and a 1.875 client). A copy shrunk to 1.5 (1080p) reads, a real one was never
+  // tried, the time stamps must be on, and no line showed a capital C. Teach more lines (chat-truth.json) when a recording at
   // another size or with those comes in.
-  const CH = 14, CH_PITCH = 16, CH_OK = 0.8, CH_END = 12, CH_BRIGHT = 130;
+  const CH = 14, CH_PITCH = 16, CH_OK = 0.8, CH_END = 12;
   // where the chat window can be, in frame pixels, for a client tall game pixels high (768, or 720 on the Ideal UI Size). The
   // window sits above the status bar's left end; the box is wide, the stamps are searched for inside it. k frame pixels to a
   // game pixel down, kx across (a 768 high client is 1366 wide, so 2560 / 1366, not 1.875: a quarter pixel off by the end of
@@ -574,11 +574,16 @@
     const k = h / tall, kx = w / Math.ceil(w / k - 0.01), gx = Math.ceil(w * 0.15 / kx) * kx, gy = Math.ceil(h * 0.68 / k) * k, x = Math.floor(gx), y = Math.floor(gy);
     return { x, y, w: Math.round(w * 0.5), h: Math.round(h * 0.25), k, kx, ox: gx - x, oy: gy - y };
   }
+  // how bright a stroke has to be. At a whole stretch (2x) the grey keeps its 187, and 130 keeps a white name tag behind the
+  // window out (at 110 it leaks in). At 1.875 strokes smear, down to 133 when the picture isn't sharpened on its way to the
+  // screen, and that can change within a day (report 2026-12-16 17:57): 90 to 115 read its box line, and the sharpened
+  // recordings read the same from 90 to 130
+  const chatBright = k => Number.isInteger(k) ? 130 : 100;
   // game scale ink of an image whose top left is on the game's pixel grid (k frame pixels to a game pixel; chatArea's kx, ox
   // and oy on the image when it isn't quite), each game pixel's centre sampled: the grey of the game's own lines (other players' white, pink and orange chat and the yellow
   // notices stay out), or with any, every bright colour (the letters tool learns from notices and stamps too)
   function chatInk(img, k, any) {
-    const kx = img.kx || k, ox = img.ox || 0, oy = img.oy || 0, W = Math.floor((img.w - ox) / kx), H = Math.floor((img.h - oy) / k), d = img.data, iw = img.w, out = [];
+    const kx = img.kx || k, ox = img.ox || 0, oy = img.oy || 0, W = Math.floor((img.w - ox) / kx), H = Math.floor((img.h - oy) / k), d = img.data, iw = img.w, out = [], bright = any ? 130 : chatBright(k);
     for (let y = 0; y < H; y++) {
       const r = new Uint8Array(W), fy = oy + (y + 0.5) * k - 0.5, y0 = Math.floor(fy), y1 = Math.min(img.h - 1, y0 + 1), ay = fy - y0;
       for (let x = 0; x < W; x++) {
@@ -587,7 +592,7 @@
           const v = (d[(y0 * iw + x0) * 4 + c] * (1 - ax) + d[(y0 * iw + x1) * 4 + c] * ax) * (1 - ay) + (d[(y1 * iw + x0) * 4 + c] * (1 - ax) + d[(y1 * iw + x1) * 4 + c] * ax) * ay;
           if (v < lo) lo = v; if (v > hi) hi = v;
         }
-        r[x] = (any ? hi > CH_BRIGHT : lo > CH_BRIGHT && hi - lo < 50) ? (hi < 235 ? 1 : 2) : 0;
+        r[x] = (any ? hi > bright : lo > bright && hi - lo < 50) ? (hi < 235 ? 1 : 2) : 0;
       }
       out.push(r);
     }
@@ -630,7 +635,6 @@
     for (const c in L) for (const t of L[c]) { if (Math.abs(t.w - g.w) > 1) continue; const s = dice(t, g); if (s > best) { best = s; ch = c; } }
     return best >= CH_OK ? ch : '?';
   }
-  // CH_BRIGHT 130: at 110 a white name tag behind the window leaks into the lines, at 150 a 1.875 copy loses its strokes
   const CHAT_LINE = /^\[([\d?]{2}:[\d?]{2})\](.+)x(\d+)(earned|hasbeenlost)\.\((\w+)\)$/;
   // every stamped line, top to bottom: { y, text, groups } and for an item line { stamp, name, qty, kind: earned or lost, tab }
   // (name without spaces, as read). any: see chatInk.

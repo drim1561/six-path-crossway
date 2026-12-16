@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-16g",
-  "note": "Find any item from Home to see its price and which monsters drop it, and Home has a tidier look",
+  "version": "2026-12-16h",
+  "note": "Party quest boxes count again when the game draws its chat a little dimmer",
   "past": [
+    {
+      "version": "2026-12-16g",
+      "note": "Find any item from Home to see its price and which monsters drop it, and Home has a tidier look"
+    },
     {
       "version": "2026-12-16f",
       "note": "Needs you slides out beside the panel, more pickups show by name, and scrolling no longer jumps"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-15c",
       "note": "Tall maps like The Dimlit Path are read at any scroll, and the party quest panel says more about your pace and boxes"
-    },
-    {
-      "version": "2026-12-15b",
-      "note": "The party quests tab: your PQs, their pace and the boxes you opened, counted once each"
     }
   ]
 }
