@@ -1443,6 +1443,12 @@ function expire(s, t) {
 }
 function endAt(s) {
   s.over = s.tLast = s.lastKillT; s.activeMs = s.expTo; s.pqT = null;
+  // deaths after that kill (s.late) come after the end: what they took goes back
+  for (const d of s.late || []) {
+    s.gainExp -= d.exp; s.gainPct -= d.pct; s.deaths--; s.lostExp += d.exp; s.lostPct += d.pct;
+    if (s.minutes[d.m]) { s.minutes[d.m].exp -= d.exp; s.minutes[d.m].pct -= d.pct; }
+  }
+  s.late = [];
   s.minutes.length = Math.min(s.minutes.length, minuteOf(s, s.over) + 1);
 }
 // a session is kept once it has a minute of grinding (a quest turned in or one stray kill is none)
@@ -1521,11 +1527,11 @@ function add(s, r) {
           const gap = Math.max(0, s.activeMs - s.expTo);
           if (gap <= CFG.idleMs) { s.grindMs += gap; creditGrind(s, t, gap); s.freeLast = 0; } else s.expFree += (s.freeLast = Math.max(0, e.dExp));
         }
-        s.expTo = s.activeMs; s.lastKillT = t; { const tw = townIn(s); if (tw.open != null) { tw.ms += Math.max(0, s.activeMs - tw.open); tw.trips++; tw.open = null; } } }
+        s.expTo = s.activeMs; s.lastKillT = t; s.late = []; { const tw = townIn(s); if (tw.open != null) { tw.ms += Math.max(0, s.activeMs - tw.open); tw.trips++; tw.open = null; } } }
       if (e.dExp) { b.exp += e.dExp; b.pct += e.dPct; b.idle = false; }
       if (e.dExp > 0) { creditMap(s, e.dExp); const h = hereOf(s); if (h !== NO_MAP) b.map = +h; }   // the minute keeps where its EXP came from
       if (e.dExp > 0 && r.here != null && !(s.used || (s.used = [])).includes(String(r.here))) s.used.push(String(r.here));
-      if (e.died) b.died = true;
+      if (e.died) { b.died = true; (s.late = s.late || []).push({ m: b.m, exp: e.dExp, pct: e.dPct }); }
     }
   }
   if (r.counts) takeCounts(s, t, r.counts, r.held);   // a reading without counts (mesos only) leaves the slots alone

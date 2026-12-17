@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-17e",
-  "note": "Your saved runs load once, so the page uses far less data while you grind",
+  "version": "2026-12-17f",
+  "note": "Mesos and loot count when the game plays in a small window, and a death after your last kill no longer sinks the run",
   "past": [
+    {
+      "version": "2026-12-17e",
+      "note": "Your saved runs load once, so the page uses far less data while you grind"
+    },
     {
       "version": "2026-12-17d",
       "note": "Picked up can show all your runs by map, and where each item came from"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-16f",
       "note": "Needs you slides out beside the panel, more pickups show by name, and scrolling no longer jumps"
-    },
-    {
-      "version": "2026-12-16e",
-      "note": "The Overlay stays smoother while you drag it or type in it"
     }
   ]
 }

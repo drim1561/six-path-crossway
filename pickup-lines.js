@@ -13,7 +13,8 @@
   // s (optional) is the HUD stretch grind.js measured: a 1280x720 client (and UI Size Ideal) lays the lines out the same in
   // its own pixels, so on the same screen they are drawn bigger (2x at 1440 high, not 1.875x; s reads 1.966 there)
   function stripArea(w, h, s) {
-    const k = s && Math.abs(s - h / 720) < Math.abs(s - h / 768) ? h / 720 : h / 768;
+    // a window at its own size is 1, whatever its title bar adds to h (screen.js textK has the same rule)
+    const k = s > 0.96 && s < 1.08 ? 1 : s && Math.abs(s - h / 720) < Math.abs(s - h / 768) ? h / 720 : h / 768;
     return { x: Math.round(w - STRIP_W * k), y: Math.round(h - STRIP_ABOVE * k), w: Math.round(STRIP_W * k), h: Math.round(GH * k) };
   }
 
