@@ -1059,7 +1059,7 @@ function mount(root, deps) {
     if (sending && sending.id === id) landsDeleted.add(id);
     if (!waiting.size) { failNote = null; clearTimeout(nextT); nextT = null; }
     const gone = () => { jset(KEY_LOCAL, jget(KEY_LOCAL, []).filter(r => r.id !== id)); viewing = null; if (ended && ended.id === id) { ended = null; store.set(KEY_LAST, ''); } V.del.replaceChildren(delButton()); render(); listSessions(); setStatus('Deleted that session.'); };
-    (signedIn() ? api.deleteGrind(id) : Promise.resolve()).then(gone, e => { landsDeleted.delete(id); setStatus("Couldn't delete it (" + e.message + ').'); });
+    (signedIn() ? dropSaved(id) : Promise.resolve()).then(gone, e => { landsDeleted.delete(id); setStatus("Couldn't delete it (" + e.message + ').'); });
   }
   // Count my loot: one switch (remembered on this device), the bag's three tabs as checks under it while it's on, and
   // the session's result card at the top of Session details in both modes (the loot list only when it's on)
@@ -2044,8 +2044,9 @@ function mount(root, deps) {
     api.saveGrind(bare).then(() => {
       if (window.track && row.exp > 0 && !(window.__acctSeen = window.__acctSeen || new Set()).has(id)) { window.__acctSeen.add(id); window.track('session_saved', { active_min: Math.round(row.active_min / 10) * 10 }); }
       busy = false; sending = null; lastOk = Date.now(); failNote = null;
+      if (acct.uid === owner) landed.set(id, bare);
       if (!waiting.has(id)) jset(KEY_LOCAL, jget(KEY_LOCAL, []).filter(x => x.id !== id));
-      if (landsDeleted.delete(id)) api.deleteGrind(id).catch(er => setStatus("Couldn't delete it (" + er.message + ').')).then(listSessions);
+      if (landsDeleted.delete(id)) dropSaved(id).catch(er => setStatus("Couldn't delete it (" + er.message + ').')).then(() => listSessions());
       else listSessions();
       send();
       if (settled) settled();
@@ -2160,7 +2161,7 @@ function mount(root, deps) {
     const id = session.id;
     forgetRow(id);
     session = null; store.set(KEY_OPEN, '');
-    if (signedIn()) api.deleteGrind(id).catch(() => { /* a short junk run stays in the list */ }).then(listSessions); else listSessions();
+    if (signedIn()) dropSaved(id).catch(() => { /* a short junk run stays in the list */ }).then(() => listSessions()); else listSessions();
     setStatus('Party quest. No run here, the next one starts with your first EXP after it.');
   }
   /* ----- the share. In the app it's Start: the app finds the game window itself (beforeStart), and the overlay opens with
@@ -3736,11 +3737,28 @@ function mount(root, deps) {
   }
 
   /* ----- saved sessions, and all time from them ----- */
-  function listSessions() {
+  // The account's runs are downloaded once per player, not after every save (500 of them with their minutes is megabytes a minute).
+  // landed: what this page saved (the row) or deleted (null) since it asked, laid over that list
+  const landed = new Map(), STALE_MS = 30 * 60000;
+  let acct = { uid: null, at: 0, rows: null };
+  const dropSaved = id => api.deleteGrind(id).then(() => { landed.set(id, null); });
+  function accountRuns(again) {
+    const uid = me();
+    if (again || !acct.rows || acct.uid !== uid) {
+      landed.clear();
+      const ask = acct = { uid, at: Date.now(), rows: api.listGrind() };
+      ask.rows.catch(() => { if (acct === ask) acct.rows = null; });   // it failed: asked again next time
+    }
+    return acct.rows.then(rows => {
+      const was = new Map(rows.map(r => [r.id, r]));
+      return [...landed].filter(([, r]) => r).map(([id, r]) => Object.assign({}, was.get(id), r)).concat(rows.filter(r => !landed.has(r.id)));
+    });
+  }
+  function listSessions(again) {
     // signed in: the account's sessions plus any the account didn't take yet, which are kept on this device
     // a kept run with an owner is one the account didn't take, so it is newer than the account's copy
     const local = mineKept();
-    const got = signedIn() ? api.listGrind().catch(() => []).then(rows => rows.map(r => local.find(l => l.owner && l.id === r.id) || r)
+    const got = signedIn() ? accountRuns(again).catch(() => []).then(rows => rows.map(r => local.find(l => l.owner && l.id === r.id) || r)
       .concat(local.filter(l => !rows.some(r => r.id === l.id)))) : Promise.resolve(local);
     const mine = signedIn() && claims.on ? api.listClaims().catch(() => []) : Promise.resolve([]);
     return Promise.all([got, mine]).then(([rows, cl]) => {
@@ -3871,12 +3889,14 @@ function mount(root, deps) {
   // a run or share is on: the update line's small print says the run carries on after Reload (update-line.js)
   reporter.busy = () => !!(st.sharing || going());
   reporter.listed = firstList;   // the first listing of runs: until it lands, Home doesn't say there is no record
-  reporter.refresh = () => { showLast(); resend(); return listSessions(); };
+  // the page calls this on every sign in event, coming back to the tab too: the same player's list is asked for again after half an hour
+  // (a run saved on another PC)
+  reporter.refresh = again => { showLast(); resend(); return listSessions(again || Date.now() - acct.at > STALE_MS); };
   // the header's Sign out: the run you were looking at and this player's kept runs leave the page with them; a run still
   // going stays. Nothing is deleted: their kept runs stay hidden and are sent when they sign in again
   reporter.character = renderSecHome;   // Home's character changed
   reporter.signedOut = () => { viewing = null; if (ended) goSec('home'); ended = null; render(); };
-  window.Grind.debug.refresh = reporter.refresh;
+  window.Grind.debug.refresh = () => reporter.refresh(true);
   window.Grind.debug.report = reporter.report;
   return reporter;
 }

@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-17d",
-  "note": "Picked up can show all your runs by map, and where each item came from",
+  "version": "2026-12-17e",
+  "note": "Your saved runs load once, so the page uses far less data while you grind",
   "past": [
+    {
+      "version": "2026-12-17d",
+      "note": "Picked up can show all your runs by map, and where each item came from"
+    },
     {
       "version": "2026-12-17c",
       "note": "Fixed who drops some scrolls, stars and gear, and prices are fresh from Cozy Markets"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-16e",
       "note": "The Overlay stays smoother while you drag it or type in it"
-    },
-    {
-      "version": "2026-12-16d",
-      "note": "Your character card follows who you play: switch in game and Home and the panel switch too"
     }
   ]
 }
