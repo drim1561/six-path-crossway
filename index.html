@@ -746,7 +746,7 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #ga-win .ga-line .g-glead { display: contents; }
 #ga-win .ga-line .g-gleadrow { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 0 6px; }
 #ga-win .ga-line .g-gleadrow .g-gbig { grid-row: 1; }
-#ga-win .ga-line .g-gleadrow .g-fresh { grid-row: 1; grid-column: 2; }
+#ga-win .ga-line .g-gleadrow .g-nrun { grid-row: 1; grid-column: 2; }
 #ga-win .ga-line .g-gleadrow .g-glbl, #ga-win .ga-line .g-gclock { grid-column: 1 / -1; }
 #ga-win .ga-endnums .g-gleadrow { flex-direction: column; align-items: flex-start; }
 #ga-win .ga-line .g-gsmall { display: none !important; }
@@ -1753,13 +1753,20 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-k-exp { grid-area: exp; min-width: 0; }
 .g-kh { display: flex; align-items: baseline; gap: .5em; white-space: nowrap; }
 .g-kh .g-kl { font-family: var(--font-title); font-size: .8125em; font-weight: 400; line-height: 1.3; color: var(--muted); }
-/* Start fresh (2026-11-21): a little refresh icon beside EXP an hour's label, on the page and in the pop-out, quiet until the
-   mouse is on it like the pop-out's other icons */
-.g-fresh { flex: none; align-self: center; display: inline-grid; place-items: center; margin: -.2em 0; padding: .2em; border: 0; border-radius: 50%; background: none; color: var(--muted); line-height: 1; cursor: pointer; }
-.g-fresh svg { display: block; width: 1.1em; height: 1.1em; }   /* the label's own line height, and the padding is pulled back in, so the row is no taller than the words were */
-.g-fresh:hover { color: var(--ink); }
-.g-fresh:active svg { transform: rotate(-90deg); }
-.g-nl > .g-fresh { margin-left: .6em; }
+/* New run (grind.js newRunCtl), on the page and in the panel */
+.g-nrun, .g-nrask { display: inline-flex; align-items: center; gap: .5em; }
+:is(.g-nrun, .g-nrask, .g-nrb)[hidden] { display: none; }
+.g-nrun { flex: none; align-self: center; font: 400 var(--fs-sm)/1.25 var(--font-body); color: var(--muted); white-space: nowrap; }
+.g-nrb { margin: 0; padding: .3em .75em; border: 1px solid var(--line); border-radius: var(--r-slot); background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.g-nrb:hover { background-color: var(--hover); }
+.g-nrb.yes, .g-nrb.yes:hover { border-color: var(--accent); background: var(--accent); color: var(--key-ink); font-weight: 600; }
+.g-strip .g-sh .g-nrun { padding: 3px 0; font-size: 1em; }   /* the list it heads clips at its top: room for a button's focus ring */
+.g-strip .g-sspots .g-sh { align-items: center; }
+.g-strip .g-nrb { border-color: var(--g-line); }
+/* asking: the question takes the clock's place, the narrow panel has no room for both */
+.g-strip .g-sh:has(.g-nrask:not([hidden])) > :not(.g-nrun) { display: none; }
+.g-strip .g-nrun:has(.g-nrask:not([hidden])), .g-strip .g-nrask { flex: 1; }
+.g-strip .g-nrask > span { margin-right: auto; color: var(--ink); }
 /* the last run: the Lemon rating (the client's own Lemon, the dim ones are the Lemons it didn't earn) and the way to the
    Run summary */
 .g-sumlink { margin: 0; padding: 0; border: 0; background: none; color: var(--ink); font-family: var(--font-body); font-size: .88em; font-weight: 500; line-height: 1.25; text-decoration: underline; text-underline-offset: .15em; white-space: nowrap; cursor: pointer; }
@@ -3696,7 +3703,7 @@ const CONFIG = {
   fmUrl: 'https://sixpathcrossway.pages.dev/api/fm',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-17f',
+  version: '2026-12-17g',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

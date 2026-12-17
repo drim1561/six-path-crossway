@@ -555,10 +555,19 @@ function mount(root, deps) {
   V.perPotRow = row('perPot', 'Potions per 1%'); V.perPotL = V.perPotRow.firstChild;
   V.perPot2Row = row('perPot2', ''); V.perPot2Row.hidden = true; V.perPot2L = V.perPot2Row.firstChild;
   V.mesoRow = row('mesoBig', 'Mesos earned', 'mesoSub', { id: 'g-mesokpi' }); V.mesoBig.className = 'g-nv g-big';
-  // Start fresh (Rimmah, 2026-11-19: one name on the page and the pop-out; 2026-11-21: a little refresh icon, no words) beside EXP an hour
   V.expRow = row('expHr', 'EXP an hour', 'sub');
-  // on page G it sits in Now grinding's lead, beside the big EXP an hour (V.freshBtn, drawn once so a frame never takes a press off it)
-  V.freshBtn = el('button', { type: 'button', class: 'g-fresh', id: 'g-fresh', title: 'Start the average fresh from now', 'aria-label': 'Start fresh', onclick: () => resetAverage() }, lineIcon('reset'));
+  // New run (Pitta's report, 2026-12-17): closes the run now, and the next kill starts the next one. It asks once. Beside the run's clock on
+  // the panel's Now and beside the big EXP an hour on the page, each built once so a frame never takes a press off it
+  let endAsk = null, freshRun = '';   // endAsk: the run it is asking about; freshRun: what New run did with the last one, until a run is going
+  const newRunCtl = () => {
+    const b = (cls, w, fn) => el('button', { type: 'button', class: 'g-nrb' + cls, onclick: fn }, w), E = {};
+    const ask = on => { endAsk = on && session ? session.id : null; render(); (on ? E.yes : E.start).focus(); };
+    E.start = b(' start', 'New run', () => ask(true)); E.yes = b(' yes', 'Yes, new run', () => newRun()); E.no = b('', 'No', () => ask(false));
+    E.ask = el('span', { class: 'g-nrask', hidden: '' }, el('span', {}, 'End this run?'), E.yes, E.no);
+    const box = el('span', { class: 'g-nrun', hidden: '' }, E.start, E.ask);
+    return { box, draw: on => { const asking = on && endAsk === session.id; box.hidden = !on; E.start.hidden = asking; E.ask.hidden = !asking; } };
+  };
+  V.newRun = newRunCtl();
   const card = el('div', { class: 'g-card', id: 'g-card' },
     V.expRow, V.mesoRow,
     row('time', 'Time', 'timeSub'), row('gain', 'EXP gained'), row('kpm', 'Kills a minute'), row('pots', 'Potions used'),
@@ -751,7 +760,7 @@ function mount(root, deps) {
       el('div', { class: 'g-subs', role: 'group', 'aria-label': 'Run' }, ...RUN_SUBS.map(([k, w]) => SP.subB[k] = el('button', { type: 'button', class: 'g-sub', 'aria-pressed': 'false', onclick: () => { setSub(k); store.set(KEY_SUB, k); gotAll = false; goGot(null, null); SP.sec.scrollTop = 0; overlay.fit(); } }, w))),
       SP.sec = el('div', { class: 'g-sec' },
         // Now: where the session went, what the profit is made of, then the folded lines: the party, and money in and out at the foot
-        SP.spots = el('div', { class: 'g-ssec g-srun g-sspots', hidden: '' }, el('h3', { class: 'g-sh' }, SP.spotsW = el('span', {}), SP.spotsT = el('small', {})), SP.spotsL = el('div', {})),
+        SP.spots = el('div', { class: 'g-ssec g-srun g-sspots', hidden: '' }, el('h3', { class: 'g-sh' }, SP.spotsW = el('span', {}), SP.spotsT = el('small', {}), (SP.newRun = newRunCtl()).box), SP.spotsL = el('div', {})),
         el('div', { class: 'g-ssec g-srun g-smade' }, el('h3', { class: 'g-sh' }, el('span', {}, 'What your profit is made of')),
           el('div', { class: 'g-cells four' }, ...[['nMesos', 'Mesos'], ['nLoot', 'Loot'], ['nPots', 'Potions'], ['nPer', 'Mesos per 1%']].map(([k, w]) => el('div', { class: 'g-cell' }, el('div', {}, SP[k] = el('b', {}, '·'), el('small', {}, w)))))),
         SP.grid = el('div', { class: 'g-grid' }, hid(kTile('gain', 'EXP gained')), hid(kTile('ksf', 'Kills so far')), hid(perTile()),
@@ -814,9 +823,12 @@ function mount(root, deps) {
   }
   let spotsKey = null;
   function renderSpots(s, S, mins) {
-    const on = !!s && (!!stripView() || s.firstKillT != null), rows = on ? spotRows(S, mins) : [], grew = rows.length !== SP.spotsL.childElementCount || SP.spots.hidden === on;
+    if (going()) freshRun = '';
+    const live = going() && s === session, wait = !live && !stripView() && !!freshRun;   // wait: New run was pressed, no kill since
+    const on = wait || (!!s && (!!stripView() || s.firstKillT != null)), rows = wait ? [['Starts at your next kill', '', '']] : on ? spotRows(S, mins) : [], grew = rows.length !== SP.spotsL.childElementCount || SP.spots.hidden === on;
     show(SP.spots, on);
-    put(SP.spotsW, S && S.spots.length > 1 ? 'Maps this run' : 'Map'); put(SP.spotsT, fmtDur(mins));
+    put(SP.spotsW, live || wait ? 'This run · ' + fmtDur(wait ? 0 : mins) : S && S.spots.length > 1 ? 'Maps this run' : 'Map');
+    put(SP.spotsT, live ? '' : wait ? freshRun : fmtDur(mins)); SP.newRun.draw(live);
     const key = JSON.stringify(rows);
     if (key !== spotsKey) { spotsKey = key; SP.spotsL.replaceChildren(...rows.map(foldRow)); }
     if (grew) overlay.fit();
@@ -1283,12 +1295,12 @@ function mount(root, deps) {
   }
   // this session on the Now grinding card's band, and its details (the session's card, the potions with their prices, the
   // charts) folded away until asked for (kept on the device); a saved session opened from the list always shows them
-  // page G's left column: the lead (the big EXP an hour, against your usual, and Start fresh), then plain rows; before the first EXP one line
+  // page G's left column: the lead (the big EXP an hour, against your usual, and New run), then plain rows; before the first EXP one line
   V.nowLead = el('div', { class: 'g-glead' }); V.nowRows = el('div', { class: 'k-rows g-grows' }); V.nowSay = el('p', { class: 'g-nm', hidden: '' });
   V.nowClock = el('span', { class: 'g-gclock', hidden: '' });   // the idle line (clockLine), a line of its own under the number, only when there is idle time
   V.nowParty = el('span', { class: 'g-gclock', id: 'g-party', hidden: '' });   // the party line (partyLine), a line of its own under the number, only in a party
   V.nowSmall = el('span', { class: 'g-gsmall', hidden: '' });   // the app window's one quiet line under the number (time, kills a minute) in place of the rows
-  V.now = el('div', { class: 'g-nowv' }, el('div', { class: 'g-gleadrow' }, V.nowLead, V.freshBtn, V.nowClock, V.nowParty, V.nowSmall), V.nowRows, V.nowSay);
+  V.now = el('div', { class: 'g-nowv' }, el('div', { class: 'g-gleadrow' }, V.nowLead, V.newRun.box, V.nowClock, V.nowParty, V.nowSmall), V.nowRows, V.nowSay);
   // the folds (page G): Run summary, All time, Your runs and Your record are rows on the trail, every one closed on load (never kept),
   // and a press opens only that one
   const foldOpen = {}, folds = {};
@@ -2093,12 +2105,14 @@ function mount(root, deps) {
     setStatus('Looking for your game again. Your session and its numbers are kept.');
     render();
   }
-  function resetAverage() {
-    if (!going()) { setStatus('Start grinding first, then reset the average.'); return; }
-    const now = Date.now();
-    GS().mark(session, now);
-    sinceFor = session.id;   // its window is picked, for this session only
-    setStatus('New average from ' + timeOfDay(now) + '. The session average keeps going.');
+  // the run going closes at its last kill, as it would 30 minutes from now, and the panel stays where it is, empty until the next kill
+  function newRun() {
+    endAsk = null;
+    if (!going()) { render(); return; }
+    const kept = GS().keeps(session);
+    GS().expire(session, Infinity); closeRun(true);
+    ended = null; freshRun = kept ? 'Last run saved' : 'Too short to save';
+    setStatus(freshRun + '. The next run starts at your next kill.');
     render();
   }
   // the jump question: Leave it out (a trade) or Keep it (grinding, or selling to the shop)
@@ -2137,7 +2151,7 @@ function mount(root, deps) {
   // the run going closes by itself: 30 minutes by the clock since its last kill, asked at every reading, every second and as the
   // page loads. Its last save goes, Run keeps it on show until the next kill, and the panel rests on Home unless you're using it
   function closeDue(t) { if (session && GS().expire(session, t)) closeRun(); }
-  function closeRun() {
+  function closeRun(stay) {
     if (session.drop) return dropRun();
     const row = GS().toRow(session), kept = GS().keeps(session);
     if (kept) {
@@ -2146,8 +2160,8 @@ function mount(root, deps) {
       jset(KEY_LAST, row); showLast();
     }
     session = null; store.set(KEY_OPEN, '');
-    sinceFor = null; st.notes = []; st.noted = {}; notesOpen = false; renderNotices();
-    if (strip.dataset.sec === 'run' && !inUse()) goSec('home');
+    endAsk = null; freshRun = ''; st.notes = []; st.noted = {}; notesOpen = false; renderNotices();
+    if (!stay && strip.dataset.sec === 'run' && !inUse()) goSec('home');
     render();
   }
   // the last run that closed, from this device: only the player whose it is sees it
@@ -2373,11 +2387,6 @@ function mount(root, deps) {
     };
     const part = (label, r) => { const v = vs(r); return { label, value: r && r.expHr != null ? fmtK(r.expHr) : '·', vs: v && v.text, up: v && v.up }; };
     const parts = [part('Last 5 min', o.pace && o.pace[5]), part('last 10 min', o.pace && o.pace[10])];
-    if (o.markT) {
-      const p = part('since ' + timeOfDay(o.markT), o.since);
-      if (o.since && o.since.per1 != null) p.extra = '1% costs ' + fmtK(o.since.per1);
-      parts.push(p);
-    }
     return parts;
   }
   // the two potions that matter most (Lemons for MP and Meat for HP): live, the ones whose clocks run out first; then, or
@@ -2519,9 +2528,7 @@ function mount(root, deps) {
   const attr = (e, k, v) => { if (e.getAttribute(k) !== v) e.setAttribute(k, v); };
   const hoverText = (e, text) => { if (e.title !== text) e.title = text; };
   const picTo = (img, pic, alt) => { if (pic && img.getAttribute('src') !== pic) img.src = pic; show(img, !!pic); if (img.alt !== alt) img.alt = alt; };
-  // EXP an hour's window in the pop-out: always the last 5 minutes, the run's rate until 5 minutes exist (expPick). sinceFor:
-  // the session Start fresh was pressed in, for the page's lead
-  let sinceFor = null;
+  // EXP an hour's window in the pop-out: always the last 5 minutes, the run's rate until 5 minutes exist (expPick).
   // no run yet: the panel waits with dots
   const NO_RUN = { exp: 0, pct: 0, mins: 0, expHr: null, pace: {}, markT: null, since: null, mesosEarned: null, profit: null, mesoLooks: 0, per1: null, hrsToLevel: null, expToLevel: null, deaths: 0 };
   function renderStrip(stats, mains = []) {
@@ -3335,7 +3342,7 @@ function mount(root, deps) {
   // verdict moved to What it earned on the right. bandParts and bandPart stay for the band's words (nothing draws them now)
   function nowParts(s, o, mains) {
     const usual = GS().standing(lastRows, { mapId: mapOfNow(s), exceptId: s.id, metric: 'expHr', value: null }).usual;
-    const pick = expPick(o, sinceFor === s.id ? 'since' : 'run', usual), main = mains[0];
+    const pick = expPick(o, 'run', usual), main = mains[0];
     const count = (ids, name) => ({ pic: ids.find(id => pictures.Icons[id]), label: name, v: fmt(ids.reduce((a, id) => a + usedOf(s, id), 0)) });
     const avg = app ? avgExp(mapOfNow(s)) : null, kp = avg && pick.value != null ? killsPerMin(pick.value, avg) : null;
     return { lead: { v: pick.value != null ? fmtK(pick.value) : '·', vs: pick.vs && { up: pick.vs.up, text: pick.vs.text + ' vs usual' }, clock: clockLine(o), party: partyLine(s), share: shareLine(s),
@@ -3345,6 +3352,7 @@ function mount(root, deps) {
         o.hrsToLevel != null && s.level ? { label: 'Level ' + (s.level + 1) + ' in', v: fmtDur(o.hrsToLevel * 60) } : null].filter(Boolean) };
   }
   function renderNow(s, o, mains, R) {
+    V.newRun.draw(going() && !viewing);
     if (viewing) return;   // a saved run folds the card to its title bar and button row
     const parts = s ? nowParts(s, o, mains) : st.sharing ? { say: 'Your session starts with your next EXP' } : {};   // before sharing the steps say how to start
     const key = JSON.stringify(parts);

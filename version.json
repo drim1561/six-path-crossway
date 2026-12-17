@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-17f",
-  "note": "Mesos and loot count when the game plays in a small window, and a death after your last kill no longer sinks the run",
+  "version": "2026-12-17g",
+  "note": "New run button on Grind: save this run and start fresh at your next kill",
   "past": [
+    {
+      "version": "2026-12-17f",
+      "note": "Mesos and loot count when the game plays in a small window, and a death after your last kill no longer sinks the run"
+    },
     {
       "version": "2026-12-17e",
       "note": "Your saved runs load once, so the page uses far less data while you grind"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-16g",
       "note": "Find any item from Home to see its price and which monsters drop it, and Home has a tidier look"
-    },
-    {
-      "version": "2026-12-16f",
-      "note": "Needs you slides out beside the panel, more pickups show by name, and scrolling no longer jumps"
     }
   ]
 }
