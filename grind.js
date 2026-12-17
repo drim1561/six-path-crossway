@@ -3554,12 +3554,12 @@ function mount(root, deps) {
   }
   // the find boxes (spec 2026-12-16-home-look-and-item-search; Prices' opens an item on its FM prices, below): any item, its Cozy price and what drops it. GrindNow.itemList and findItems do the
   // finding; the prices (data/item-prices.json) load the first time a box is used
-  let itemsAll = null, itemsDay = '', itemsLoad = null, itemsFail = false;
+  let itemsAll = null, gearAll = {}, itemsDay = '', itemsLoad = null, itemsFail = false;
   function loadItems() {
     if (itemsLoad) return;
     itemsFail = false;
     itemsLoad = Promise.all([dataFile('item-prices.json'), drops || dataFile('grind-drops.json'), loadSheet()]).then(([P, D]) => {
-      itemsAll = window.GrindNow.itemList(lootIdx, D, P);
+      itemsAll = window.GrindNow.itemList(lootIdx, D, P); gearAll = P.gear || {};
       itemsDay = new Date(P.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     }).catch(() => { itemsLoad = null; itemsFail = true; }).then(() => { for (const k in finders) renderFind(finders[k]); });
   }
@@ -3624,14 +3624,14 @@ function mount(root, deps) {
       it.price ? cozySays() : null].filter(Boolean);
   }
   /* ----- Prices: an item's FM prices and shops, from HeneFM through functions/api/fm.js (spec 2026-12-17-fm-price-check) ----- */
-  // it: the item open; id: the one of its game ids asked about; stats: [[stat, at least]]; ans: the answer, or err 'slow' or 'busy', neither while
-  // it's on its way; at: when it was asked; n: an answer to an older question is dropped. head, picks and out are the parts drawn
+  // it: the item open; id: the one of its game ids asked about; stats: [[stat, at least, 0 for any]]; ans: the answer, or err 'slow' or 'busy', neither while
+  // it's on its way; at: when it was asked; n: an answer to an older question is dropped. by, head, picks and out are the parts drawn
   const PR = { it: null, id: null, stats: [], more: false, ans: null, err: '', at: 0, n: 0, t: null };
-  const SHOPS = 5, NEW_STAT = 500, isGear = id => Math.floor(id / 1e6) === 1;
+  const SHOPS = 5, NEW_STAT = 500, isGear = id => Math.floor(id / 1e6) === 1, picked = () => PR.stats.filter(s => s[1]);
   // HeneFM's stats: what to pick, and the short word in a shop's row. The last is only ever in a row
   const FM_STATS = [['watk', 'Weapon attack', 'ATT'], ['matk', 'Magic attack', 'M.ATT'], ['str', 'STR', 'STR'], ['dex', 'DEX', 'DEX'], ['int', 'INT', 'INT'], ['luk', 'LUK', 'LUK'],
     ['acc', 'Accuracy', 'ACC'], ['avoid', 'Avoidability', 'AVOID'], ['wdef', 'Weapon defense', 'DEF'], ['mdef', 'Magic defense', 'M.DEF'], ['hp', 'HP', 'HP'], ['mp', 'MP', 'MP'], ['speed', 'Speed', 'SPEED'], ['jump', 'Jump', 'JUMP'],
-    ['crit_rate', 'Critical rate', 'CRIT'], ['crit_damage', 'Critical damage', 'CRIT DMG'], ['attack_power', 'Attack power', 'POWER'], ['upgrade_slots', 'Scroll slots left', 'slots'], ['upgrade_count', '', 'scrolled']];
+    ['crit_rate', 'Critical rate', 'CRIT'], ['crit_damage', 'Critical damage', 'CRIT DMG'], ['attack_power', 'Attack power', 'POWER'], ['upgrade_slots', 'Slots left', 'slots'], ['upgrade_count', '', 'scrolled']];
   const mesos = n => n < 1e4 ? fmt(n) : fmtK(n);   // whole under 10,000, where 1,999 and 2,000 are two prices
   function newPrice() { PR.n++; clearTimeout(PR.t); Object.assign(PR, { it: null, id: null, stats: [], more: false, ans: null, err: '' }); }
   function seeShops(name) {
@@ -3643,7 +3643,7 @@ function mount(root, deps) {
     const n = ++PR.n; clearTimeout(PR.t);
     PR.ans = null; PR.err = ''; PR.more = false; PR.at = Date.now();
     if (!PR.id) return;
-    const body = JSON.stringify({ id: PR.id, min: Object.fromEntries(PR.stats), history: !isGear(PR.id) });
+    const body = JSON.stringify({ id: PR.id, min: Object.fromEntries(picked()), history: !isGear(PR.id) });
     const go = async () => {
       let ans = null, err = 'busy';
       try {
@@ -3656,49 +3656,56 @@ function mount(root, deps) {
     };
     if (wait) PR.t = setTimeout(go, wait); else go();
   }
+  const startStats = () => { PR.stats = window.GrindNow.shopStats(PR.id, gearAll[PR.id]).map(k => [k, 0]); };
   function priceView(B, it) {
-    if (!PR.it) { PR.it = it; PR.id = it.ids[0] || null; askPrices(); }
+    if (!PR.it) { PR.it = it; PR.id = it.ids[0] || null; startStats(); askPrices(); }
     const which = it.ids.length > 1 ? el('div', { class: 'g-pwhich', role: 'group', 'aria-label': 'Which ' + it.name }, it.ids.map((id, i) => {
       const src = pricePic(id);
       return el('button', { type: 'button', 'aria-label': it.name + ', ' + (i + 1) + ' of ' + it.ids.length, 'aria-pressed': String(id === PR.id), onclick: () => {
-        PR.id = id; if (!isGear(id)) PR.stats = [];
+        PR.id = id; if (!isGear(id) || !picked().length) startStats();
         askPrices(); renderFind(B);
         const b = B.F.querySelector('.g-pwhich [aria-pressed="true"]'); if (b) b.focus({ preventScroll: true });
       } }, src ? el('img', { src, alt: '' }) : String(i + 1));
     })) : null;
-    PR.head = el('div'); PR.out = el('div', { class: 'g-pout', role: 'status' });
+    PR.by = el('small', { class: 'g-pby' }); PR.head = el('div'); PR.out = el('div', { class: 'g-pout', role: 'status' });
     PR.picks = isGear(PR.id) ? el('div', { class: 'g-picks' }) : null;
     if (PR.picks) drawPicks();
     drawPrices(true);
-    return [backBtn(B), which, PR.head, PR.picks, PR.out].filter(Boolean);
+    return [el('div', { class: 'g-ptop' }, backBtn(B), PR.by), which, PR.head, PR.picks, PR.out].filter(Boolean);
   }
   const pricePic = id => { const x = lootIdx.items[id]; return x ? cellPic(x[3]) : null; };
-  // the stats wanted, each at least this much. A changed number waits a moment before it's asked
+  // the stats wanted, each at least this much, or any while its number is the faint one a standard piece has. A changed number waits a moment before it's asked
   function drawPicks(focus) {
-    const ask = wait => { askPrices(wait); drawPrices(); }, free = () => FM_STATS.find(([k, w]) => w && !PR.stats.some(s => s[0] === k))[0];
+    const ask = () => { askPrices(NEW_STAT); drawPrices(); }, free = () => FM_STATS.find(([k, w]) => w && !PR.stats.some(s => s[0] === k))[0], base = (gearAll[PR.id] || [0, {}])[1];
     PR.picks.replaceChildren(...PR.stats.map((s, i) => {
-      const name = () => FM_STATS.find(([k]) => k === s[0])[1], fit = () => { num.style.width = Math.max(2, num.value.length) + 'ch'; }, num = el('input', { class: 'g-pnum', type: 'text', inputmode: 'numeric', maxlength: '4', autocomplete: 'off', value: String(s[1]), 'aria-label': name() + ', at least',
-        oninput: () => { fit(); const v = /^\d+$/.test(num.value) ? +num.value : 0; if (v && v !== s[1]) { s[1] = v; ask(NEW_STAT); } }, onblur: () => { num.value = s[1]; fit(); } });
-      fit();
-      const step = d => () => { const v = Math.min(9999, Math.max(1, s[1] + d)); num.value = v; fit(); if (v !== s[1]) { s[1] = v; ask(NEW_STAT); } };
-      return el('span', { class: 'g-pstat' }, el('select', { 'aria-label': 'Stat', onchange: e => { s[0] = e.target.value; ask(NEW_STAT); drawPicks('.g-pstat:nth-child(' + (i + 1) + ') select'); } },
-        FM_STATS.filter(([k, w]) => w && (k === s[0] || !PR.stats.some(o => o[0] === k))).map(([k, w]) => el('option', Object.assign({ value: k }, k === s[0] ? { selected: '' } : {}), w))),
-      el('button', { type: 'button', 'aria-label': 'One less', onclick: step(-1) }, '−'), num, el('span', { 'aria-hidden': 'true' }, '+'), el('button', { type: 'button', 'aria-label': 'One more', onclick: step(1) }, '+'),
-      el('button', { type: 'button', 'aria-label': 'Remove ' + name(), onclick: () => { PR.stats.splice(i, 1); ask(NEW_STAT); drawPicks('.g-smore'); } }, '×'));
-    }), ...[PR.stats.length < 3 ? el('button', { type: 'button', class: 'g-smore', onclick: () => { PR.stats.push([free(), PR.stats.length ? 1 : 5]); ask(NEW_STAT); drawPicks('.g-pstat:last-of-type .g-pnum'); } }, PR.stats.length ? 'Add a stat' : 'Pick stats') : null,
-      PR.stats.length ? null : el('span', {}, 'Any stats')].filter(Boolean));
+      const name = FM_STATS.find(([k]) => k === s[0])[1], std = base[s[0]] || 0, slots = s[0] === 'upgrade_slots', most = slots && std || 9999;
+      const mark = () => { box.classList.toggle('on', !!s[1]); }, set = v => { v = Math.min(most, Math.max(0, v)); if (v !== s[1]) { s[1] = v; mark(); ask(); } };
+      const num = el('input', { class: 'g-pnum', type: 'text', inputmode: 'numeric', maxlength: '4', autocomplete: 'off', value: s[1] || '', placeholder: String(std), 'aria-label': name + ', at least',
+        oninput: () => { if (/^\d*$/.test(num.value)) set(+num.value); }, onblur: () => { num.value = s[1] || ''; } });
+      // (the first + on the slots asks for a clean one, on any other stat for better than standard)
+      const step = d => () => { set(s[1] ? s[1] + d : slots && d > 0 ? most === 9999 ? 1 : std : std + d); num.value = s[1] || ''; };
+      const box = el('div', { class: 'g-pstat' },
+        el('div', {}, el('select', { 'aria-label': 'Stat', title: name, onchange: e => { const had = s[1]; s[0] = e.target.value; s[1] = 0; if (had) ask(); else drawPrices(); drawPicks('.g-pstat:nth-child(' + (i + 1) + ') select'); } },
+          FM_STATS.filter(([k, w]) => w && (k === s[0] || !PR.stats.some(o => o[0] === k))).map(([k, , short]) => el('option', Object.assign({ value: k }, k === s[0] ? { selected: '' } : {}), short === 'slots' ? 'Slots' : short))),
+        el('button', { type: 'button', class: 'g-pany', title: 'Any', 'aria-label': 'Any ' + name, onclick: () => { num.value = ''; set(0); num.focus({ preventScroll: true }); } }, '×')),
+        el('div', { class: 'g-pstep' }, el('button', { type: 'button', 'aria-label': 'One less', onclick: step(-1) }, '−'), num, el('button', { type: 'button', 'aria-label': 'One more', onclick: step(1) }, '+')));
+      mark();
+      return box;
+    }), ...(PR.stats.length < 3 ? [el('button', { type: 'button', class: 'g-smore', onclick: () => { PR.stats.push([free(), 0]); drawPicks('.g-pstat:nth-child(' + PR.stats.length + ') select'); } }, 'Add a stat')] : []));
     const f = focus && PR.picks.querySelector(focus); if (f) f.focus({ preventScroll: true });
   }
+  // a shop: where, then who and how long ago, the stats picked above (all it has is in the hover) and how many, the price
   function shopRow(s, gear) {
     const has = FM_STATS.filter(([k]) => s.stats[k]).map(([k, , w]) => [k, /^[a-z]/.test(w) ? s.stats[k] + ' ' + w : w + ' ' + s.stats[k]]);
-    const want = has.filter(h => PR.stats.some(p => p[0] === h[0])), top = want.concat(has.filter(h => !want.includes(h))).slice(0, 3);
-    return el('div', { class: 'g-shop' }, el('span', {}, 'Channel ' + s.ch + ', room ' + s.room, el('small', {}, s.seller + (s.ago == null ? '' : ' · seen ' + (s.ago < 60 ? s.ago + 'm' : Math.floor(s.ago / 60) + 'h') + ' ago'))),
-      el('span', gear ? { title: has.map(h => h[1]).join(', ') } : {}, gear ? (top.map(h => h[1]).join(', ') || 'No stats') + (s.n > 1 ? ' · ' + s.n + ' of them' : '') : 'has ' + fmt(s.n)), el('b', { title: fmt(s.price) }, mesos(s.price)));
+    const want = has.filter(h => PR.stats.some(p => p[0] === h[0])), top = (want.length ? want : has.slice(0, 3)).map(h => h[1]);
+    return el('div', { class: 'g-shop' }, el('span', {}, 'CH ' + s.ch + ' · FM ' + s.room, el('small', {}, s.seller + (s.ago == null ? '' : ' · ' + (s.ago < 60 ? s.ago + 'm' : Math.floor(s.ago / 60) + 'h') + ' ago'))),
+      el('span', gear ? { title: has.map(h => h[1]).join(', ') } : {}, (gear ? top.length ? top : ['No stats'] : []).concat(!gear || s.n > 1 ? '×' + fmt(s.n) : []).join(' · ')), el('b', { title: fmt(s.price) }, mesos(s.price)));
   }
   // what came back: the price on top, then the numbers, the line and the shops, or why there are none
   function drawPrices(first) {
     const { it, id, ans: a, err } = PR, gear = isGear(id), note = (...w) => el('p', { class: 'g-snote' }, ...w), pic = itemPic({ cell: id && lootIdx.items[id] ? lootIdx.items[id][3] : it.cell });
-    const hene = words => outLink('https://henefm.com/items/' + id, {}, words), wait = id && !a && !err, cozy = !wait && !(a && (a.usual != null || PR.stats.length));
+    const hene = words => outLink('https://henefm.com/items/' + id, {}, words), wait = id && !a && !err, cozy = !wait && !(a && (a.usual != null || picked().length));
+    PR.by.replaceChildren(...(!id || err ? [] : [hene('Prices by HeneFM')]));
     PR.head.replaceChildren(cozy ? cozyHead(it, pic) : itemHead(pic, it.name, el('b', a && a.usual != null ? { class: 'g-kn', title: fmt(a.usual) } : { class: 'g-kn' }, a && a.usual != null ? mesos(a.usual) : '·'),
       wait ? 'asking HeneFM' : a.usual == null ? 'no price for these stats' : a.common ? 'usual, the most common one' : gear ? 'usual price' : 'usual price each'));
     const out = [], above = it.price ? " The price above is Cozy's" + (gear ? ', for any stats.' : '.') : '';
@@ -3706,21 +3713,19 @@ function mount(root, deps) {
     else if (!id) out.push(note("HeneFM can't look this one up, so there are no shops to show."));
     else if (err) out.push(note((err === 'slow' ? 'You looked up a lot of items. Give it a minute.' : "The shops couldn't load, HeneFM isn't answering.") + above));
     else {
-      const cell = (v, w) => el('div', { class: 'g-cell' }, el('div', {}, el('b', {}, v), el('small', {}, w))), shown = a.shops.slice(0, PR.more ? a.shops.length : SHOPS);
-      if (a.cheapest != null) out.push(el('div', { class: 'g-cells' }, cell(mesos(a.cheapest), 'Cheapest now'), cell(fmt(a.sellers) + (a.common && a.full ? '+' : ''), a.sellers === 1 ? 'Shop' : 'Shops'),
-        cell(fmt(a.sold), a.common ? 'Sold in 24 hours, the most common one' : 'Sold in 24 hours')));
+      const cell = (v, w, title) => el('div', Object.assign({ class: 'g-cell' }, title ? { title } : {}), el('div', {}, el('b', {}, v), el('small', {}, w))), shown = a.shops.slice(0, PR.more ? a.shops.length : SHOPS);
+      if (a.cheapest != null) out.push(el('div', { class: 'g-cells' }, cell(mesos(a.cheapest), 'Cheapest'), cell(fmt(a.sellers) + (a.common && a.full ? '+' : ''), a.sellers === 1 ? 'Shop' : 'Shops'),
+        cell(fmt(a.sold), 'Sold in 24h', a.common ? 'Of the most common one' : '')));
       if (a.line && a.line.length > 1) {
         const lo = Math.min(...a.line.map(p => p[1])), hi = Math.max(...a.line.map(p => p[1])), t0 = a.line[0][0], span = a.line[a.line.length - 1][0] - t0;
         const svg = lineSvg('0 0 200 32', P => P.setAttribute('d', a.line.map(([d, v], i) => (i ? 'L' : 'M') + ((d - t0) / span * 200).toFixed(1) + ' ' + (hi > lo ? 30 - (v - lo) / (hi - lo) * 28 : 16).toFixed(1)).join('')));
         svg.setAttribute('preserveAspectRatio', 'none');
         out.push(el('div', { class: 'g-ptrend', title: 'Between ' + mesos(lo) + ' and ' + mesos(hi) }, svg, el('small', {}, 'What shops asked, last 14 days')));
       }
-      if (a.past) out.push(note(fmt(a.listed) + (a.listed === 1 ? ' is' : ' are') + ' for sale, but HeneFM only shows us its 100 cheapest shops. ', hene('Open on HeneFM')));
-      else if (!a.found) out.push(note(a.unknown ? "HeneFM doesn't list this one." : PR.stats.length ? 'No shop has one like that right now.' : 'No shop has one right now.'));
-      if (a.found) out.push(el('div', {}, el('h3', { class: 'g-sh' }, el('span', {}, 'In shops now'), el('small', {}, 'cheapest first')), ...shown.map(s => shopRow(s, gear)),
+      if (!a.found) out.push(note(a.unknown ? "HeneFM doesn't list this one." : picked().length ? 'No shop has one like that right now.' : 'No shop has one right now.'));
+      if (a.found) out.push(el('div', {}, el('h3', { class: 'g-sh' }, el('span', {}, 'Cheapest first'), a.past ? el('small', { title: 'HeneFM shows us the 100 cheapest. The rest are on its page.' }, '100 of ' + fmt(a.listed) + ' for sale') : null), ...shown.map(s => shopRow(s, gear)),
         a.found > SHOPS ? el('div', { class: 'g-sfoot' }, el('span', {}, shown.length + ' of ' + (a.full ? 'the ' + fmt(a.found) + ' cheapest' : fmt(a.found))), el('button', { type: 'button', class: 'g-smore', onclick: () => {
           PR.more = !PR.more; drawPrices(); PR.out.querySelector('.g-smore').focus({ preventScroll: true }); } }, PR.more ? 'Show less' : 'Show more')) : null));
-      out.push(note(hene('Prices from HeneFM')));
     }
     if (cozy && it.price) out.push(cozySays());
     PR.out.replaceChildren(...out);

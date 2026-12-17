@@ -1,7 +1,7 @@
 // The Now grinding card on top of the Grind page. First its "what is worth catching here" logic, pure functions on the data
 // files: each monster's drops in a column, the gear that is for you, and which of your picked-up items were the ones to catch.
 // Then build, which draws the card from them.
-// window.GrindNow = { shortName, dropColumns, dropList, wantedOf, forYou, pickedRows, logRows, itemList, findItems, table, build }
+// window.GrindNow = { shortName, dropColumns, dropList, wantedOf, forYou, pickedRows, logRows, itemList, shopStats, findItems, table, build }
 //   D = data/grind-drops.json, L = data/loot-icons.json, mobName(id) -> a monster's name
 (function () {
 'use strict';
@@ -151,6 +151,16 @@ function itemList(L, D, P) {
     if (!on.includes(+m)) on.push(+m);
   }
   return [...by.values()];
+}
+// the stats a piece of gear is shopped for, up to three, in HeneFM's names: what its scrolls add for weapons, gloves, shoes and shields, its
+// class's own stats for the rest, and the slots left. g: item-prices.json's gear row, [job bits (1 warrior, 2 mage, 4 bowman, 8 thief), { stat: standard }]
+const CLASS_STATS = { 1: ['str', 'dex'], 2: ['int'], 4: ['dex', 'str'], 8: ['dex', 'luk'] };
+function shopStats(id, g) {
+  if (!g) return [];
+  const [job, has] = g, part = Math.floor(id / 1e4), hit = job === 2 || part === 137 || part === 138 ? 'matk' : 'watk';
+  const want = part >= 130 && part < 160 ? [hit] : part === 108 ? [hit, 'crit_rate'] : part === 107 ? ['speed', 'jump'] : part === 109 ? ['wdef']
+    : CLASS_STATS[job] || ['str', 'dex', 'int', 'luk', 'acc', 'avoid', 'hp', 'mp'].filter(s => has[s]).slice(0, 2);
+  return has.upgrade_slots ? want.concat('upgrade_slots') : want;
 }
 // the items with every word typed in their name: the exact name, names that start with it, names with a word that does, the rest; in each
 // the priced ones first, then the shorter names. Their monsters nearest your level first, lowest first with no level known.
@@ -319,5 +329,5 @@ function build({ el, band, tools, right, under, lamp, mapPick, classPick, steps,
   return { el: card, update };
 }
 
-window.GrindNow = { shortName, dropColumns, dropList, wantedOf, forYou, pickedRows, logRows, itemList, findItems, table, build };
+window.GrindNow = { shortName, dropColumns, dropList, wantedOf, forYou, pickedRows, logRows, itemList, shopStats, findItems, table, build };
 })();

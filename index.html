@@ -1986,6 +1986,10 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-secb[aria-pressed="true"] { color: var(--lime); font-weight: 500; background-color: color-mix(in srgb, var(--lime) 8%, transparent); }
 .g-strip[data-layout="tile"] .g-sec { grid-area: grid; display: block; max-height: 26.25em; overflow-y: auto; overscroll-behavior: contain; }
 .g-strip[data-layout="tile"]:is([data-sec="run"], [data-sec="pq"]) .g-sec { max-height: 20em; }
+/* its scrollbar is a thin line of the window's own, no arrows or track */
+.g-sec::-webkit-scrollbar { width: 6px; }
+.g-sec::-webkit-scrollbar-thumb { border-radius: 3px; background: color-mix(in srgb, var(--muted) 40%, transparent); }
+.g-sec::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 /* the site's window can't grow by itself: Now has one height there and EXP an hour keeps its small line's room, so a
    new map squeezes nothing, and Home and Prices are as tall as Run. Drops here and Picked up keep five rows' room from the start */
 .g-strip.g-noroom[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-sub="now"]) .g-sec { box-sizing: border-box; min-height: 16em; }
@@ -2105,13 +2109,25 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-pwhich button { display: grid; place-items: center; width: 2.25em; height: 2.25em; margin: 0; padding: .15em; border: 1px solid var(--g-line); border-radius: var(--r-b); background: none; color: var(--muted); font: 400 1em/1 var(--font-num); cursor: pointer; }
 .g-strip .g-pwhich button[aria-pressed="true"] { border-color: var(--lime); }
 .g-strip .g-pwhich img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
-.g-strip .g-picks { display: flex; flex-wrap: wrap; align-items: center; gap: .5em; padding-bottom: .75em; font-size: .8125em; color: var(--muted); }
-.g-strip .g-pstat { display: inline-flex; align-items: center; height: 2.1em; padding: 0 .2em 0 .4em; border: 1px solid var(--g-line); border-radius: var(--r-b); color: var(--ink); }
-.g-strip .g-pstat select { max-width: 9.5em; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); font: 400 1em/1.25 var(--font-body); cursor: pointer; }
+.g-strip .g-ptop { display: flex; align-items: baseline; justify-content: space-between; gap: 1em; }
+.g-strip .g-pby { font: 400 .75em/1.3 var(--font-body); }
+.g-strip .g-pby a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--muted); }
+.g-strip .g-pby a:hover { color: var(--lime); }
+/* a stat: its name over its number. Faint is what a standard one has and asks for nothing, bright is at least this much */
+.g-strip .g-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75em; padding: .25em 0 .9em; font-size: .8125em; color: var(--muted); }
+.g-strip .g-picks > .g-smore { align-self: end; justify-self: start; height: 2.1em; }
+.g-strip .g-pstat > div { display: flex; align-items: center; }
+.g-strip .g-pstat select { min-width: 0; margin: 0 0 .25em -4px; padding: 0; border: 0; background: none; color: var(--muted); font: 400 1em/1.25 var(--font-body); text-overflow: ellipsis; cursor: pointer; }
+.g-strip .g-pstat.on select { color: var(--ink); }
 .g-strip .g-pstat option { background: var(--page); color: var(--ink); }
-.g-strip .g-pstat button { width: 1.7em; height: 1.7em; margin: 0; padding: 0; border: 0; border-radius: var(--r-b); background: none; color: var(--muted); font: 400 1.1em/1 var(--font-body); cursor: pointer; }
+.g-strip .g-pstat button { flex: none; width: 1.9em; height: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--muted); font: 400 1.1em/1 var(--font-body); cursor: pointer; }
+.g-strip .g-pstat .g-pany { width: 1.2em; height: 1.2em; margin: 0 0 .2em auto; }
+.g-strip .g-pstat:not(.on) .g-pany { visibility: hidden; }
+.g-strip .g-pstep { height: 2.1em; border: 1px solid var(--g-line); border-radius: var(--r-b); overflow: hidden; }
+.g-strip .g-pstat.on .g-pstep { border-color: color-mix(in srgb, var(--num-big) 55%, transparent); }
 .g-strip .g-pwhich button:hover, .g-strip .g-pstat button:hover { background-color: var(--hover); color: var(--ink); }
-.g-strip .g-pnum { box-sizing: content-box; margin: 0 0 0 .3em; padding: .1em 0; border: 0; background: none; color: var(--num-big); font: 500 1em/1.25 var(--font-num); text-align: right; }
+.g-strip .g-pnum { flex: 1; min-width: 0; width: 0; margin: 0; padding: .1em 0; border: 0; background: none; color: var(--num-big); font: 500 1em/1.25 var(--font-num); text-align: center; }
+.g-strip .g-pnum::placeholder { color: var(--muted); opacity: .65; }
 .g-strip .g-pout { display: grid; gap: .6em; }
 .g-strip .g-pout > * { min-width: 0; }
 .g-strip .g-pout :is(.g-snote, .g-sh) { padding: 0; }
@@ -2119,7 +2135,7 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-ptrend svg { display: block; width: 100%; height: 2em; overflow: visible; }
 .g-strip .g-ptrend path { fill: none; stroke: var(--num-big); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .g-strip .g-ptrend small { display: block; margin-top: .3em; font: 400 .75em/1.3 var(--font-body); color: var(--muted); }
-.g-strip .g-shop { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; column-gap: .75em; align-items: center; padding: .4em 0; border-top: 1px solid var(--g-line); font: 400 .8125em/1.35 var(--font-body); color: var(--muted); }
+.g-strip .g-shop { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; column-gap: .75em; align-items: center; padding: .5em 0; border-top: 1px solid var(--g-line); font: 400 .8125em/1.35 var(--font-body); color: var(--muted); }
 .g-strip .g-sh + .g-shop { border-top: 0; }
 .g-strip .g-shop > span:first-child { color: var(--ink); }
 .g-strip .g-shop small { display: block; font-size: .95em; color: var(--muted); overflow-wrap: anywhere; }
@@ -3703,7 +3719,7 @@ const CONFIG = {
   fmUrl: 'https://sixpathcrossway.pages.dev/api/fm',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-17h',
+  version: '2026-12-17i',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
