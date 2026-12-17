@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-16j",
-  "note": "Lighter on your PC while tucked away, and PQ boxes count over light floors again",
+  "version": "2026-12-17a",
+  "note": "Grind's Run tab: your numbers in one line, with Now, Drops here and Picked up to flip between",
   "past": [
+    {
+      "version": "2026-12-16j",
+      "note": "Lighter on your PC while tucked away, and PQ boxes count over light floors again"
+    },
     {
       "version": "2026-12-16i",
       "note": "Prices are fresh from Cozy Markets"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-16a",
       "note": "The party quests tab shows your last PQ time, with the average of your last 2 and last 5"
-    },
-    {
-      "version": "2026-12-15e",
-      "note": "Grind runs start and end by themselves, and Profit is what you pick up less your potions"
     }
   ]
 }

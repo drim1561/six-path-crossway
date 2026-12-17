@@ -620,7 +620,7 @@ function mount(root, deps) {
   // the sections ▾ opens to (one panel steps 2 and 3). Party only in a party
   // the tabs run down the left (spec 2026-12-15-home-first). Crates is filled by box.js through pop.sec, Recipes by recipes.js's panel
   // (deps.recipes), Path by builds.js's panel (deps.path)
-  const SECS = [['home', 'Home'], ['run', 'Run'], ['party', 'Party'], ['pq', 'PQ'], ['drops', 'Drops'], ['loot', 'Loot'], ['crates', 'Crates'], ['recipes', 'Recipes'], ['path', 'Path']];
+  const SECS = [['home', 'Home'], ['run', 'Run'], ['party', 'Party'], ['pq', 'PQ'], ['crates', 'Crates'], ['recipes', 'Recipes'], ['path', 'Path']];
   // the tabs fold away while the panel isn't used (home first), in the app only: out for 5 seconds at the start, back with the mouse or the
   // keyboard, gone 2 seconds after. The site's pop-out can resize only just after a press, and an app without moveOverlay can't keep
   // the right edge still, so there they stay. They start folded in the app and come out once the window is in its place (onOpen).
@@ -630,6 +630,16 @@ function mount(root, deps) {
   // the panel opens on Home, unfolded, every time: nothing is kept (window.BT_POPSEC, the tests' hook, opens it on another tab)
   const FIRST_SEC = window.BT_POPSEC || 'home';
   let secPick = FIRST_SEC;
+  // Run's three sub tabs (spec 2026-12-17-run-tab), kept on the device: the run so far, the map's drops, what was picked up. Drops and Loot were
+  // tabs of their own until then, so a pick of one kept from that time opens Run's
+  const RUN_SUBS = [['now', 'Now'], ['drops', 'Drops here'], ['got', 'Picked up']], KEY_SUB = 'grind.runTab';
+  const FIRST_SUB = store.get(KEY_SUB) || { drops: 'drops', loot: 'got' }[store.get('grind.popSection')];
+  const subOn = k => popOpenNow && strip.dataset.sec === 'run' && strip.dataset.sub === k;
+  function setSub(k) {
+    strip.dataset.sub = k;
+    for (const [s] of RUN_SUBS) SP.subB[s].setAttribute('aria-pressed', String(s === k));
+  }
+  SP.subB = {};
   // ⇆ Layout: a click flips to the other layout (Rimmah, 2026-12-01, now that there are two). Hovering it still shows the three layouts as pictures with their
   // names, the one showing lit. It opens a moment after the mouse arrives, so
   // passing over ⇆ on the way to ⚙ doesn't flash it, and shuts a moment after the mouse leaves, so the way over to the
@@ -670,8 +680,8 @@ function mount(root, deps) {
     return svg;
   }
   // one of Run's folded lines: its words and a number, its rows under it once it's pressed. Open or closed holds while the panel is up
-  const runOpen = { power: false, spots: false, money: false };
-  const runFold = (k, words, draw) => SP[k] = el('div', { class: 'g-ssec g-sfold g-s' + k, hidden: '' },
+  const runOpen = { power: false, money: false };
+  const runFold = (k, words, draw) => SP[k] = el('div', { class: 'g-ssec g-srun g-sfold g-s' + k, hidden: '' },
     SP[k + 'B'] = el('button', { type: 'button', class: 'g-mfold', 'aria-expanded': 'false', onclick: () => { runOpen[k] = !runOpen[k]; draw(); overlay.fit(); } },
       el('span', { class: 'g-kl' }, SP[k + 'W'] = el('span', {}, words), lineIcon('down')), SP[k + 'T'] = el('b', { class: 'g-kn' })),
     SP[k + 'L'] = el('div', { hidden: '' }));
@@ -726,18 +736,22 @@ function mount(root, deps) {
           SP.pline = el('span', { class: 'g-pline', hidden: '' }))),
       // closed (2026-11-26): EXP an hour with its line, Level in, Mesos an hour, the bottles. The ▾ button opens the rest:
       // Profit and Mesos per 1% over its three parts, then Kills a minute (the 5m 10m run switch and Start fresh left)
-      kTile('lv', 'Level in'), kTile('profit', 'Mesos/hr'), kTile('ptot', 'Profit'),
+      // (Tile's open Run has the four in one row of columns, .g-four; everywhere else that is no box)
+      el('div', { class: 'g-four' }, kTile('lv', 'Level in'), kTile('profit', 'Mesos/hr'), kTile('ptot', 'Profit'), kTile('kills', 'Kills/min')),
       SP.partsBox = el('div', { class: 'g-parts' }, ...[['pMesos', 'Mesos'], ['pLoot', 'Loot'], ['pPots', 'Potions']].map(([k, w]) => el('div', { class: 'g-part' }, el('span', { class: 'g-pl' }, w), SP[k] = el('b', { class: 'g-pn' }, '·')))),
       hid(kTile('mhr', 'Mesos/hr')), hid(kTile('sold', 'If you sold everything')),
-      // one panel step 2 (spec 2026-12-12-one-panel): ▾ opens the section row and the one section picked, Tile only. Run is
-      // today's open rows (.g-grid, as they were), Party and Drops are the big page's numbers (renderSecParty, renderSecDrops)
+      // one panel step 2 (spec 2026-12-12-one-panel): ▾ opens the section row and the one section picked, Tile only. Run has its sub
+      // tabs over it (spec 2026-12-17-run-tab): Now is .g-srun, the other two are renderSecDrops and renderSecLoot. .g-grid is the Bar's open row
       SP.secRow = el('div', { class: 'g-secrow', role: 'group', 'aria-label': 'Sections' }, ...SECS.map(([k, w]) => SP.secB[k] = el('button', { type: 'button', class: 'g-secb', 'aria-pressed': 'false', onclick: () => pickSec(k) }, w))),
+      el('div', { class: 'g-subs', role: 'group', 'aria-label': 'Run' }, ...RUN_SUBS.map(([k, w]) => SP.subB[k] = el('button', { type: 'button', class: 'g-sub', 'aria-pressed': 'false', onclick: () => { setSub(k); store.set(KEY_SUB, k); SP.sec.scrollTop = 0; overlay.fit(); } }, w))),
       SP.sec = el('div', { class: 'g-sec' },
-      SP.grid = el('div', { class: 'g-grid' }, hid(kTile('gain', 'EXP gained')), hid(kTile('ksf', 'Kills so far')), hid(perTile()),
-        kTile('phr', 'Mesos per 1%'), kTile('kills', 'Kills/min'),
-        SP.town = el('div', { class: 'g-town', hidden: '' })),
-        // Run's folded lines (spec 2026-12-15-self-running-sessions): the party, where the session went, then money in and out at the foot
-        runFold('power', 'Party', () => renderPartyFold(partyFoldOf)), runFold('spots', '', () => renderClocks(Date.now())), runFold('money', 'Money in and out', () => { moneyAll = false; renderMoney(moneyOf); }),
+        // Now: where the session went, what the profit is made of, then the folded lines: the party, and money in and out at the foot
+        SP.spots = el('div', { class: 'g-ssec g-srun g-sspots', hidden: '' }, el('h3', { class: 'g-sh' }, SP.spotsW = el('span', {}), SP.spotsT = el('small', {})), SP.spotsL = el('div', {})),
+        el('div', { class: 'g-ssec g-srun g-smade' }, el('h3', { class: 'g-sh' }, el('span', {}, 'What your profit is made of')),
+          el('div', { class: 'g-cells four' }, ...[['nMesos', 'Mesos'], ['nLoot', 'Loot'], ['nPots', 'Potions'], ['nPer', 'Mesos per 1%']].map(([k, w]) => el('div', { class: 'g-cell' }, el('div', {}, SP[k] = el('b', {}, '·'), el('small', {}, w)))))),
+        SP.grid = el('div', { class: 'g-grid' }, hid(kTile('gain', 'EXP gained')), hid(kTile('ksf', 'Kills so far')), hid(perTile()),
+          kTile('phr', 'Mesos per 1%'), SP.town = el('div', { class: 'g-town', hidden: '' })),
+        runFold('power', 'Party', () => renderPartyFold(partyFoldOf)), runFold('money', 'Money in and out', () => { moneyAll = false; renderMoney(moneyOf); }),
         SP.sParty = el('div', { class: 'g-ssec g-sparty' }, el('h3', { class: 'g-sh' }, el('span', {}, 'Party'))),
         SP.sDrops = el('div', { class: 'g-ssec g-sdrops' }), SP.sLoot = el('div', { class: 'g-ssec g-sloot' }), SP.sPq = el('div', { class: 'g-ssec g-spq' }), SP.sHome = homeParts(), SP.sCrates = el('div', { class: 'g-ssec g-scrates' }), SP.sRecipes = el('div', { class: 'g-ssec g-srecipes' }), SP.sPath = el('div', { class: 'g-ssec g-spath' })),
       SP.tilesBox = el('div', { class: 'g-tiles' }, SP.pots[0].box, SP.quip = el('div', { class: 'g-quip', hidden: '' }, SP.quipB = el('b', {}), SP.quipS = el('span', {}))),
@@ -756,13 +770,16 @@ function mount(root, deps) {
     app ? el('button', { type: 'button', class: 'g-minib', title: 'Open the panel', 'aria-label': 'Open the panel', onclick: () => setMini(false) },
       el('i', { class: 'g-om', 'aria-hidden': 'true' }), el('i', { class: 'g-dot', 'aria-hidden': 'true' })) : null);
   if (!ROOMY) strip.classList.add('g-noroom');
+  setSub(SP.subB[FIRST_SUB] ? FIRST_SUB : 'now');
   // Mesos an hour (2026-11-27, Rimmah: more useful than per 1%, which moved behind ▾): the session card's Profit an hour
-  // (GrindSession.profitOf, so the two always agree), green when it pays and red when it costs, a dot until the counted
-  // window is 10 minutes. Its small line says whether loot is in it. Opened: Profit and Mesos per 1% (the same total over
+  // (GrindSession.profitOf; the card waits for 10 minutes), green when it pays and red when it costs, a dot until the counted
+  // window is 3 minutes and with a ~ until it is 10. Its small line says whether loot is in it. Opened: Profit and Mesos per 1% (the same total over
   // the EXP % gained, a dot until 1% is gained) over the three parts
   const sgnK = n => (n >= 0 ? '+' : '−') + fmtK(Math.abs(n));
+  const hrOf = P => P.perHr != null ? P.perHr : P.soon;
+  const hrText = P => P.perHr == null && P.soon != null ? '~' + (P.soon < 0 ? '−' : '') + fmtK(Math.abs(P.soon)) : P.perHr != null ? sgnK(P.perHr) : '·';
   function renderMeso(P, top) {
-    const v = !top && P ? P.perHr : null, pv = top ? (top.perHr != null ? top.perHr.toFixed(1) : '·') : v == null ? '·' : sgnK(v);
+    const v = !top && P ? hrOf(P) : null, pv = top ? (top.perHr != null ? top.perHr.toFixed(1) : '·') : P ? hrText(P) : '·';
     put(SP.profitL, top ? 'PQs/hr' : 'Mesos/hr');
     put(SP.profit, pv);
     attr(SP.profit, 'class', 'g-kn' + (v == null ? '' : v >= 0 ? ' pos' : ' neg'));
@@ -770,13 +787,16 @@ function mount(root, deps) {
     // (a rough Profit from pickup lines says about and how old its check is from the first pickup)
     put(SP.profitSub, !top && P && (P.lootCounted || P.sure) ? GS().profitWords(P, Date.now()) : '');
     put(SP.ptot, !P || P.total == null ? '·' : Math.abs(P.total) < 1e6 ? signed(P.total) : sgnK(P.total));   // a million and up in K and M, to fit its column
-    put(SP.phr, !P || P.perPct == null ? '·' : sgnK(P.perPct));
+    attr(SP.ptot, 'class', 'g-kn' + (!P || P.total == null ? '' : P.total >= 0 ? ' pos' : ' neg'));
+    for (const e of [SP.phr, SP.nPer]) put(e, !P || P.perPct == null ? '·' : sgnK(P.perPct));
+    attr(SP.nPer, 'class', !P || P.perPct == null ? '' : P.perPct >= 0 ? 'pos' : 'neg');
     // the three parts it is made of, each a word over its number (loot is a dot until a bag is counted)
-    const part = (e, v) => put(e, !P || v == null ? '·' : sgnK(v));
-    part(SP.pMesos, P && P.mesos); part(SP.pLoot, P && P.loot); part(SP.pPots, !P || P.potions == null ? null : -P.potions);
+    const part = (k, v) => { for (const e of [SP['p' + k], SP['n' + k]]) put(e, !P || v == null ? '·' : sgnK(v)); };
+    part('Mesos', P && P.mesos); part('Loot', P && P.loot); part('Pots', !P || P.potions == null ? null : -P.potions);
+    attr(SP.nPots, 'class', P && P.potions > 0 ? 'neg' : '');
   }
   // where the session went (GrindSession.spotsOf): each spot, then Map not read, On the way and Not fighting, so the times add up to the
-  // clock as shown (whole minutes). rows for the panel's fold and the page
+  // clock as shown (whole minutes). rows for the panel's Now and the page
   function spotRows(S, mins = S.mins) {
     const parts = [...S.spots, S.unread, S.way], raw = parts.map(p => p.mins), whole = raw.concat(Math.max(0, mins - raw.reduce((a, x) => a + x, 0)));
     // each rounded down, then the minutes left over go to the ones that lost the most
@@ -787,14 +807,13 @@ function mount(root, deps) {
       .concat(rest('Map not read', S.unread, shown[n]), rest('On the way', S.way, shown[n + 1]), idle ? [['Not fighting', '', fmtDur(idle)]] : []);
   }
   let spotsKey = null;
-  function renderSpots(s, S, where, mins) {
-    const come = showFold('spots', !!s && (!!stripView() || s.firstKillT != null));
-    if (s) {
-      put(SP.spotsW, where);
-      const rows = runOpen.spots ? spotRows(S, mins) : [], key = JSON.stringify(rows);
-      if (key !== spotsKey) { spotsKey = key; SP.spotsL.replaceChildren(...rows.map(foldRow)); }
-    }
-    if (come) overlay.fit();
+  function renderSpots(s, S, mins) {
+    const on = !!s && (!!stripView() || s.firstKillT != null), rows = on ? spotRows(S, mins) : [], grew = rows.length !== SP.spotsL.childElementCount || SP.spots.hidden === on;
+    show(SP.spots, on);
+    put(SP.spotsW, S && S.spots.length > 1 ? 'Maps this run' : 'Map'); put(SP.spotsT, fmtDur(mins));
+    const key = JSON.stringify(rows);
+    if (key !== spotsKey) { spotsKey = key; SP.spotsL.replaceChildren(...rows.map(foldRow)); }
+    if (grew) overlay.fit();
   }
   // what the bag and the shop window showed moving (GrindSession.movesOf), never part of Profit
   const MOVE_WORDS = { sold: 'Sold at the shop', pots: 'Potions bought', buys: 'Other shop buys', other: 'Trade, market or other' };
@@ -869,7 +888,7 @@ function mount(root, deps) {
   // the window closed: the next one starts over, on Home and unfolded
   function panelReset() {
     if (FOLDS) tabsOut(false);
-    popOpenNow = FIRST_OPEN; syncOpen(); runOpen.power = runOpen.spots = runOpen.money = moneyAll = false;
+    popOpenNow = FIRST_OPEN; syncOpen(); runOpen.power = runOpen.money = moneyAll = false;
     secPick = FIRST_SEC; movedRun = clickT = null; pqMoved = pqAuto = false; findClear(); syncSec(); SP.sec.scrollTop = 0;   // (and it may move again for the run going on)
   }
   // the panel moves to the right tab by itself (nextTab has the rules): asked after every reading and every second. movedRun is the run it
@@ -887,7 +906,7 @@ function mount(root, deps) {
     const to = nextTab({ tab: strip.dataset.sec, now, kills, pq, using: overlay.used() && !strip.classList.contains('g-pass'), clickT, words: !!SP.homeQ.value.trim(), moved: id != null && movedRun === id, pqMoved, pqAuto });
     if (to === strip.dataset.sec) return;
     if (to === 'pq') pqMoved = pqAuto = true;
-    if (to === 'run') movedRun = id;
+    if (to === 'run') { movedRun = id; if (!ROOMY) setSub('now'); }   // the site's window has Now's height, and can't grow for the others without a press
     goSec(to);
   }
   // the section showing: the one picked, or Run while its word is hidden (Party out of a party: the pick is kept for the next one), or Home for PQ's
@@ -951,7 +970,7 @@ function mount(root, deps) {
     side: () => (app ? SP.side : SP.ptab).getBoundingClientRect().width,
     font: () => FONT * scale / 100, scroller: () => SP.sec,
     // (and as Run without the tabs, so every tab has the one text size)
-    wide: () => { const D = strip.dataset, was = [D.open, D.tabs, D.sec]; D.open = '1'; D.tabs = '0'; D.sec = 'run'; D.wide = '0'; return () => { [D.open, D.tabs, D.sec] = was; const w = wideNow(); if (w) openW = w; D.wide = w ? '1' : '0'; }; },
+    wide: () => { const D = strip.dataset, was = [D.open, D.tabs, D.sec, D.sub]; D.open = '1'; D.tabs = '0'; D.sec = 'run'; D.sub = 'now'; D.wide = '0'; return () => { [D.open, D.tabs, D.sec, D.sub] = was; const w = wideNow(); if (w) openW = w; D.wide = w ? '1' : '0'; }; },
     grow: () => strip.dataset.wide === '1' ? (openW - WIDTHS.tile[1]) * scale / 100 : 0, thin: () => { strip.dataset.wide = ''; },
     left: () => SP.secRow.getClientRects().length ? SP.secRow.getBoundingClientRect().width : 0,
     // (on Tile the Needs you tab is outside the panel, and hiding it to measure would play its slide again)
@@ -2271,7 +2290,7 @@ function mount(root, deps) {
     renderBag();
     guard('the run summary', () => renderEndSum());
     if (!s) {
-      V.res.hidden = true; V.resLoot.hidden = true; sCard.update(null); renderSecLoot([], null);
+      V.res.hidden = true; V.resLoot.hidden = true; sCard.update(null);
       guard('the band', () => renderNow(null)); guard('the Party page', () => renderParty()); guard('the Now grinding card', () => renderCard()); guard('the pop-out panel', () => renderStrip());
       overlay.fit(); return;
     }
@@ -2522,11 +2541,13 @@ function mount(root, deps) {
     const ep = renderExp(s, o, saved, now, top);
     const minus = v => v < 0 ? '−' : '';
     const P = s ? GS().profitOf(s, saved ? s.tLast : now) : null;
+    if (P && saved) P.soon = null;   // a saved run's hourly number keeps its 10 minutes
     renderMeso(P, top);
     renderMoney(s);
     // the app window's bar: the run's length beside the light and Profit an hour, the pop-out's own number (a saved run's come from endedOf)
     const po = s && !saved ? partyOf(s, o) : null;
-    if (appView && !saved) appView.live({ len: s ? spotsWords(GS().spotsOf(s), o.mins) || fmtDur(o.mins) : '', mins: s ? o.mins : 0, profit: !s ? '' : P.perHr != null ? sgnK(P.perHr) : '·', tone: !s || !P.perHr ? '' : P.perHr > 0 ? 'pos' : 'neg', party: po });
+    if (appView && !saved) appView.live({ len: s ? spotsWords(GS().spotsOf(s), o.mins) || fmtDur(o.mins) : '', mins: s ? o.mins : 0, profit: !s ? '' : hrText(P), tone: !s || !hrOf(P) ? '' : hrOf(P) > 0 ? 'pos' : 'neg', party: po });
+    panelLoot(s, saved);
     renderSecParty(po); renderPartyFold(po);
     // Kills a minute (opened): EXP an hour's number, over the map's average EXP a kill. No map known, no average: a dot. A saved run has no window
     const avg = s ? avgExp(mapOfNow(s)) : null, kp = !saved && avg ? killsPerMin(ep.value, avg) : null;
@@ -2856,7 +2877,7 @@ function mount(root, deps) {
     put(SP.elMap, tile ? '' : pmW); hoverText(SP.elMap, pmW);   // Bar cuts a long name with dots: whole in the hover
     put(SP.elDot, pm && !tile ? ' · ' : '');
     put(SP.elTime, tile || fmtDur(mins));
-    renderSpots(s, S, many || (pmW ? pmW + ' · ' : '') + fmtDur(mins), mins);
+    renderSpots(s, S, mins);
   }
   // a layout picked (from ⇆ Layout's row, or its picture in Settings): the panel fades out, takes the new layout, and the
   // window fits it (the overlay resizes its window when the browser lets it), fades back in, and is kept for next time.
@@ -3168,11 +3189,6 @@ function mount(root, deps) {
     V.resLoot.hidden = !loot;
     const lg = loot ? logBlock(s, R) : null;
     lootTotal = !loot ? null : lg ? lg.total : R.loot ? R.loot.value : null;
-    // the panel's Loot: the same rows as Item, Got and Worth (the bag's list when the lines name nothing)
-    const pic = id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null;
-    renderSecLoot(!loot ? null : lg ? lg.log.rows.map(r => ({ id: r.id, src: pic(r.id), name: r.name, got: r.count, worth: r.value }))
-      : R.loot && R.loot.items.length ? window.GrindNow.pickedRows(R.loot, [], lootIdx || { cells: {} }, Infinity, drops).rows.map(r => ({ src: cellPic(r.cell), name: r.name, got: r.n, worth: r.fm ? r.fm * r.n : r.value }))
-      : [], lootTotal);
     if (lg) {
       // redrawn only when what it shows changes, like the bag's list below
       if (lg.key !== lootKey) { lootKey = lg.key; V.resLoot.replaceChildren(...lg.build()); }
@@ -3352,36 +3368,38 @@ function mount(root, deps) {
       mobs: mapMobs, mobIds: mapMobs.map(m => m.id), D: drops, sprites: mobSprites, L: lootIdx, cls: classId, level: levelNow(),
       noMap: !mapId, lemon: pictures.Icons[LEMON_IDS[0]] || null });
     const log = PICKUPS && session && !viewing ? GS().logOf(session) : null;
-    renderSecDrops(log);
+    renderSecDrops();
     if (appView) appView.update({ session: going(), sharing: st.sharing, noMap: !mapId, mobs: mapMobs, D: drops, cls: classId, level: levelNow(), lootOn,
       log, total: session && !viewing ? lootTotal : null,
       ended: viewing ? endedOf(viewing) : null });
   }
-  // Drops in the panel (one panel step 2): the page's Drops here at panel width with the NPC column left out. Monster chips when
-  // more than one lives here, then Item, Got and FM for the one picked; five rows, then Show more (the part scrolls past 20em)
-  let sDropsKey = null, sMob = null, sMore = false, sLog = null;
-  function renderSecDrops(log) {
-    sLog = log;
-    const N = window.GrindNow, mobs = mapMobs, caught = log && log.rows ? new Map(log.rows.map(r => [r.id, r.count])) : null;
+  // Drops here in the panel's Run (one panel step 2): the page's Drops here at panel width with the NPC column left out. Monster chips when
+  // more than one lives here, then Item, Got and FM for the one picked; five rows, then Show more and Show less (the part scrolls past 20em)
+  // The map is the one picked or read, also under Last session. A saved run on show has its own. Got is the run's the panel shows
+  let sDropsKey = null, sMob = null, sMore = false;
+  const pickedOf = s => s.savedCard ? s.savedCard.log || [] : PICKUPS ? GS().logOf(s).rows : [];
+  function renderSecDrops() {
+    const run = stripSession(), own = run && run !== ended ? mapOfNow(run) : mapId;
+    const N = window.GrindNow, mobs = own === mapId ? mapMobs : mobsOf(own).sort((a, b) => b.count - a.count);
+    const caught = PICKUPS && run && mapOfNow(run) === own ? new Map(pickedOf(run).map(r => [r.id, r.count])) : null;
     const L = drops && mobs.length ? N.dropList(mobs.map(m => m.id), drops, classId, levelNow(), caught) : null;
     if (!mobs.some(m => m.id === sMob)) { sMob = mobs.length ? mobs[0].id : null; sMore = false; }
     const i = mobs.findIndex(m => m.id === sMob), rows = L && i >= 0 ? L.groups[i].rows : [], mob = mobs[i];
     const key = JSON.stringify([sMob, sMore, mobs.map(m => m.id), rows.map(r => [r.id, r.n, r.price, r.you]), !!drops, !!lootIdx, !!caught]);
     if (key === sDropsKey) return;
     sDropsKey = key;
-    const again = () => renderSecDrops(sLog);
     const pic = id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null;
     SP.sDrops.replaceChildren(...[
       el('h3', { class: 'g-sh' }, el('span', {}, 'Drops here'), mob && rows.length ? el('small', {}, mob.name + ' · ' + (caught ? rows.filter(r => r.n > 0).length + ' of ' + rows.length + ' seen' : rows.length + ' drops')) : null),
-      mobs.length > 1 ? el('div', { class: 'g-mobrow' }, ...mobs.map(m => el('button', { type: 'button', class: 'g-mchip', 'aria-pressed': String(m.id === sMob), onclick: () => { sMob = m.id; sMore = false; SP.sec.scrollTop = 0; again(); } }, m.name))) : null,
+      mobs.length > 1 ? el('div', { class: 'g-mobrow' }, ...mobs.map(m => el('button', { type: 'button', class: 'g-mchip', 'aria-pressed': String(m.id === sMob), onclick: () => { sMob = m.id; sMore = false; SP.sec.scrollTop = 0; renderSecDrops(); } }, m.name))) : null,
       !mobs.length ? el('p', { class: 'g-snote' }, 'Pick your map to see what drops here.')
         : !rows.length ? el('p', { class: 'g-snote' }, drops ? 'No drops logged for this one yet.' : '·')
         : window.GrindNow.table({ el, fmtK }, ['Got', 'FM'], (sMore ? rows : rows.slice(0, 5)).map(r => ({ id: r.id, src: pic(r.id), name: r.short, got: r.n,
           fm: r.cozy ? r.price : null, cozy: r.cozy, tag: r.you ? el('span', { class: 'k-tag y' }, 'For you') : null }))),
-      rows.length > 5 && !sMore ? el('div', { class: 'g-sfoot' }, el('span', {}, '5 of ' + rows.length), el('button', { type: 'button', class: 'g-smore', onclick: () => { sMore = true; again(); } }, 'Show more')) : null].filter(Boolean));
-    if (popOpenNow && strip.dataset.sec === 'drops') overlay.fit();
+      rows.length > 5 ? el('div', { class: 'g-sfoot' }, el('span', {}, (sMore ? 'All ' : '5 of ') + rows.length), el('button', { type: 'button', class: 'g-smore', onclick: () => { sMore = !sMore; if (!sMore) SP.sec.scrollTop = 0; renderSecDrops(); } }, sMore ? 'Show less' : 'Show more')) : null].filter(Boolean));
+    if (subOn('drops')) overlay.fit();
   }
-  // Loot in the panel (one panel step 3): What you picked up as Item, Got and Worth, five rows then Show more, the total as the foot.
+  // Picked up in the panel's Run (one panel step 3): What you picked up as Item, Got and Worth, five rows then Show more, the total as the foot.
   // items null: Count my loot is off
   let sLootKey = null, sLootMore = false, sLootArgs = [[], null];
   function renderSecLoot(items, total) {
@@ -3395,8 +3413,18 @@ function mount(root, deps) {
         : !n ? el('p', { class: 'g-snote' }, 'Nothing picked up yet.')
         : window.GrindNow.table({ el, fmtK: K }, ['Got', 'Worth'], sLootMore ? items : items.slice(0, 5)),
       n ? el('div', { class: 'g-sfoot' }, el('span', {}, 'Worth in all ', el('b', {}, total == null ? '·' : K(total))),
-        n > 5 && !sLootMore ? el('button', { type: 'button', class: 'g-smore', onclick: () => { sLootMore = true; renderSecLoot(...sLootArgs); } }, 'Show more') : null) : null].filter(Boolean));
-    if (popOpenNow && strip.dataset.sec === 'loot') overlay.fit();
+        n > 5 ? el('button', { type: 'button', class: 'g-smore', onclick: () => { sLootMore = !sLootMore; if (!sLootMore) SP.sec.scrollTop = 0; renderSecLoot(...sLootArgs); } }, sLootMore ? 'Show less' : 'Show more') : null) : null].filter(Boolean));
+    if (subOn('got')) overlay.fit();
+  }
+  // for the run the panel shows, the last one too, whatever run the page has open: the pickup lines' rows, the bag's list when they name nothing
+  function panelLoot(s, saved) {
+    const R = s ? GS().result(s, saved ? s.tLast : Date.now()) : null;
+    if (!R) return renderSecLoot(lootOn ? [] : null, null);
+    if (R.mode !== 'loot') return renderSecLoot(null, null);
+    const log = pickedOf(s), pic = id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null;
+    renderSecLoot(log.length ? log.map(r => ({ id: r.id, src: pic(r.id), name: r.name, got: r.count, worth: r.value }))
+      : R.loot && R.loot.items.length ? window.GrindNow.pickedRows(R.loot, [], lootIdx || { cells: {} }, Infinity, drops).rows.map(r => ({ src: cellPic(r.cell), name: r.name, got: r.n, worth: r.fm ? r.fm * r.n : r.value }))
+      : [], log.length ? log.reduce((a, r) => a + r.value, 0) : R.loot ? R.loot.value : null);
   }
   // Home in the panel (spec 2026-12-15-home-first): your character (deps.character, what Home's ClassicRank card kept), what you ate with
   // your place on Top eaters, then your record and boxes opened, all in columns (spec 2026-12-16-home-look-and-item-search). The board and the box count are asked only while Home is open, at most every 5 minutes (deps.board is Home's own ask)

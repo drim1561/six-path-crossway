@@ -272,7 +272,7 @@ function spentBetween(s, a, b) {
 // spent on potions bought between looks is kept with each look, so a refill isn't counted as mesos lost.
 // A change of 30,000 or more between two looks that potions bought don't explain is asked about: a trade or a big buy
 // isn't grinding, and the player can leave it out.
-const JUMP = 30000, RATE_MIN = 10;
+const JUMP = 30000, RATE_MIN = 10, RATE_SOON = 3;
 // quiet: a step inside a shop visit (buying and selling at the shop is never asked about). Returns the total it moved
 // from when a new total counted, else undefined
 // the minutes between the first and latest look, party quests left out
@@ -1626,10 +1626,11 @@ function townOf(s, t) {
   return { trips: tw.trips + 1, ms: tw.ms + Math.max(0, s.activeMs - tw.open) };
 }
 // the Profit tile's parts and Mesos per 1%, all from result(). lootTabs: how many tabs have had every row looked at since the last
-// sale (null without loot); lookT: the latest meso look, which is how old the number is
+// sale (null without loot); lookT: the latest meso look, which is how old the number is. soon: the hourly number from RATE_SOON minutes
+// until perHr has its RATE_MIN, only ever shown, never saved or compared
 function profitOf(s, t) {
-  const o = result(s, t);
-  return { total: o.total, perHr: o.perHr, perPct: o.perPct, mesos: o.window ? o.pickedUp + o.sold - o.otherBuys : null, loot: o.loot ? o.loot.value : null, potions: o.potions, lootCounted: !!o.loot,
+  const o = result(s, t), W = o.window;
+  return { total: o.total, perHr: o.perHr, soon: o.perHr == null && o.total != null && W && W.mins >= RATE_SOON && W.mins < RATE_MIN ? o.total / (W.mins / 60) : null, perPct: o.perPct, mesos: o.window ? o.pickedUp + o.sold - o.otherBuys : null, loot: o.loot ? o.loot.value : null, potions: o.potions, lootCounted: !!o.loot,
     from: o.from, lootTabs: o.loot ? o.loot.tabs : null, lootOn: s.mode === 'loot', lootStarted: !!(s.bag && s.bag.startT), lookT: o.sure ? o.lookT : s.meso && s.meso.last ? s.meso.last.t : null, sure: o.sure };
 }
 // the small line under Profit: how much of the loot is in it, and from 5 minutes how old it is. With no loot in it yet it
