@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-16h",
-  "note": "Party quest boxes count again when the game draws its chat a little dimmer",
+  "version": "2026-12-16i",
+  "note": "Prices are fresh from Cozy Markets",
   "past": [
+    {
+      "version": "2026-12-16h",
+      "note": "Party quest boxes count again when the game draws its chat a little dimmer"
+    },
     {
       "version": "2026-12-16g",
       "note": "Find any item from Home to see its price and which monsters drop it, and Home has a tidier look"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-15d",
       "note": "Mesos and loot count from the pickup lines, so nothing asks you to open your bag"
-    },
-    {
-      "version": "2026-12-15c",
-      "note": "Tall maps like The Dimlit Path are read at any scroll, and the party quest panel says more about your pace and boxes"
     }
   ]
 }
