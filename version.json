@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-17b",
-  "note": "New Prices tab: look up any item, pick the stats you want, and see the cheapest Free Market shops selling it",
+  "version": "2026-12-17c",
+  "note": "Fixed who drops some scrolls, stars and gear, and prices are fresh from Cozy Markets",
   "past": [
+    {
+      "version": "2026-12-17b",
+      "note": "New Prices tab: look up any item, pick the stats you want, and see the cheapest Free Market shops selling it"
+    },
     {
       "version": "2026-12-17a",
       "note": "Grind's Run tab: your numbers in one line, with Now, Drops here and Picked up to flip between"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-16c",
       "note": "Bought more bag slots? The bag tabs now find their new length and turn green again."
-    },
-    {
-      "version": "2026-12-16b",
-      "note": "The Holiday Mystery Fashion Crate is on NX Crates, and a crate item under your mouse is read now"
     }
   ]
 }
