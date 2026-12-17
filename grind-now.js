@@ -127,24 +127,26 @@ function pickedRows(loot, wanted, L, limit = 5, D = null) {
 }
 
 // Home's item search (spec 2026-12-16-home-look-and-item-search). itemList: every item there is, one for each name (P = data/item-prices.json):
-// { name, find: its words as findItems compares them, cell: its picture or null, npc, price, cozy, sold: the price comes from sales, mobs: ids }
+// { name, find: its words as findItems compares them, ids: its game ids, more than one where items share a name (mostly his and hers), none for most
+// cash items, cell: its picture or null, npc, price, cozy, sold: the price comes from sales, mobs: ids }
 const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 function itemList(L, D, P) {
   const by = new Map(), key = n => plain(n) || String(n).trim();   // (Cozy spells some names with other marks)
-  const add = (name, cell, npc, p) => {
+  const add = (name, cell, npc, p, id) => {
     const k = key(name), had = by.get(k);
-    if (!had) by.set(k, { name: String(name).trim(), find: plain(name), cell, npc: npc || 0, price: p ? p[0] : null, cozy: p ? p[1] : null, sold: !!(p && p[2]), mobs: [] });
+    if (!had) by.set(k, { name: String(name).trim(), find: plain(name), cell, npc: npc || 0, price: p ? p[0] : null, cozy: p ? p[1] : null, sold: !!(p && p[2]), mobs: [], ids: id ? [+id] : [] });
     else {
+      if (id && !had.ids.includes(+id)) had.ids.push(+id);
       if (!had.npc && npc) had.npc = npc;
       if (!had.price && p) [had.price, had.cozy, had.sold] = [p[0], p[1], !!p[2]];
     }
   };
-  for (const [id, [, name, npc, cell]] of Object.entries(L.items)) add(name, cell, npc, P.fm[id]);
+  for (const [id, [, name, npc, cell]] of Object.entries(L.items)) add(name, cell, npc, P.fm[id], id);
   for (const [name, ...p] of P.more) add(name, null, 0, p);
   for (const m of Object.keys(D.mobs)) for (const id of D.mobs[m]) {
     const n = L.items[id] ? L.items[id][1] : (D.items[id] || {}).n;
     if (!n) continue;
-    if (!by.has(key(n))) add(n, null, D.items[id].npc, null);   // a drop neither of them has
+    if (!by.has(key(n)) || !L.items[id]) add(n, null, D.items[id].npc, null, id);   // a drop neither of them has
     const on = by.get(key(n)).mobs;
     if (!on.includes(+m)) on.push(+m);
   }

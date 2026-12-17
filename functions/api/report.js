@@ -133,26 +133,26 @@ async function postTo(url, msg, fetchFn) {
   } catch (e) { console.error('discord unreachable', (e && e.name) || 'error'); return false; }
 }
 
-// One turn against the hour. With the D1 binding LIMITS_DB the count is one for every Cloudflare location (plan:
+// One turn against the hour (fm.js: cap turns in span ms). With the D1 binding LIMITS_DB the count is one for every Cloudflare location (plan:
 // docs/superpowers/specs/2026-12-10-security-hardening.md); without it, or when D1 fails, the Map, which one isolate sees.
 // all caps everyone together (0 for no such cap). Only a hash of the IP is kept, and rows older than an hour go.
-export async function takeTurn(env, limits, ip, t, name, all) {
+export async function takeTurn(env, limits, ip, t, name, all, cap = CAPS.perHour, span = HOUR) {
   if (env && env.LIMITS_DB) try {
-    const db = env.LIMITS_DB, since = t - HOUR;
+    const db = env.LIMITS_DB;
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
     const k = 'ip:' + name + ':' + hash, a = (all ? 'all:' : 'in:') + name;
     const out = await db.batch([
       db.prepare('create table if not exists hits (k text not null, t integer not null)'),
       db.prepare('create index if not exists hits_k on hits (k, t)'),
-      db.prepare('delete from hits where t <= ?1').bind(since),
+      db.prepare('delete from hits where t <= ?1').bind(t - HOUR),
       // one statement, so two requests at once can't both take the last turn, and nothing is written over a cap
       db.prepare('insert into hits (k, t) select v.k, ?3 from (select ?1 as k union all select ?2) v where (select count(*) from hits where k = ?1 and t > ?4) < ?5 and (select count(*) from hits where k = ?2 and t > ?4) < ?6')
-        .bind(k, a, t, since, CAPS.perHour, all || 1e9),
+        .bind(k, a, t, t - span, cap, all || 1e9),
     ]);
     return { over: !out[out.length - 1].meta.changes, undo: () => db.prepare('delete from hits where t = ?1 and k in (?2, ?3)').bind(t, k, a).run().catch(() => {}) };
   } catch (e) { console.error('limits db', (e && e.name) || 'error'); }
-  const key = name + ' ' + ip, recent = (limits.get(key) || []).filter(x => t - x < HOUR);
-  if (recent.length >= CAPS.perHour) { limits.set(key, recent); return { over: true }; }
+  const key = name + ' ' + ip, recent = (limits.get(key) || []).filter(x => t - x < span);
+  if (recent.length >= cap) { limits.set(key, recent); return { over: true }; }
   limits.set(key, recent.concat(t));
   if (limits.size > 2000) for (const [k, v] of limits) if (!v.some(x => t - x < HOUR)) limits.delete(k);
   return { over: false, undo: () => { const mine = limits.get(key) || [], i = mine.lastIndexOf(t); if (i >= 0) limits.set(key, mine.slice(0, i).concat(mine.slice(i + 1))); } };

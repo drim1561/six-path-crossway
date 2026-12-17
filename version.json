@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-17a",
-  "note": "Grind's Run tab: your numbers in one line, with Now, Drops here and Picked up to flip between",
+  "version": "2026-12-17b",
+  "note": "New Prices tab: look up any item, pick the stats you want, and see the cheapest Free Market shops selling it",
   "past": [
+    {
+      "version": "2026-12-17a",
+      "note": "Grind's Run tab: your numbers in one line, with Now, Drops here and Picked up to flip between"
+    },
     {
       "version": "2026-12-16j",
       "note": "Lighter on your PC while tucked away, and PQ boxes count over light floors again"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-16b",
       "note": "The Holiday Mystery Fashion Crate is on NX Crates, and a crate item under your mouse is read now"
-    },
-    {
-      "version": "2026-12-16a",
-      "note": "The party quests tab shows your last PQ time, with the average of your last 2 and last 5"
     }
   ]
 }

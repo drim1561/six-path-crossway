@@ -1980,20 +1980,20 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip[data-layout="tile"] .g-sec { grid-area: grid; display: block; max-height: 26.25em; overflow-y: auto; overscroll-behavior: contain; }
 .g-strip[data-layout="tile"]:is([data-sec="run"], [data-sec="pq"]) .g-sec { max-height: 20em; }
 /* the site's window can't grow by itself: Now has one height there and EXP an hour keeps its small line's room, so a
-   new map squeezes nothing, and Home is as tall as Run. Drops here and Picked up keep five rows' room from the start */
+   new map squeezes nothing, and Home and Prices are as tall as Run. Drops here and Picked up keep five rows' room from the start */
 .g-strip.g-noroom[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-sub="now"]) .g-sec { box-sizing: border-box; min-height: 16em; }
 .g-strip.g-noroom[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-sub="now"] .g-sec { box-sizing: border-box; height: 12.5em; }
 .g-strip.g-noroom[data-layout="tile"][data-wide="1"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-sub="now"] .g-sec { height: 10em; }
 .g-strip.g-noroom[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-k-exp { box-sizing: border-box; min-height: 6.5em; align-content: start; }
-.g-strip.g-noroom[data-layout="tile"][data-wide="0"][data-sec="home"] .g-sec { box-sizing: border-box; min-height: 31.2em; }
-.g-strip.g-noroom[data-layout="tile"][data-wide="1"][data-sec="home"] .g-sec { min-height: 26em; }
+.g-strip.g-noroom[data-layout="tile"][data-wide="0"]:is([data-sec="home"], [data-sec="prices"]) .g-sec { box-sizing: border-box; min-height: 31.2em; }
+.g-strip.g-noroom[data-layout="tile"][data-wide="1"]:is([data-sec="home"], [data-sec="prices"]) .g-sec { min-height: 26em; }
 /* the numbers on top are Run's (and PQ's own there). On any other tab only the bag's tab lights still come out, under the light */
 .g-strip[data-layout="tile"][data-open="1"]:not([data-sec="run"], [data-sec="pq"]) .g-body :is(.g-tiles, .g-four, .g-k-exp:not(:has(.g-flip:not([hidden])))),
 .g-strip[data-layout="tile"][data-open="1"]:not([data-sec="run"], [data-sec="pq"]) .g-k-exp > :not(.g-el) { display: none !important; }
 .g-strip[data-layout="tile"] .g-ssec { contain: inline-size; padding: 0 1em .5em; border-top: 1px solid var(--g-line); }
 .g-strip[data-layout="tile"]:not([data-sec="run"][data-sub="now"]) .g-sec > .g-grid { display: none; }
 .g-strip[data-layout="tile"][data-sec="party"] .g-sparty, .g-strip[data-layout="tile"][data-sec="run"][data-sub="drops"] .g-sdrops,
-.g-strip[data-layout="tile"][data-sec="run"][data-sub="got"] .g-sloot, .g-strip[data-layout="tile"][data-sec="home"] .g-shome,
+.g-strip[data-layout="tile"][data-sec="run"][data-sub="got"] .g-sloot, .g-strip[data-layout="tile"][data-sec="home"] .g-shome, .g-strip[data-layout="tile"][data-sec="prices"] .g-sprices,
 .g-strip[data-layout="tile"][data-sec="crates"] .g-scrates, .g-strip[data-layout="tile"][data-sec="recipes"] .g-srecipes,
 .g-strip[data-layout="tile"][data-sec="path"] .g-spath, .g-strip[data-layout="tile"][data-sec="pq"] .g-spq { display: block; }
 /* Crates (box.js secView): a find line, then rows of picture, name, a price that links to Cozy, one quiet line under */
@@ -2034,8 +2034,8 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-srow .g-kl { font: 400 .8125em/1.25 var(--font-body); color: var(--muted); }
 /* Home (spec 2026-12-16-home-look-and-item-search): your character and its ranks, what you ate, your record, one gap (--hg) between everything.
    The numbers sit in columns with a thin line between, one size and one weight. Only the level is big and gold */
-.g-strip .g-shome { --hg: .75em; }
-.g-strip .g-shome .bx-find { margin: var(--hg) 0; }
+.g-strip .g-sfind { --hg: .75em; }
+.g-strip .g-sfind .bx-find { margin: var(--hg) 0; }
 .g-strip .g-homeb { display: grid; gap: var(--hg); align-content: start; }
 .g-strip .g-homeb > * { min-width: 0; }
 .g-strip .g-me { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--hg); align-items: center; }
@@ -2054,11 +2054,11 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-cell > img { flex: none; margin-top: .4em; width: 1.5em; height: 1.5em; object-fit: contain; image-rendering: pixelated; }
 .g-strip .g-hpart { display: grid; gap: .5em; padding-top: var(--hg); border-top: 1px solid var(--g-line); }
 .g-strip .g-homeb > .g-hpart:first-child { padding-top: 0; border-top: 0; }
-.g-strip .g-shome .g-sh { padding: 0; font-weight: 400; }
-.g-strip .g-shome .g-sh > span { color: var(--ink); font-weight: 500; }
+.g-strip .g-sfind .g-sh { padding: 0; font-weight: 400; }
+.g-strip .g-sfind .g-sh > span { color: var(--ink); font-weight: 500; }
 .g-strip .g-homeb .g-sh small { white-space: normal; text-align: right; }
 /* the narrow panel: the record two and two, three pictures over their numbers */
-.g-strip:not([data-wide="1"]) .g-shome { --hg: .6em; }
+.g-strip:not([data-wide="1"]) .g-sfind { --hg: .6em; }
 .g-strip:not([data-wide="1"]) .g-me-rk { grid-template-columns: repeat(3, auto); }
 .g-strip:not([data-wide="1"]) .g-cells.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .g-strip:not([data-wide="1"]) .g-cells.four > :nth-child(odd) { padding-left: 0; border-left: 0; }
@@ -2091,6 +2091,38 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-item a.g-kn { display: inline-block; margin-bottom: .15em; border-bottom: 1px dotted var(--muted); }
 .g-strip .g-item a.g-kn:hover { color: var(--lime); }
 .g-strip .g-item small { display: block; font: 400 .75em/1.3 var(--font-body); color: var(--muted); }
+.g-strip .g-smore.g-hsee { display: block; padding: 0 0 .75em; font-size: .8125em; }
+/* Prices (spec 2026-12-17-fm-price-check): an item as on Home, the stats wanted, the numbers, the line, then a row per shop */
+.g-strip .g-sprices .under { visibility: hidden; }
+.g-strip .g-pwhich { display: flex; flex-wrap: wrap; gap: .4em; padding-top: .5em; }
+.g-strip .g-pwhich button { display: grid; place-items: center; width: 2.25em; height: 2.25em; margin: 0; padding: .15em; border: 1px solid var(--g-line); border-radius: var(--r-b); background: none; color: var(--muted); font: 400 1em/1 var(--font-num); cursor: pointer; }
+.g-strip .g-pwhich button[aria-pressed="true"] { border-color: var(--lime); }
+.g-strip .g-pwhich img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+.g-strip .g-picks { display: flex; flex-wrap: wrap; align-items: center; gap: .5em; padding-bottom: .75em; font-size: .8125em; color: var(--muted); }
+.g-strip .g-pstat { display: inline-flex; align-items: center; height: 2.1em; padding: 0 .2em 0 .4em; border: 1px solid var(--g-line); border-radius: var(--r-b); color: var(--ink); }
+.g-strip .g-pstat select { max-width: 9.5em; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); font: 400 1em/1.25 var(--font-body); cursor: pointer; }
+.g-strip .g-pstat option { background: var(--page); color: var(--ink); }
+.g-strip .g-pstat button { width: 1.7em; height: 1.7em; margin: 0; padding: 0; border: 0; border-radius: var(--r-b); background: none; color: var(--muted); font: 400 1.1em/1 var(--font-body); cursor: pointer; }
+.g-strip .g-pwhich button:hover, .g-strip .g-pstat button:hover { background-color: var(--hover); color: var(--ink); }
+.g-strip .g-pnum { box-sizing: content-box; margin: 0 0 0 .3em; padding: .1em 0; border: 0; background: none; color: var(--num-big); font: 500 1em/1.25 var(--font-num); text-align: right; }
+.g-strip .g-pout { display: grid; gap: .6em; }
+.g-strip .g-pout > * { min-width: 0; }
+.g-strip .g-pout :is(.g-snote, .g-sh) { padding: 0; }
+.g-strip .g-pout > .g-cells .g-cell:first-child b { color: var(--num-big); }
+.g-strip .g-ptrend svg { display: block; width: 100%; height: 2em; overflow: visible; }
+.g-strip .g-ptrend path { fill: none; stroke: var(--num-big); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.g-strip .g-ptrend small { display: block; margin-top: .3em; font: 400 .75em/1.3 var(--font-body); color: var(--muted); }
+.g-strip .g-shop { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; column-gap: .75em; align-items: center; padding: .4em 0; border-top: 1px solid var(--g-line); font: 400 .8125em/1.35 var(--font-body); color: var(--muted); }
+.g-strip .g-sh + .g-shop { border-top: 0; }
+.g-strip .g-shop > span:first-child { color: var(--ink); }
+.g-strip .g-shop small { display: block; font-size: .95em; color: var(--muted); overflow-wrap: anywhere; }
+.g-strip .g-shop b { font: 500 1em/1.25 var(--font-num); font-variant-numeric: tabular-nums; color: var(--num-big); text-align: right; white-space: nowrap; }
+.g-strip .g-pout .g-snote a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--muted); }
+.g-strip .g-pout .g-snote a:hover { color: var(--lime); }
+/* the narrow panel: what a shop's has goes under where it is */
+.g-strip:not([data-wide="1"]) .g-shop { grid-template-columns: minmax(0, 1fr) auto; }
+.g-strip:not([data-wide="1"]) .g-shop > span + span { grid-area: 2 / 1; }
+.g-strip:not([data-wide="1"]) .g-shop > b { grid-area: 1 / 2 / 3; }
 .g-strip .hr-who { padding: .5em 0; gap: .5em; font-size: .8125em; }
 .g-strip .g-srow .g-kn { font-size: 1.125em; line-height: 1.2; white-space: nowrap; }
 /* By person (spec 2026-12-13-by-person): a light, the name as the game drew it, class and level, the slice. Not counted: the
@@ -3652,9 +3684,11 @@ const CONFIG = {
   reportUrl: 'https://sixpathcrossway.pages.dev/api/report',
   // a claimed Frequent Eater card is told to functions/api/claim.js, which posts it to Rimmah's private #claims
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
+  // the pop-out's Prices tab: functions/api/fm.js asks HeneFM
+  fmUrl: 'https://sixpathcrossway.pages.dev/api/fm',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-17a',
+  version: '2026-12-17b',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -5124,7 +5158,7 @@ function loadGrind() {
       signOut: () => api.signOut().catch(() => {}).then(() => setSession(null)), app: APP,
       // the flag on the pop out: the small report form, its pictures taken now
       report: (close, done) => loadFlag().then(() => window.Flag.quick({ api, el, config: CONFIG, view: 'grind', reporter: reporters.grind, game: window.Reader && window.Reader.grab ? window.Reader.grab() : null, gameAt: null, session: state.session, onDone: sent => { done(sent); close(); } })), appDownload: CONFIG.appDownload,
-      claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl, board: askBoard, character: rankPanel, playing: rankPlaying, crates: () => loadBoxes(),
+      claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl, fmUrl: CONFIG.fmUrl, board: askBoard, character: rankPanel, playing: rankPlaying, crates: () => loadBoxes(),
       // recipes: the panel's Recipes section (recipes.js panel) over the data the Recipes tab loads
       recipes: box => loadRecipes().then(() => { if (box.dataset.on) return; if (!recipesData) { box.innerHTML = '<p class="g-snote">Recipes didn\'t load. Pick Recipes again to try once more.</p>'; return; } box.dataset.on = '1'; window.Recipes.panel(box, { data: recipesData, app: !!APP }); }),
       // path: the panel's Path section (builds.js panel), the Your Path page's own guide; Read stats there is its Read from game

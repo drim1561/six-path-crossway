@@ -620,7 +620,7 @@ function mount(root, deps) {
   // the sections ▾ opens to (one panel steps 2 and 3). Party only in a party
   // the tabs run down the left (spec 2026-12-15-home-first). Crates is filled by box.js through pop.sec, Recipes by recipes.js's panel
   // (deps.recipes), Path by builds.js's panel (deps.path)
-  const SECS = [['home', 'Home'], ['run', 'Run'], ['party', 'Party'], ['pq', 'PQ'], ['crates', 'Crates'], ['recipes', 'Recipes'], ['path', 'Path']];
+  const SECS = [['home', 'Home'], ['prices', 'Prices'], ['run', 'Run'], ['party', 'Party'], ['pq', 'PQ'], ['crates', 'Crates'], ['recipes', 'Recipes'], ['path', 'Path']];
   // the tabs fold away while the panel isn't used (home first), in the app only: out for 5 seconds at the start, back with the mouse or the
   // keyboard, gone 2 seconds after. The site's pop-out can resize only just after a press, and an app without moveOverlay can't keep
   // the right edge still, so there they stay. They start folded in the app and come out once the window is in its place (onOpen).
@@ -688,13 +688,18 @@ function mount(root, deps) {
   const showFold = (k, on) => { const was = SP[k].hidden; show(SP[k], on); show(SP[k + 'L'], runOpen[k]); attr(SP[k + 'B'], 'aria-expanded', String(runOpen[k])); return was === on; };
   // name, the quiet line under it, the number
   const foldRow = ([w, sub, v, c]) => el('div', { class: 'g-srow' }, el('span', { class: 'g-kl' }, w, sub ? el('small', {}, sub) : null), el('b', { class: 'g-kn' + (c ? ' ' + c : '') }, v));
-  // Home: the find box, then what renderSecHome fills (homeB) and the search's results (homeF) in the one place, so the panel is never shorter
+  // Home and Prices: a find box, then what the tab shows with no words (base; Home's is filled by renderSecHome) and the search's results (F) in the one place, so the panel is never shorter
   // than Home while you type, and a redraw of Home leaves the words and the keyboard alone
-  const homeParts = () => el('div', { class: 'g-ssec g-shome', onkeydown: e => { if (e.key === 'Escape' && SP.homeQ.value) { e.preventDefault(); findClear(); SP.homeQ.focus(); } } },
-    SP.homeQ = el('input', { class: 'bx-find', type: 'search', placeholder: 'Find any item', 'aria-label': 'Find any item', autocomplete: 'off', spellcheck: 'false',
-      onfocus: () => loadItems(), oninput: () => { loadItems(); findNew(); },
-      onkeydown: e => { if (e.key === 'Enter' && !e.isComposing && !openItem && firstHit) { openItem = firstHit; findMore = false; renderFind(); } } }),
-    el('div', { class: 'g-hin' }, SP.homeB = el('div', { class: 'g-homeb' }), SP.homeF = el('div', { class: 'g-homef', hidden: '' })));
+  // finders: by tab, its box (q), base and F, the item open by its name, whether Show more was pressed, and what Enter opens (first)
+  const finders = {}, typed = () => { const B = finders[strip.dataset.sec]; return !!B && !!B.q.value.trim(); };
+  function findPart(k, words, base) {
+    const B = finders[k] = { k, base, open: null, more: false, first: null };
+    return el('div', { class: 'g-ssec g-sfind g-s' + k, onkeydown: e => { if (e.key === 'Escape' && B.q.value) { e.preventDefault(); findClear(B); B.q.focus(); } } },
+      B.q = el('input', { class: 'bx-find', type: 'search', placeholder: words, 'aria-label': words, autocomplete: 'off', spellcheck: 'false',
+        onfocus: () => loadItems(), oninput: () => { loadItems(); findNew(B); },
+        onkeydown: e => { if (e.key === 'Enter' && !e.isComposing && !B.open && B.first) openIn(B, B.first); } }),
+      el('div', { class: 'g-hin' }, base, B.F = el('div', { class: 'g-homef', hidden: '' })));
+  }
   const strip = el('div', { class: 'g-strip', id: 'g-strip', 'data-layout': layout, 'data-pots': '1', 'data-tabs': FOLDS ? '0' : '1', 'data-wide': '0', hidden: '' },
     // .g-right: Bar's one right cell (the light, the four icons); Tile lays its children out on its own
     el('div', { class: 'g-top' }, SP.right = el('div', { class: 'g-right' },
@@ -753,7 +758,8 @@ function mount(root, deps) {
           kTile('phr', 'Mesos per 1%'), SP.town = el('div', { class: 'g-town', hidden: '' })),
         runFold('power', 'Party', () => renderPartyFold(partyFoldOf)), runFold('money', 'Money in and out', () => { moneyAll = false; renderMoney(moneyOf); }),
         SP.sParty = el('div', { class: 'g-ssec g-sparty' }, el('h3', { class: 'g-sh' }, el('span', {}, 'Party'))),
-        SP.sDrops = el('div', { class: 'g-ssec g-sdrops' }), SP.sLoot = el('div', { class: 'g-ssec g-sloot' }), SP.sPq = el('div', { class: 'g-ssec g-spq' }), SP.sHome = homeParts(), SP.sCrates = el('div', { class: 'g-ssec g-scrates' }), SP.sRecipes = el('div', { class: 'g-ssec g-srecipes' }), SP.sPath = el('div', { class: 'g-ssec g-spath' })),
+        SP.sDrops = el('div', { class: 'g-ssec g-sdrops' }), SP.sLoot = el('div', { class: 'g-ssec g-sloot' }), SP.sPq = el('div', { class: 'g-ssec g-spq' }), SP.sHome = findPart('home', 'Find any item', SP.homeB = el('div', { class: 'g-homeb' })),
+        SP.sPrices = findPart('prices', 'Price check any item', el('p', { class: 'g-snote' }, 'Type an item to see its price and who is selling it.')), SP.sCrates = el('div', { class: 'g-ssec g-scrates' }), SP.sRecipes = el('div', { class: 'g-ssec g-srecipes' }), SP.sPath = el('div', { class: 'g-ssec g-spath' })),
       SP.tilesBox = el('div', { class: 'g-tiles' }, SP.pots[0].box, SP.quip = el('div', { class: 'g-quip', hidden: '' }, SP.quipB = el('b', {}), SP.quipS = el('span', {}))),
       SP.sumLink),
     // what hangs off the Tile's right side: the Needs you tab (drawAsk; on the Bar it's a line under EXP an hour), then Party power's, level
@@ -889,7 +895,7 @@ function mount(root, deps) {
   function panelReset() {
     if (FOLDS) tabsOut(false);
     popOpenNow = FIRST_OPEN; syncOpen(); runOpen.power = runOpen.money = moneyAll = false;
-    secPick = FIRST_SEC; movedRun = clickT = null; pqMoved = pqAuto = false; findClear(); syncSec(); SP.sec.scrollTop = 0;   // (and it may move again for the run going on)
+    secPick = FIRST_SEC; movedRun = clickT = null; pqMoved = pqAuto = false; for (const k in finders) findClear(finders[k]); syncSec(); SP.sec.scrollTop = 0;   // (and it may move again for the run going on)
   }
   // the panel moves to the right tab by itself (nextTab has the rules): asked after every reading and every second. movedRun is the run it
   // moved for, or that you picked a tab in once it was going; pqMoved the same for the party quest you're in
@@ -903,7 +909,7 @@ function mount(root, deps) {
     if (!pq) pqMoved = false;
     if (!overlay.win()) return;
     // while clicks pass through, the mouse over the panel is the game's: only a click in the panel counts
-    const to = nextTab({ tab: strip.dataset.sec, now, kills, pq, using: overlay.used() && !strip.classList.contains('g-pass'), clickT, words: !!SP.homeQ.value.trim(), moved: id != null && movedRun === id, pqMoved, pqAuto });
+    const to = nextTab({ tab: strip.dataset.sec, now, kills, pq, using: overlay.used() && !strip.classList.contains('g-pass'), clickT, words: typed(), moved: id != null && movedRun === id, pqMoved, pqAuto });
     if (to === strip.dataset.sec) return;
     if (to === 'pq') pqMoved = pqAuto = true;
     if (to === 'run') { movedRun = id; if (!ROOMY) setSub('now'); }   // the site's window has Now's height, and can't grow for the others without a press
@@ -926,6 +932,7 @@ function mount(root, deps) {
     if (pqHere()) pqMoved = true;
     pqAuto = k === 'run' && !!pqHere();
     goSec(pqAuto ? 'pq' : k);
+    if (k === 'prices' && PR.it && Date.now() - PR.at > 60000) { askPrices(); drawPrices(); }   // back on an item opened a while ago
   }
   function goSec(k) {
     if (k !== 'pq') pqAuto = false;
@@ -3078,10 +3085,10 @@ function mount(root, deps) {
     grinding: () => !!st.sharing,
     onGone: cb => { popGone.push(cb); },
     // step 5: the Crates section, box.js's to fill. can(): the panel has sections (Tile). on(): Crates is showing in
-    // the window. show(byItself): open the panel on Crates, false where it can't, or where nobody pressed for it and there are words in Home's find box
+    // the window. show(byItself): open the panel on Crates, false where it can't, or where nobody pressed for it and there are words in the find box showing
     sec: { el: SP.sCrates, can: () => strip.dataset.layout === 'tile',
       on: () => !!overlay.win() && popOpenNow && strip.dataset.sec === 'crates' && pop.sec.can(),
-      show: byItself => { if (!pop.sec.can() || (byItself && popOpenNow && strip.dataset.sec === 'home' && SP.homeQ.value.trim())) return false; if (!popOpenNow) toggleOpen(); if (secPick !== 'crates') goSec('crates'); return true; } },
+      show: byItself => { if (!pop.sec.can() || (byItself && popOpenNow && typed())) return false; if (!popOpenNow) toggleOpen(); if (secPick !== 'crates') goSec('crates'); return true; } },
   };
   // in the app the overlay opens by itself when the share starts (and from Show the overlay), in the last layout
   function popOut() {
@@ -3464,45 +3471,52 @@ function mount(root, deps) {
         rows.length ? el('div', { class: 'g-cells' + (rows.length > 3 ? ' four' : '') }, rows.map(([l, v, t]) => cell(v, l, null, t))) : null]), by].filter(Boolean));
     if (popOpenNow && strip.dataset.sec === 'home') overlay.fit();
   }
-  // Home's find box (spec 2026-12-16-home-look-and-item-search): any item, its Cozy price and what drops it. GrindNow.itemList and findItems do the
-  // finding; the prices (data/item-prices.json) load the first time the box is used. openItem: the item open, by its name; firstHit: what Enter opens
-  let itemsAll = null, itemsDay = '', itemsLoad = null, itemsFail = false, openItem = null, findMore = false, firstHit = null;
+  // the find boxes (spec 2026-12-16-home-look-and-item-search; Prices' opens an item on its FM prices, below): any item, its Cozy price and what drops it. GrindNow.itemList and findItems do the
+  // finding; the prices (data/item-prices.json) load the first time a box is used
+  let itemsAll = null, itemsDay = '', itemsLoad = null, itemsFail = false;
   function loadItems() {
     if (itemsLoad) return;
     itemsFail = false;
     itemsLoad = Promise.all([dataFile('item-prices.json'), drops || dataFile('grind-drops.json'), loadSheet()]).then(([P, D]) => {
       itemsAll = window.GrindNow.itemList(lootIdx, D, P);
       itemsDay = new Date(P.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    }).catch(() => { itemsLoad = null; itemsFail = true; }).then(renderFind);
+    }).catch(() => { itemsLoad = null; itemsFail = true; }).then(() => { for (const k in finders) renderFind(finders[k]); });
   }
-  function findNew() { openItem = null; findMore = false; renderFind(); SP.sec.scrollTop = 0; }
-  function findClear() { SP.homeQ.value = ''; findNew(); }
+  function openIn(B, name) { B.open = name; B.more = false; if (B.k === 'prices') newPrice(); renderFind(B); SP.sec.scrollTop = 0; }
+  function findNew(B) { openIn(B, null); }
+  function findClear(B) { B.q.value = ''; findNew(B); }
   const FOUND = 7, FOUND_MORE = 40, DROPPERS = 5;
-  function renderFind() {
-    const q = SP.homeQ.value.trim(), F = SP.homeF, had = F.contains(F.ownerDocument.activeElement);
-    F.hidden = !q; SP.homeB.classList.toggle('under', !!q); firstHit = null;
+  function renderFind(B) {
+    const q = B.q.value.trim(), F = B.F, had = F.contains(F.ownerDocument.activeElement);
+    F.hidden = !q; B.base.classList.toggle('under', !!q); B.first = null;
     if (!q) F.replaceChildren();
     else if (!itemsAll) F.replaceChildren(el('p', { class: 'g-snote' }, itemsFail ? "Couldn't load the items. Type again to try again." : 'Getting the items.'));
     else {
-      const hits = window.GrindNow.findItems(q, itemsAll, data.mobs, levelNow()), one = hits.length === 1 ? hits[0] : hits.find(h => h.name === openItem);
-      if (hits.length) firstHit = hits[0].name;
-      F.replaceChildren(...(one ? itemView(one, hits.length > 1) : hitList(hits)));
+      const hits = window.GrindNow.findItems(q, itemsAll, data.mobs, levelNow()), price = B.k === 'prices';
+      // (Prices never opens one by itself: opening asks HeneFM)
+      const one = hits.length === 1 && !price ? hits[0] : hits.find(h => h.name === B.open);
+      if (hits.length) B.first = hits[0].name;
+      F.replaceChildren(...(!one ? hitList(B, hits) : price ? priceView(B, one) : itemView(B, one, hits.length > 1)));
     }
-    // the tallest it was while there are words (Show more's long list aside), so the panel doesn't jump with the letters. In em, as the text can shrink
-    if (!q) F.style.minHeight = ''; else if (!findMore && F.offsetHeight) F.style.minHeight = F.offsetHeight / parseFloat(getComputedStyle(F).fontSize) + 'em';
+    if (!q) F.style.minHeight = '';
     // the button pressed is gone: the keyboard goes to the first one there now (or, after Show more, the first new one)
-    if (had) { const b = F.querySelectorAll('button')[findMore && !openItem ? FOUND : 0]; if (b) b.focus({ preventScroll: true }); }
-    if (popOpenNow && strip.dataset.sec === 'home') overlay.fit();
+    if (had) { const b = F.querySelectorAll('button')[B.more && !B.open ? FOUND : 0]; if (b) b.focus({ preventScroll: true }); }
+    findFit(B);
+  }
+  // the tallest it was while there are words (Show more's long list aside), so the panel doesn't jump with the letters. In em, as the text can shrink
+  function findFit(B) {
+    if (!B.F.hidden && !B.more && B.F.offsetHeight) B.F.style.minHeight = B.F.offsetHeight / parseFloat(getComputedStyle(B.F).fontSize) + 'em';
+    if (popOpenNow && strip.dataset.sec === B.k) overlay.fit();
   }
   const itemPic = it => { const src = it.cell != null ? cellPic(it.cell) : null; return src ? el('img', { src, alt: '' }) : el('i'); };
-  const moreRow = (words, can) => el('div', { class: 'g-sfoot' }, el('span', {}, words), can ? el('button', { type: 'button', class: 'g-smore', onclick: () => { findMore = true; renderFind(); } }, 'Show more') : null);
-  function hitList(hits) {
+  const moreRow = (B, words, can) => el('div', { class: 'g-sfoot' }, el('span', {}, words), can ? el('button', { type: 'button', class: 'g-smore', onclick: () => { B.more = true; renderFind(B); } }, 'Show more') : null);
+  function hitList(B, hits) {
     if (!hits.length) return [el('p', { class: 'g-snote' }, 'No item by that name. Try one word of it.')];
-    const shown = hits.slice(0, findMore ? FOUND_MORE : FOUND), n = hits.length;
-    return [...shown.map(it => el('button', { type: 'button', class: 'bx-sr pick g-hres', onclick: () => { openItem = it.name; findMore = false; renderFind(); SP.sec.scrollTop = 0; } }, itemPic(it),
+    const shown = hits.slice(0, B.more ? FOUND_MORE : FOUND), n = hits.length;
+    return [...shown.map(it => el('button', { type: 'button', class: 'bx-sr pick g-hres', onclick: () => openIn(B, it.name) }, itemPic(it),
       el('span', { class: 'nm' }, it.name), el('span', { class: it.price ? 'num' : 'g-hno' }, it.price ? fmtK(it.price) : it.npc ? 'NPC ' + fmtK(it.npc) : 'no price yet'),
       el('small', {}, !it.mobs.length ? 'No monster on our drop list' : it.mobs.length === 1 ? data.mobs[it.mobs[0]][0] : it.mobs.length + ' monsters'))),
-    n > shown.length ? moreRow(shown.length + ' of ' + n + (findMore ? '. Type more of the name.' : ''), !findMore) : null].filter(Boolean);
+    n > shown.length ? moreRow(B, shown.length + ' of ' + n + (B.more ? '. Type more of the name.' : ''), !B.more) : null].filter(Boolean);
   }
   // a monster's picture: the first frame of its walk, no bigger than 2.15em (28 px where the row's text is 13)
   function dropperPic(id) {
@@ -3510,18 +3524,126 @@ function mount(root, deps) {
     const k = Math.min(1, 28 / S[0], 28 / S[1]) / 13, em = v => (v * k).toFixed(3) + 'em';
     return el('i', {}, el('i', { class: 'g-hmob', style: 'width:' + em(S[0]) + ';height:' + em(S[1]) + ';background-image:url(' + new URL('sprites/mobs/' + id + '.png', location.href).href + ');background-size:' + em(S[0] * S[2]) + ' 100%' }));
   }
-  function itemView(it, back) {
-    const cozy = it.cozy && 'https://cozy.markets/items/' + it.cozy, ms = findMore ? it.mobs : it.mobs.slice(0, DROPPERS);
-    const price = !it.price ? el('b', { class: 'g-kn' }, it.npc ? fmtK(it.npc) : '·') : el('a', { class: 'g-kn', href: cozy, target: '_blank', rel: 'noopener', title: 'Open on Cozy Markets',
-      onclick: e => { if (app) { e.preventDefault(); window.open(cozy, '_blank'); } } }, fmtK(it.price));   // the app's panel can't open a window of its own: the page asks
-    return [back ? el('button', { type: 'button', class: 'g-smore g-hback', onclick: () => findNew() }, 'Back to results') : null,
-      el('div', { class: 'g-item' }, itemPic(it), el('b', { class: 'g-me-nm' }, it.name), el('div', {}, price,
-        el('small', {}, it.price ? (it.sold ? 'FM price' : 'asking price, few sales') : it.npc ? 'what an NPC pays' : 'no price yet'))),
+  // a link out of the panel: the app's panel can't open a window of its own, so the page does
+  const outLink = (href, o, ...kids) => el('a', Object.assign({ href, target: '_blank', rel: 'noopener', onclick: e => { if (app) { e.preventDefault(); window.open(href, '_blank'); } } }, o), ...kids);
+  const backBtn = B => el('button', { type: 'button', class: 'g-smore g-hback', onclick: () => findNew(B) }, 'Back to results');
+  // an item's picture, name and price, small the words under the price
+  const itemHead = (pic, name, price, small) => el('div', { class: 'g-item' }, pic, el('b', { class: 'g-me-nm' }, name), el('div', {}, price, el('small', {}, small)));
+  const cozyHead = (it, pic) => itemHead(pic, it.name, !it.price ? el('b', { class: 'g-kn' }, it.npc ? fmtK(it.npc) : '·') : outLink('https://cozy.markets/items/' + it.cozy, { class: 'g-kn', title: 'Open on Cozy Markets' }, fmtK(it.price)),
+    it.price ? (it.sold ? 'FM price' : 'asking price, few sales') : it.npc ? 'what an NPC pays' : 'no price yet');
+  const cozySays = () => el('p', { class: 'g-snote' }, 'Prices from Cozy Markets, ' + itemsDay);
+  function itemView(B, it, back) {
+    const ms = B.more ? it.mobs : it.mobs.slice(0, DROPPERS);
+    return [back ? backBtn(B) : null, cozyHead(it, itemPic(it)),
+      it.ids.length ? el('button', { type: 'button', class: 'g-smore g-hsee', onclick: () => seeShops(it.name) }, 'See shops') : null,
       el('h3', { class: 'g-sh' }, el('span', {}, 'Dropped by'), it.mobs.length > 1 && levelNow() != null ? el('small', {}, 'nearest your level first') : null),
       ...(it.mobs.length ? ms.map(m => el('div', { class: 'bx-sr g-hres' }, dropperPic(m), el('span', { class: 'nm' }, data.mobs[m][0]), el('span', { class: 'g-hlv' }, 'Lv ' + data.mobs[m][1])))
         : [el('p', { class: 'g-snote' }, 'No monster on our drop list.')]),
-      ms.length < it.mobs.length ? moreRow(ms.length + ' of ' + it.mobs.length, true) : null,
-      it.price ? el('p', { class: 'g-snote' }, 'Prices from Cozy Markets, ' + itemsDay) : null].filter(Boolean);
+      ms.length < it.mobs.length ? moreRow(B, ms.length + ' of ' + it.mobs.length, true) : null,
+      it.price ? cozySays() : null].filter(Boolean);
+  }
+  /* ----- Prices: an item's FM prices and shops, from HeneFM through functions/api/fm.js (spec 2026-12-17-fm-price-check) ----- */
+  // it: the item open; id: the one of its game ids asked about; stats: [[stat, at least]]; ans: the answer, or err 'slow' or 'busy', neither while
+  // it's on its way; at: when it was asked; n: an answer to an older question is dropped. head, picks and out are the parts drawn
+  const PR = { it: null, id: null, stats: [], more: false, ans: null, err: '', at: 0, n: 0, t: null };
+  const SHOPS = 5, NEW_STAT = 500, isGear = id => Math.floor(id / 1e6) === 1;
+  // HeneFM's stats: what to pick, and the short word in a shop's row. The last is only ever in a row
+  const FM_STATS = [['watk', 'Weapon attack', 'ATT'], ['matk', 'Magic attack', 'M.ATT'], ['str', 'STR', 'STR'], ['dex', 'DEX', 'DEX'], ['int', 'INT', 'INT'], ['luk', 'LUK', 'LUK'],
+    ['acc', 'Accuracy', 'ACC'], ['avoid', 'Avoidability', 'AVOID'], ['wdef', 'Weapon defense', 'DEF'], ['mdef', 'Magic defense', 'M.DEF'], ['hp', 'HP', 'HP'], ['mp', 'MP', 'MP'], ['speed', 'Speed', 'SPEED'], ['jump', 'Jump', 'JUMP'],
+    ['crit_rate', 'Critical rate', 'CRIT'], ['crit_damage', 'Critical damage', 'CRIT DMG'], ['attack_power', 'Attack power', 'POWER'], ['upgrade_slots', 'Scroll slots left', 'slots'], ['upgrade_count', '', 'scrolled']];
+  const mesos = n => n < 1e4 ? fmt(n) : fmtK(n);   // whole under 10,000, where 1,999 and 2,000 are two prices
+  function newPrice() { PR.n++; clearTimeout(PR.t); Object.assign(PR, { it: null, id: null, stats: [], more: false, ans: null, err: '' }); }
+  function seeShops(name) {
+    const B = finders.prices;
+    B.q.value = name; openIn(B, name); pickSec('prices');
+    B.F.querySelector('.g-hback').focus({ preventScroll: true });
+  }
+  function askPrices(wait) {
+    const n = ++PR.n; clearTimeout(PR.t);
+    PR.ans = null; PR.err = ''; PR.more = false; PR.at = Date.now();
+    if (!PR.id) return;
+    const body = JSON.stringify({ id: PR.id, min: Object.fromEntries(PR.stats), history: !isGear(PR.id) });
+    const go = async () => {
+      let ans = null, err = 'busy';
+      try {
+        const r = await fetch(deps.fmUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body }), j = await r.json();
+        if (r.ok) ans = j; else if (j.slow) err = 'slow';
+      } catch (e) { /* busy */ }
+      if (n !== PR.n) return;
+      PR.ans = ans; PR.err = ans ? '' : err;
+      drawPrices();
+    };
+    if (wait) PR.t = setTimeout(go, wait); else go();
+  }
+  function priceView(B, it) {
+    if (!PR.it) { PR.it = it; PR.id = it.ids[0] || null; askPrices(); }
+    const which = it.ids.length > 1 ? el('div', { class: 'g-pwhich', role: 'group', 'aria-label': 'Which ' + it.name }, it.ids.map((id, i) => {
+      const src = pricePic(id);
+      return el('button', { type: 'button', 'aria-label': it.name + ', ' + (i + 1) + ' of ' + it.ids.length, 'aria-pressed': String(id === PR.id), onclick: () => {
+        PR.id = id; if (!isGear(id)) PR.stats = [];
+        askPrices(); renderFind(B);
+        const b = B.F.querySelector('.g-pwhich [aria-pressed="true"]'); if (b) b.focus({ preventScroll: true });
+      } }, src ? el('img', { src, alt: '' }) : String(i + 1));
+    })) : null;
+    PR.head = el('div'); PR.out = el('div', { class: 'g-pout', role: 'status' });
+    PR.picks = isGear(PR.id) ? el('div', { class: 'g-picks' }) : null;
+    if (PR.picks) drawPicks();
+    drawPrices(true);
+    return [backBtn(B), which, PR.head, PR.picks, PR.out].filter(Boolean);
+  }
+  const pricePic = id => { const x = lootIdx.items[id]; return x ? cellPic(x[3]) : null; };
+  // the stats wanted, each at least this much. A changed number waits a moment before it's asked
+  function drawPicks(focus) {
+    const ask = wait => { askPrices(wait); drawPrices(); }, free = () => FM_STATS.find(([k, w]) => w && !PR.stats.some(s => s[0] === k))[0];
+    PR.picks.replaceChildren(...PR.stats.map((s, i) => {
+      const name = () => FM_STATS.find(([k]) => k === s[0])[1], fit = () => { num.style.width = Math.max(2, num.value.length) + 'ch'; }, num = el('input', { class: 'g-pnum', type: 'text', inputmode: 'numeric', maxlength: '4', autocomplete: 'off', value: String(s[1]), 'aria-label': name() + ', at least',
+        oninput: () => { fit(); const v = /^\d+$/.test(num.value) ? +num.value : 0; if (v && v !== s[1]) { s[1] = v; ask(NEW_STAT); } }, onblur: () => { num.value = s[1]; fit(); } });
+      fit();
+      const step = d => () => { const v = Math.min(9999, Math.max(1, s[1] + d)); num.value = v; fit(); if (v !== s[1]) { s[1] = v; ask(NEW_STAT); } };
+      return el('span', { class: 'g-pstat' }, el('select', { 'aria-label': 'Stat', onchange: e => { s[0] = e.target.value; ask(NEW_STAT); drawPicks('.g-pstat:nth-child(' + (i + 1) + ') select'); } },
+        FM_STATS.filter(([k, w]) => w && (k === s[0] || !PR.stats.some(o => o[0] === k))).map(([k, w]) => el('option', Object.assign({ value: k }, k === s[0] ? { selected: '' } : {}), w))),
+      el('button', { type: 'button', 'aria-label': 'One less', onclick: step(-1) }, '−'), num, el('span', { 'aria-hidden': 'true' }, '+'), el('button', { type: 'button', 'aria-label': 'One more', onclick: step(1) }, '+'),
+      el('button', { type: 'button', 'aria-label': 'Remove ' + name(), onclick: () => { PR.stats.splice(i, 1); ask(NEW_STAT); drawPicks('.g-smore'); } }, '×'));
+    }), ...[PR.stats.length < 3 ? el('button', { type: 'button', class: 'g-smore', onclick: () => { PR.stats.push([free(), PR.stats.length ? 1 : 5]); ask(NEW_STAT); drawPicks('.g-pstat:last-of-type .g-pnum'); } }, PR.stats.length ? 'Add a stat' : 'Pick stats') : null,
+      PR.stats.length ? null : el('span', {}, 'Any stats')].filter(Boolean));
+    const f = focus && PR.picks.querySelector(focus); if (f) f.focus({ preventScroll: true });
+  }
+  function shopRow(s, gear) {
+    const has = FM_STATS.filter(([k]) => s.stats[k]).map(([k, , w]) => [k, /^[a-z]/.test(w) ? s.stats[k] + ' ' + w : w + ' ' + s.stats[k]]);
+    const want = has.filter(h => PR.stats.some(p => p[0] === h[0])), top = want.concat(has.filter(h => !want.includes(h))).slice(0, 3);
+    return el('div', { class: 'g-shop' }, el('span', {}, 'Channel ' + s.ch + ', room ' + s.room, el('small', {}, s.seller + (s.ago == null ? '' : ' · seen ' + (s.ago < 60 ? s.ago + 'm' : Math.floor(s.ago / 60) + 'h') + ' ago'))),
+      el('span', gear ? { title: has.map(h => h[1]).join(', ') } : {}, gear ? (top.map(h => h[1]).join(', ') || 'No stats') + (s.n > 1 ? ' · ' + s.n + ' of them' : '') : 'has ' + fmt(s.n)), el('b', { title: fmt(s.price) }, mesos(s.price)));
+  }
+  // what came back: the price on top, then the numbers, the line and the shops, or why there are none
+  function drawPrices(first) {
+    const { it, id, ans: a, err } = PR, gear = isGear(id), note = (...w) => el('p', { class: 'g-snote' }, ...w), pic = itemPic({ cell: id && lootIdx.items[id] ? lootIdx.items[id][3] : it.cell });
+    const hene = words => outLink('https://henefm.com/items/' + id, {}, words), wait = id && !a && !err, cozy = !wait && !(a && (a.usual != null || PR.stats.length));
+    PR.head.replaceChildren(cozy ? cozyHead(it, pic) : itemHead(pic, it.name, el('b', a && a.usual != null ? { class: 'g-kn', title: fmt(a.usual) } : { class: 'g-kn' }, a && a.usual != null ? mesos(a.usual) : '·'),
+      wait ? 'asking HeneFM' : a.usual == null ? 'no price for these stats' : a.common ? 'usual, the most common one' : gear ? 'usual price' : 'usual price each'));
+    const out = [], above = it.price ? " The price above is Cozy's" + (gear ? ', for any stats.' : '.') : '';
+    if (wait) out.push(note('Looking for shops.'));
+    else if (!id) out.push(note("HeneFM can't look this one up, so there are no shops to show."));
+    else if (err) out.push(note((err === 'slow' ? 'You looked up a lot of items. Give it a minute.' : "The shops couldn't load, HeneFM isn't answering.") + above));
+    else {
+      const cell = (v, w) => el('div', { class: 'g-cell' }, el('div', {}, el('b', {}, v), el('small', {}, w))), shown = a.shops.slice(0, PR.more ? a.shops.length : SHOPS);
+      if (a.cheapest != null) out.push(el('div', { class: 'g-cells' }, cell(mesos(a.cheapest), 'Cheapest now'), cell(fmt(a.sellers) + (a.common && a.full ? '+' : ''), a.sellers === 1 ? 'Shop' : 'Shops'),
+        cell(fmt(a.sold), a.common ? 'Sold in 24 hours, the most common one' : 'Sold in 24 hours')));
+      if (a.line && a.line.length > 1) {
+        const lo = Math.min(...a.line.map(p => p[1])), hi = Math.max(...a.line.map(p => p[1])), t0 = a.line[0][0], span = a.line[a.line.length - 1][0] - t0;
+        const svg = lineSvg('0 0 200 32', P => P.setAttribute('d', a.line.map(([d, v], i) => (i ? 'L' : 'M') + ((d - t0) / span * 200).toFixed(1) + ' ' + (hi > lo ? 30 - (v - lo) / (hi - lo) * 28 : 16).toFixed(1)).join('')));
+        svg.setAttribute('preserveAspectRatio', 'none');
+        out.push(el('div', { class: 'g-ptrend', title: 'Between ' + mesos(lo) + ' and ' + mesos(hi) }, svg, el('small', {}, 'What shops asked, last 14 days')));
+      }
+      if (a.past) out.push(note(fmt(a.listed) + (a.listed === 1 ? ' is' : ' are') + ' for sale, but HeneFM only shows us its 100 cheapest shops. ', hene('Open on HeneFM')));
+      else if (!a.found) out.push(note(a.unknown ? "HeneFM doesn't list this one." : PR.stats.length ? 'No shop has one like that right now.' : 'No shop has one right now.'));
+      if (a.found) out.push(el('div', {}, el('h3', { class: 'g-sh' }, el('span', {}, 'In shops now'), el('small', {}, 'cheapest first')), ...shown.map(s => shopRow(s, gear)),
+        a.found > SHOPS ? el('div', { class: 'g-sfoot' }, el('span', {}, shown.length + ' of ' + (a.full ? 'the ' + fmt(a.found) + ' cheapest' : fmt(a.found))), el('button', { type: 'button', class: 'g-smore', onclick: () => {
+          PR.more = !PR.more; drawPrices(); PR.out.querySelector('.g-smore').focus({ preventScroll: true }); } }, PR.more ? 'Show less' : 'Show more')) : null));
+      out.push(note(hene('Prices from HeneFM')));
+    }
+    if (cozy && it.price) out.push(cozySays());
+    PR.out.replaceChildren(...out);
+    if (!first) { finders.prices.more = PR.more; findFit(finders.prices); }
   }
   const endedAt = e => 'Run ended ' + (new Date(e.tLast).toDateString() === new Date().toDateString() ? 'at ' + timeOfDay(e.tLast) : dateOf(e.tLast));
   // How it went in the app: the Run summary's own numbers (renderEndSum), one row each, for a saved run
