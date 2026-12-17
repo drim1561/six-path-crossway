@@ -48,7 +48,7 @@ export async function handleFm(request, env, deps = {}) {
     } catch (e) { console.error('henefm unreachable', (e && e.name) || 'error'); return null; }
   };
 
-  const pricePath = id + '/price' + (stats ? '?' + stats : ''), shopPath = id + '/listings?limit=' + ASKED, linePath = id + '/history?days=14';
+  const pricePath = id + '/price' + (stats ? '?' + stats : ''), shopPath = id + '/listings?limit=' + ASKED + (stats ? '&' + stats : ''), linePath = id + '/history?days=14';
   let [price, list, line] = await Promise.all([kept(pricePath), kept(shopPath), body.history === true ? kept(linePath) : null]);
   // counted only when HeneFM has to be asked: this player first, then everyone together
   // (one home has a whole /64 of IPv6 addresses, so those count by their first four groups)
@@ -64,8 +64,8 @@ export async function handleFm(request, env, deps = {}) {
   // the line is an extra: asked last (HeneFM takes 4 at once), and without it the rest still shows
   if (body.history === true && !line && !(await over('everyone', 'fmline', CAPS.history))) line = await ask(linePath, 21600);
 
-  const all = Array.isArray(list.listings) ? list.listings : [], fit = all.filter(x => want.every(([k, v]) => (x.stats || {})[k] >= v)), shops = new Map();
-  for (const x of fit) {
+  const all = Array.isArray(list.listings) ? list.listings : [], shops = new Map();
+  for (const x of all) {
     const has = x.stats || {}, same = JSON.stringify([x.shopId, x.price, Object.entries(has).sort()]), had = shops.get(same);
     if (had) had.n += x.quantity; else shops.set(same, { price: x.price, n: x.quantity, stats: has, seller: x.seller, ch: x.channel, room: x.room, ago: Math.max(0, Math.round((t - Date.parse(x.seenAt)) / MIN)) });
   }
@@ -79,7 +79,7 @@ export async function handleFm(request, env, deps = {}) {
     // (for the same reason the most listed version's sellers don't stand for all of them)
     listed: common ? all.length : price.listings || 0, sellers: common ? new Set(all.map(x => x.shopId)).size : price.sellers || 0, full,
     sold: sold.count || 0, shops: rows.slice(0, SHOWN), found: rows.length,
-    past: want.length > 0 && full && (price.listings || 0) > fit.length,
+    past: want.length > 0 && full && (price.listings || 0) > all.length,
     line: line && Array.isArray(line.asking) ? line.asking.map(d => [Math.round(Date.parse(d.day) / 864e5), Math.round(d.medianAsk)]) : null,
   }, origin);
 }
