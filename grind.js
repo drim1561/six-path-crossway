@@ -748,7 +748,7 @@ function mount(root, deps) {
       // one panel step 2 (spec 2026-12-12-one-panel): ▾ opens the section row and the one section picked, Tile only. Run has its sub
       // tabs over it (spec 2026-12-17-run-tab): Now is .g-srun, the other two are renderSecDrops and renderSecLoot. .g-grid is the Bar's open row
       SP.secRow = el('div', { class: 'g-secrow', role: 'group', 'aria-label': 'Sections' }, ...SECS.map(([k, w]) => SP.secB[k] = el('button', { type: 'button', class: 'g-secb', 'aria-pressed': 'false', onclick: () => pickSec(k) }, w))),
-      el('div', { class: 'g-subs', role: 'group', 'aria-label': 'Run' }, ...RUN_SUBS.map(([k, w]) => SP.subB[k] = el('button', { type: 'button', class: 'g-sub', 'aria-pressed': 'false', onclick: () => { setSub(k); store.set(KEY_SUB, k); SP.sec.scrollTop = 0; overlay.fit(); } }, w))),
+      el('div', { class: 'g-subs', role: 'group', 'aria-label': 'Run' }, ...RUN_SUBS.map(([k, w]) => SP.subB[k] = el('button', { type: 'button', class: 'g-sub', 'aria-pressed': 'false', onclick: () => { setSub(k); store.set(KEY_SUB, k); gotAll = false; goGot(null, null); SP.sec.scrollTop = 0; overlay.fit(); } }, w))),
       SP.sec = el('div', { class: 'g-sec' },
         // Now: where the session went, what the profit is made of, then the folded lines: the party, and money in and out at the foot
         SP.spots = el('div', { class: 'g-ssec g-srun g-sspots', hidden: '' }, el('h3', { class: 'g-sh' }, SP.spotsW = el('span', {}), SP.spotsT = el('small', {})), SP.spotsL = el('div', {})),
@@ -3408,20 +3408,92 @@ function mount(root, deps) {
   }
   // Picked up in the panel's Run (one panel step 3): What you picked up as Item, Got and Worth, five rows then Show more, the total as the foot.
   // items null: Count my loot is off
-  let sLootKey = null, sLootMore = false, sLootArgs = [[], null];
-  function renderSecLoot(items, total) {
-    sLootArgs = [items, total];
-    const key = JSON.stringify([items, total, sLootMore, !!lootIdx]);
+  // All runs by map (spec 2026-12-17-run-tab, ship 2): gotAll over This run, gotMap a map opened, gotItem an item opened ({ k: its id or name, name })
+  let sLootKey = null, sLootMore = false, sLootArgs = [[], null], gotAll = false, gotMap = null, gotItem = null;
+  const lootK = v => (v < 0 ? '−' : '') + fmtK(Math.abs(v)), note = w => el('p', { class: 'g-snote' }, w);
+  function goGot(map, item) {
+    const held = SP.sLoot.contains(SP.sLoot.ownerDocument.activeElement);
+    gotMap = map; gotItem = item; sLootMore = false; SP.sec.scrollTop = 0;
+    drawGot();
+    const to = held && SP.sLoot.querySelector('.g-hback, [aria-pressed="true"]');   // the keyboard stays in the part
+    if (to) to.focus({ preventScroll: true });
+  }
+  function renderSecLoot(items, total) { sLootArgs = [items, total]; drawGot(); }
+  function drawGot() {
+    const [items, total] = sLootArgs, all = gotAll || gotItem ? allLoot() : null;
+    const key = JSON.stringify([items, total, sLootMore, !!lootIdx, !!drops, gotAll, gotMap, gotItem, all]);
     if (key === sLootKey) return;
     sLootKey = key;
-    const n = items ? items.length : 0, K = v => (v < 0 ? '−' : '') + fmtK(Math.abs(v));
-    SP.sLoot.replaceChildren(...[el('h3', { class: 'g-sh' }, el('span', {}, 'What you picked up'), n ? el('small', {}, 'this run') : null),
-      !items ? el('p', { class: 'g-snote' }, 'Turn on Count my loot to see what you pick up.')
-        : !n ? el('p', { class: 'g-snote' }, 'Nothing picked up yet.')
-        : window.GrindNow.table({ el, fmtK: K }, ['Got', 'Worth'], sLootMore ? items : items.slice(0, 5)),
-      n ? el('div', { class: 'g-sfoot' }, el('span', {}, 'Worth in all ', el('b', {}, total == null ? '·' : K(total))),
-        n > 5 ? el('button', { type: 'button', class: 'g-smore', onclick: () => { sLootMore = !sLootMore; if (!sLootMore) SP.sec.scrollTop = 0; renderSecLoot(...sLootArgs); } }, sLootMore ? 'Show less' : 'Show more') : null) : null].filter(Boolean));
+    const held = [...SP.sLoot.querySelectorAll('button')].indexOf(SP.sLoot.ownerDocument.activeElement);
+    const open = r => Object.assign({ open: () => goGot(gotMap, { k: r.k, name: r.name }) }, r);
+    const list = (rows, sum) => [window.GrindNow.table({ el, fmtK: lootK }, ['Got', 'Worth'], (sLootMore ? rows : rows.slice(0, 5)).map(open)), lootFoot(['Worth in all ', el('b', {}, sum == null ? '·' : lootK(sum))], rows.length)];
+    const scope = () => el('div', { class: 'g-mobrow', role: 'group', 'aria-label': 'Which runs' }, ...[[false, 'This run'], [true, 'All runs by map']].map(([a, w]) =>
+      el('button', { type: 'button', class: 'g-mchip', 'aria-pressed': String(a === gotAll), onclick: () => { gotAll = a; if (a && oldLoot.err) oldLoot.key = null; goGot(null, null); } }, w)));
+    const m = gotAll && all && gotMap != null ? all.maps.find(x => x.id === gotMap) : null;
+    SP.sLoot.replaceChildren(...(gotItem ? itemFrom(gotItem, all)
+      : m ? [gotBack('Back to maps', null), el('h3', { class: 'g-sh' }, el('span', {}, panelMap(m.id)), el('small', {}, ranFor(m))),
+        ...list(m.rows.map(r => ({ k: r.k, id: typeof r.k === 'number' ? r.k : null, src: lootPic(r.k), name: lootName(r.k), got: r.n, worth: r.worth })), m.worth)]
+      : gotAll ? [scope(), ...lootMapList(all)]
+      : [scope(), !items ? note('Turn on Count my loot to see what you pick up.') : !items.length ? note('Nothing picked up yet.') : null, ...(items && items.length ? list(items, total) : [])]).filter(Boolean));
+    const again = held >= 0 && SP.sLoot.querySelectorAll('button')[held];   // new loot redraws it: the keyboard stays where it was
+    if (again) again.focus({ preventScroll: true });
     if (subOn('got')) overlay.fit();
+  }
+  const lootFoot = (words, n) => el('div', { class: 'g-sfoot' }, el('span', {}, ...words), n > 5 ? el('button', { type: 'button', class: 'g-smore', onclick: () => { sLootMore = !sLootMore; if (!sLootMore) SP.sec.scrollTop = 0; drawGot(); } }, sLootMore ? 'Show less' : 'Show more') : null);
+  const gotBack = (words, map) => el('button', { type: 'button', class: 'g-smore g-hback', onclick: () => goGot(map, null) }, words);
+  const ranFor = m => m.runs + (m.runs === 1 ? ' run · ' : ' runs · ') + fmtDur(m.mins);
+  const lootPic = k => typeof k === 'number' && lootIdx && lootIdx.items[k] ? cellPic(lootIdx.items[k][3]) : null;
+  const lootName = k => typeof k !== 'number' ? k : lootIdx && lootIdx.items[k] ? lootIdx.items[k][1] : drops && drops.items[k] ? drops.items[k].n : 'Something without a name';
+  const lootEach = k => GS().worthOf(k, lootIdx && lootIdx.items[k] ? lootIdx.items[k][2] : 0);
+  const mapRow = (m, n, sub) => el('button', { type: 'button', class: 'bx-sr pick g-lmap', onclick: () => { gotAll = true; goGot(m.id, null); } }, el('span', { class: 'nm' }, panelMap(m.id)), el('span', { class: 'num' }, n), el('small', {}, sub));
+  const lootWaits = all => !all ? note('Looking through your runs.') : all.err ? note("Couldn't load your saved runs. Go to All runs by map and press it to try again.") : null;
+  function lootMapList(all) {
+    if (!all) return [lootWaits(all)];
+    const ms = all.maps;
+    return [lootWaits(all), !ms.length && !all.err ? note('No loot kept yet. It fills in as you grind with Count my loot on.') : null,
+      ...(sLootMore ? ms : ms.slice(0, 5)).map(m => mapRow(m, lootK(m.worth), ranFor(m) + (m.mins >= 10 ? ' · ' + lootK(m.worth / m.mins * 60) + ' an hour' : ''))),
+      ms.length > 5 ? lootFoot([(sLootMore ? 'All ' : '5 of ') + ms.length], ms.length) : null,
+      all.left ? note(all.left + (all.left === 1 ? ' older run' : ' older runs') + " can't be split by map, so " + (all.left === 1 ? "it's" : "they're") + ' left out.') : null];
+  }
+  // an item opened: the maps it came from over every run, and the monsters there known to drop it (the game never says which one did)
+  function itemFrom(it, all) {
+    const id = typeof it.k === 'number' ? it.k : null, src = lootPic(it.k);
+    const from = all ? all.maps.map(m => ({ m, r: m.rows.find(r => r.k === it.k) })).filter(x => x.r).sort((a, b) => b.r.n - a.r.n) : [];
+    const w = id != null ? lootEach(id) : { each: from.length ? from[0].r.each : 0 };
+    const mobs = [...new Map(from.flatMap(x => mobsOf(x.m.id)).map(b => [b.id, b])).values()].filter(b => id != null && drops && (drops.mobs[b.id] || []).includes(id));
+    return [gotBack('Back', gotMap), itemHead(src ? el('img', { src, alt: '' }) : el('i'), it.name, el('b', { class: 'g-kn' }, w.each ? fmtK(w.each) : '·'), !w.each ? 'no price yet' : w.src === 'fm' ? 'FM price' : 'what an NPC pays'),
+      el('h3', { class: 'g-sh' }, el('span', {}, 'Came from'), el('small', {}, 'all your runs')), lootWaits(all),
+      ...from.map(x => mapRow(x.m, fmt(x.r.n), ranFor(x.m))),
+      all && !from.length ? note("We don't know which map this came from.") : null,
+      ...(from.length && id != null && drops ? [el('h3', { class: 'g-sh' }, el('span', {}, 'Likely from')),
+        ...(mobs.length ? mobs.map(b => el('div', { class: 'bx-sr g-hres' }, dropperPic(b.id), el('span', { class: 'nm' }, b.name), el('span', { class: 'g-hlv' }, 'Lv ' + b.level))) : [note('No monster there has it on our drop list.')])] : [])];
+  }
+  // every run's loot by map, the running one as it is now; null while the saved ones are on their way. The account's runs are listed without
+  // their loot, so it's asked for when All runs or an item is open, and again only when another run is in the list
+  const oldLoot = { key: null, by: null, err: false, n: 0 }, allMemo = { key: null, old: null, rows: null, out: null };
+  let liveLoot = { key: null, row: null };
+  function allLoot() {
+    const far = lastRows.filter(r => !('card' in r) && !(session && r.id === session.id)), key = JSON.stringify([me(), far.map(r => r.id + r.ended_at)]);
+    if (!far.length) { if (oldLoot.key !== key || !oldLoot.by) Object.assign(oldLoot, { key, by: new Map(), err: false, n: oldLoot.n + 1 }); }
+    else if (oldLoot.key !== key && subOn('got')) {
+      const n = oldLoot.n + 1;
+      if (JSON.parse(oldLoot.key || '[null]')[0] !== me()) oldLoot.by = null;   // another player: nothing of the last one's
+      Object.assign(oldLoot, { key, n, err: false });
+      api.listGrindLoot().then(xs => new Map(xs.map(x => [x.id, x])), () => null).then(by => {
+        if (n !== oldLoot.n) return;
+        oldLoot.err = !by; oldLoot.by = by || new Map();
+        drawGot();
+      });
+    }
+    if (!oldLoot.by || !lootIdx) return null;
+    const s = session, K = s && s.pick, lk = s ? JSON.stringify([s.id, K && K.ev && K.ev.length, s.minutes.length, s.mapId, s.mapNow, s.mode, (s.boxed || []).length]) : null;
+    if (lk !== liveLoot.key) liveLoot = { key: lk, row: s && s.minutes.length ? GS().toRow(s) : null };
+    if (allMemo.key !== lk || allMemo.old !== oldLoot.by || allMemo.rows !== lastRows) {
+      const ofCard = c => c ? { maps: c.maps, log: c.log, items: c.loot && c.loot.items } : null;
+      const runs = lastRows.filter(r => !s || r.id !== s.id).concat(liveLoot.row || []).map(r => Object.assign({}, r, { got: 'card' in r ? ofCard(r.card) : oldLoot.by.get(r.id) }));
+      Object.assign(allMemo, { key: lk, old: oldLoot.by, rows: lastRows, out: GS().lootByMap(runs, k => (lootIdx.cells[String(k).slice(1)] || {}).ids || [], k => lootEach(k).each) });
+    }
+    return Object.assign({ err: oldLoot.err }, allMemo.out);
   }
   // for the run the panel shows, the last one too, whatever run the page has open: the pickup lines' rows, the bag's list when they name nothing
   function panelLoot(s, saved) {
@@ -3429,8 +3501,8 @@ function mount(root, deps) {
     if (!R) return renderSecLoot(lootOn ? [] : null, null);
     if (R.mode !== 'loot') return renderSecLoot(null, null);
     const log = pickedOf(s), pic = id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null;
-    renderSecLoot(log.length ? log.map(r => ({ id: r.id, src: pic(r.id), name: r.name, got: r.count, worth: r.value }))
-      : R.loot && R.loot.items.length ? window.GrindNow.pickedRows(R.loot, [], lootIdx || { cells: {} }, Infinity, drops).rows.map(r => ({ src: cellPic(r.cell), name: r.name, got: r.n, worth: r.fm ? r.fm * r.n : r.value }))
+    renderSecLoot(log.length ? log.map(r => ({ k: r.id != null ? +r.id : r.name, id: r.id, src: pic(r.id), name: r.name, got: r.count, worth: r.value }))
+      : R.loot && R.loot.items.length ? window.GrindNow.pickedRows(R.loot, [], lootIdx || { cells: {} }, Infinity, drops).rows.map(r => { const ids = ((lootIdx && lootIdx.cells[r.cell]) || {}).ids || []; return { k: ids.length === 1 ? +ids[0] : r.name, src: cellPic(r.cell), name: r.name, got: r.n, worth: r.fm ? r.fm * r.n : r.value }; })
       : [], log.length ? log.reduce((a, r) => a + r.value, 0) : R.loot ? R.loot.value : null);
   }
   // Home in the panel (spec 2026-12-15-home-first): your character (deps.character, what Home's ClassicRank card kept), what you ate with
@@ -3749,7 +3821,7 @@ function mount(root, deps) {
   const dataFile = f => fetch('data/' + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
   dataFile('grind-drops.json').then(D => { drops = D; fillClass(D); render(); }, () => {});
   dataFile('mob-sprites.json').then(S => { mobSprites = S; render(); renderLife(); }, () => {});
-  if (PICKUPS) dataFile('loot-worth.json').then(w => { GS().setWorth(w); render(); }, () => {});
+  if (PICKUPS) dataFile('loot-worth.json').then(w => { GS().setWorth(w); allMemo.key = undefined; render(); }, () => {});
   loadSheet().then(renderSecHome, () => {});   // Eaten's pictures
   if (going()) setStatus('Carrying on your session from ' + timeOfDay(session.t0) + '. Press Start to carry on.');
   window.Grind.debug = { noteFrame, loadMaps, chat: takeChat, session: () => session, state: () => ({ reads: st.reads, ticks: st.ticks, line: st.line, m: st.m, level: st.level, slow: !!st.pickupSlow }),

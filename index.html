@@ -2145,6 +2145,14 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .ga-t > .ga-th { font: 400 .9em/1.3 var(--font-body); }
 .g-strip .ga-t .g-nnm { gap: .4em; min-width: 0; font-size: 1em; }
 .g-strip .ga-t .g-nn { overflow-wrap: anywhere; font: 400 1em/1.3 var(--font-body); color: var(--ink); }
+/* Picked up: a row opens where its item came from, pressed anywhere on it (the name's button covers it) */
+.g-strip .ga-t > .ga-tr:has(.g-open) { position: relative; }
+.g-strip .ga-t .g-open { margin: 0; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.g-strip .ga-t .g-open::after { content: ''; position: absolute; inset: 0; }
+.g-strip .ga-t > .ga-tr:has(.g-open):hover { background-color: var(--hover); }
+.g-strip .g-sloot > .g-hback { display: block; padding: 0 0 .4em; font-size: .8125em; }
+.g-strip .bx-sr.g-lmap { grid-template-columns: minmax(0, 1fr) auto; border-radius: 0; font-weight: 400; line-height: 1.35; }
+.g-strip .bx-sr.g-lmap small { grid-column: 1 / 3; }
 .g-strip .ga-t .g-nnm small { font: 400 .85em/1.3 var(--font-body); }
 .g-strip .ga-t .ga-pic { width: 1.5em; height: 1.5em; }
 .g-strip .ga-t .ga-pic img { max-width: 100%; max-height: 100%; }
@@ -3688,7 +3696,7 @@ const CONFIG = {
   fmUrl: 'https://sixpathcrossway.pages.dev/api/fm',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-17c',
+  version: '2026-12-17d',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -3921,7 +3929,7 @@ function makeSupabaseApi(cfg) {
     return { getSession: async () => null, token: async () => null, onAuth() {}, signIn: down, signOut: down, list: down, subscribe: () => () => {},
       post: down, remove: down, hide: down, unhide: down, block: down, isAdmin: async () => false,
       listBuilds: down, saveBuild: down, deleteBuild: down, uploadShot: down, removeShot: down, shotUrl: () => '', hideBuild: down,
-      listGrind: down, getGrind: down, saveGrind: down, deleteGrind: down, listClaims: down, claimCard: down, claimsAdmin: async () => [], handleClaim: down, board: down, boardName: down, setBoardName: down, clearBoardName: down,
+      listGrind: down, listGrindLoot: down, getGrind: down, saveGrind: down, deleteGrind: down, listClaims: down, claimCard: down, claimsAdmin: async () => [], handleClaim: down, board: down, boardName: down, setBoardName: down, clearBoardName: down,
       listQuestDone: down, addQuestDone: down, removeQuestDone: down,
       listPriceReports: down, addPriceReport: down, deletePriceReport: down, listPriceHistory: down, savePriceHistory: down };
   }
@@ -4081,6 +4089,12 @@ function makeSupabaseApi(cfg) {
     // Grind tab. Sessions are private (supabase/grind.sql); the running one updates its own row, so save is an upsert.
     async listGrind() {
       const { data, error } = await sb.from('grind_sessions').select(GRIND_LIST).order('started_at', { ascending: false }).limit(500);
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    // what each of those runs picked up, for All runs by map: asked only when that's opened (GRIND_LIST has no card)
+    async listGrindLoot() {
+      const { data, error } = await sb.from('grind_sessions').select('id,maps:card->maps,log:card->log,items:card->loot->items').order('started_at', { ascending: false }).limit(500);
       if (error) throw new Error(error.message);
       return data;
     },

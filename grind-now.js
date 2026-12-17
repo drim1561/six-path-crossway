@@ -178,7 +178,7 @@ function table(h, cols, rows) {
     : c('', r.worth ? K(r.worth) : '');
   const row = r => { const a = { class: 'k-row ga-tr' + (r.got > 0 && !r.blank ? ' seen' : ''), role: 'row' }; if (r.id != null) a['data-item'] = r.id;
     return h.el('div', a, h.el('span', { class: 'g-nnm', role: 'cell' }, h.el('span', { class: 'ga-pic' }, r.src ? h.el('img', { src: r.src, alt: '' }) : null),
-      h.el('span', {}, h.el('span', { class: 'g-nn' }, r.name), r.tag || null, r.sub ? h.el('small', {}, r.sub) : null)), ...cols.map(k => cell(k, r))); };
+      h.el('span', {}, r.open ? h.el('button', { type: 'button', class: 'g-nn g-open', onclick: r.open }, r.name) : h.el('span', { class: 'g-nn' }, r.name), r.tag || null, r.sub ? h.el('small', {}, r.sub) : null)), ...cols.map(k => cell(k, r))); };
   return h.el('div', { class: 'k-rows ga-t', role: 'table', style: '--cols:' + cols.length },
     h.el('div', { class: 'ga-th', role: 'row' }, h.el('span', { role: 'columnheader' }, 'Item'), ...cols.map(k => h.el('span', { role: 'columnheader' }, k))), ...rows.map(row));
 }

@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-17c",
-  "note": "Fixed who drops some scrolls, stars and gear, and prices are fresh from Cozy Markets",
+  "version": "2026-12-17d",
+  "note": "Picked up can show all your runs by map, and where each item came from",
   "past": [
+    {
+      "version": "2026-12-17c",
+      "note": "Fixed who drops some scrolls, stars and gear, and prices are fresh from Cozy Markets"
+    },
     {
       "version": "2026-12-17b",
       "note": "New Prices tab: look up any item, pick the stats you want, and see the cheapest Free Market shops selling it"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-16d",
       "note": "Your character card follows who you play: switch in game and Home and the panel switch too"
-    },
-    {
-      "version": "2026-12-16c",
-      "note": "Bought more bag slots? The bag tabs now find their new length and turn green again."
     }
   ]
 }

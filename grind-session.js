@@ -948,6 +948,7 @@ function pickMap(s, id) {
   if (M && String(from) !== String(id) && M[from]) {
     M[id] = (M[id] || 0) + M[from]; delete M[from];
     for (const m of s.minutes) if (m.exp > 0 && String(m.map == null ? NO_MAP : m.map) === String(from)) m.map = +id;
+    for (const a of (s.pick && s.pick.at) || []) if (String(a[1]) === String(from)) a[1] = +id;
   }
   s.mapNow = id; s.mapId = id;
 }
@@ -1051,6 +1052,9 @@ function takePickup(s, t, p) {
   s.lineG = s.grindMs || 0;   // a line of any kind was read: the lines aren't dead
   if (p.exp && p.exp.length) s.lineKillT = t;
   const near = t - Math.max(s.lastKillT || 0, s.lineKillT || 0) <= CFG.idleMs;
+  // where they were picked up: [t, map], a new one when the map changes (lootMaps)
+  const here = hereOf(s), at = K.at || (K.at = []);
+  if (near && p.items && p.items.length && (!at.length || at[at.length - 1][1] !== here)) at.push([t, here]);
   for (const it of (near && p.items) || []) {
     const n = it.qty == null ? 1 : it.qty, tab = it.tab, id = it.id != null ? it.id : null;
     K.ev.push([t, id != null ? id : it.name != null ? tab + '|' + it.name : '?' + tab, n]);
@@ -1076,6 +1080,59 @@ function logOf(s) {
     return { id: x.id, name: x.name, tab: x.tab, count, each: w.each, src: w.src, npc: x.npc, value: w.each * count, lastT: x.lastT };
   }).filter(r => r.count > 0).sort((a, b) => b.lastT - a.lastT) : [];
   return { rows, unnamed: K ? (K.unnamed.Use || 0) + (K.unnamed.Etc || 0) : 0, equips: K ? K.equips : 0, date: W ? W.date || null : null };
+}
+// loot by map (spec 2026-12-17-run-tab): a run's card keeps what each map gave, as [map, minutes, [[id, n] or [name, n, worth of one]]],
+// the rows worth the most and the maps with the most time: the account refuses a card over 24,000 bytes (grind-limits.sql), and the card's
+// two lists fill most of it when they're full (db.test.js saves the biggest one). The same lines as logOf's, each on the map it was picked up on
+// (s.pick.at; with no map read, the run's own, as mapParts). row: the run as saved. null with nothing named
+const LOOT_KEPT = 140, MAPS_KEPT = 20, CARD_CHARS = 14000;
+function lootMaps(s, row, room) {
+  const K = s.pick, boxed = boxedLines(s), byId = {}, at = (K && K.at) || [], parts = mapParts(row), P = {};
+  let a = -1;
+  // a run begun before the maps were kept (the page reloaded into a newer version) over more than one map: its first loot can't be placed
+  if (K && K.ev && K.ev.length && parts.length > 1 && (!at.length || K.ev[0][0] < at[0][0])) return null;
+  for (const x of Object.values((K && K.items) || {})) if (x.id != null && !byId[x.id]) byId[x.id] = x;
+  ((K && K.ev) || []).forEach(([t, key, n], i) => {
+    while (a + 1 < at.length && at[a + 1][0] <= t) a++;
+    const x = typeof key === 'string' ? K.items[key] : byId[key], on = at[a], map = on && on[1] !== NO_MAP ? on[1] : s.mapId;
+    if (!x || map == null || boxed.has(i)) return;
+    const k = x.id != null ? +x.id : x.name, each = worthOf(x.id, x.npc).each, p = P[map + '|' + k] || (P[map + '|' + k] = { map: +map, k, n: 0, each });
+    p.n += n;
+  });
+  const rows = Object.values(P).filter(p => p.n > 0).sort((a, b) => b.n * b.each - a.n * a.each || b.n - a.n).slice(0, room);
+  if (!rows.length) return null;
+  const ids = [...new Set(parts.map(p => p.id).concat(rows.map(p => p.map)))];
+  return ids.map(id => [id, Math.round(((parts.find(p => p.id === id) || { w: 0 }).w) * row.active_min * 10) / 10,
+    rows.filter(p => p.map === id).map(p => typeof p.k === 'number' ? [p.k, p.n] : [p.k, p.n, p.each])]).sort((a, b) => b[1] - a[1]).slice(0, MAPS_KEPT);
+}
+// every run's loot by map. runs: saved rows, each with its card's loot as got ({ maps, log, items }); one saved before maps were kept counts
+// only when it stayed on one map. cellIds(key): the items a bag picture can be, each(id): what one is worth now
+// -> { maps: [{ id, runs, mins, worth, rows: [{ k: id or name, n, each, worth }] }], both by worth, left: runs with loot that can't be split }
+function lootByMap(runs, cellIds, each) {
+  const M = {};
+  let left = 0;
+  for (const r of runs) {
+    const g = r.got || {};
+    let maps = g.maps;
+    if (!maps) {
+      const list = g.log && g.log.length ? g.log.map(x => x.id != null ? [+x.id, x.count] : [x.name, x.count, x.each || 0])
+        : (g.items || []).map(x => { const ids = x.ids && x.ids.length ? x.ids : cellIds(x.key); return ids.length === 1 ? [+ids[0], x.n] : [x.name, x.n, x.price || 0]; });
+      if (!list.some(x => x[1] > 0)) continue;
+      const p = Array.isArray(r.minutes) ? mapParts(r) : [];   // the device drops an old run's minutes: where it went isn't known
+      if (p.length !== 1 || p[0].id !== +r.map_id) { left++; continue; }
+      maps = [[p[0].id, r.active_min || 0, list]];
+    }
+    for (const [id, mins, list] of maps) {
+      const m = M[id] || (M[id] = { id, runs: 0, mins: 0, got: new Map() });
+      m.runs++; m.mins += mins;
+      for (const [k, n, e] of list) if (n > 0) { const x = m.got.get(k) || { k, n: 0, each: typeof k === 'number' ? each(k) : e || 0 }; x.n += n; m.got.set(k, x); }
+    }
+  }
+  const maps = Object.values(M).filter(m => m.got.size).map(m => {
+    const rows = [...m.got.values()].map(x => Object.assign(x, { worth: x.n * x.each })).sort((a, b) => b.worth - a.worth || b.n - a.n);
+    return { id: m.id, runs: m.runs, mins: m.mins, worth: rows.reduce((a, x) => a + x.worth, 0), rows };
+  }).sort((a, b) => b.worth - a.worth);
+  return { maps, left };
 }
 // mesos the lines saw in (fromT, toT]: the sure amounts, and each unsure line counted as the whole run's average sure line
 // (0 with no sure line at all)
@@ -1920,7 +1977,7 @@ function toRow(s) {
   if (money.list.length) { card.moves = money.list.slice(0, MOVES_KEPT); card.moved = money.total; }
   // mesos: what the pickup lines came to; from the bag, its two looks, else the lines and the shop
   const M = mesosOf(s), byLines = card.from === 'lines' || (M.earned == null && card.sure && s.pick && s.pick.mesos.sum > 0);
-  return trimRow({ id: s.id, map_id: s.mapId, started_at: iso(s.t0), ended_at: iso(s.tLast), level_start: s.levelStart, level_end: s.level,
+  const row = trimRow({ id: s.id, map_id: s.mapId, started_at: iso(s.t0), ended_at: iso(s.tLast), level_start: s.levelStart, level_end: s.level,
     // counted with loot only once the bag had some to count; before that the Just track way (the usual compares like with like)
     loot_mode: card.mode === 'loot' && !card.loot ? 'track' : card.mode, result: card.total, result_min: card.window ? Math.round(card.window.mins * 1000) / 1000 : null, card,
     // active minutes to 0.001 (a coarser cut shifts the rates of a short session)
@@ -1930,6 +1987,13 @@ function toRow(s) {
     // grinding clock: its exp_min is used as saved (expMinOf). The seventh is the EXP from your own kills (partyKills),
     // null in a minute with no EXP line read; the party number there is from the bonus lines (4 is 4 or more)
     minutes: (own => s.minutes.map((m, i) => [m.m, Math.round(m.exp), r2(m.pct), m.party, m.used, Math.min(60, Math.round((m.g || 0) / 1000)), own[i]].concat(m.map != null ? [m.map] : [])))(ownByMinute(s)) });
+  // a card near its limit (CARD_CHARS, as text) keeps fewer of them, down to none: the run itself has to save
+  for (let room = card.mode === 'loot' ? LOOT_KEPT - (card.log || []).length - ((card.loot && card.loot.items) || []).length : 0; room > 0; room -= 20) {
+    const maps = lootMaps(s, row, room);
+    if (!maps) break;
+    if (JSON.stringify(card).length + JSON.stringify(maps).length <= CARD_CHARS) { card.maps = maps; break; }
+  }
+  return row;
 }
 // a saved session, for its charts and numbers (it can't take more readings). eat: as create's, for its Lemon and Meat
 function fromRow(row, eat) {
@@ -2198,5 +2262,5 @@ function pqPace(K) {
   return { fins: K.fins, ...avg, perHr: K.paceN && K.finT > K.paceT ? K.paceN / ((K.finT - K.paceT) / 3600000) : null,
     expHr: ms >= 300000 ? exp / (ms / 3600000) : null, expPer: K.fins ? (K.done || K.expAt == null ? exp : K.expAt) / K.fins : null };
 }
-window.GrindSession = { CFG, spotsOf, linesDead, linesQuiet, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
+window.GrindSession = { CFG, lootByMap, spotsOf, linesDead, linesQuiet, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
 })();
