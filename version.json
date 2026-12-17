@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-16i",
-  "note": "Prices are fresh from Cozy Markets",
+  "version": "2026-12-16j",
+  "note": "Lighter on your PC while tucked away, and PQ boxes count over light floors again",
   "past": [
+    {
+      "version": "2026-12-16i",
+      "note": "Prices are fresh from Cozy Markets"
+    },
     {
       "version": "2026-12-16h",
       "note": "Party quest boxes count again when the game draws its chat a little dimmer"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-15e",
       "note": "Grind runs start and end by themselves, and Profit is what you pick up less your potions"
-    },
-    {
-      "version": "2026-12-15d",
-      "note": "Mesos and loot count from the pickup lines, so nothing asks you to open your bag"
     }
   ]
 }

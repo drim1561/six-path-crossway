@@ -342,8 +342,10 @@ html.december .g-run .g-bestw { position: absolute; width: 1px; height: 1px; ove
 .ns-ray-a { left: 18%; }
 .ns-ray-b { left: 52%; animation-delay: -4s; }
 .ns-fly { width: 6px; height: 6px; border-radius: 50%; background: var(--fly); box-shadow: 0 0 10px 4px var(--fly); animation: ns-drift var(--t, 9s) ease-in-out infinite alternate, ns-blink 3.2s ease-in-out infinite; }
-/* idle: the window has no focus or the page is hidden (set beside the load handler), so the scene freezes in place and costs nothing */
-.scene-still #night-scene *, .scene-still #night-scene *::before { animation-play-state: paused; }
+/* idle: the window has no focus or the page is hidden (set beside the load handler), so the scene freezes in place and costs nothing. The snow
+   and the ledge's snail too: the app's big window still counts as showing while it's in the tray, and its snow alone took 33% of a core there */
+.scene-still #night-scene *, .scene-still #night-scene *::before,
+html.scene-still .topbar :is(.xmas-snow, .ledge-walker), html.scene-still .how-stage::after { animation-play-state: paused; }
 @keyframes ns-glow { 50% { opacity: .4; } }
 @keyframes ns-ray { from { opacity: .07; transform: translateX(-10px); } to { opacity: .2; transform: translateX(12px); } }
 @keyframes ns-drift { from { transform: translate(0, 0); } to { transform: translate(var(--x, 30px), var(--y, -40px)); } }
@@ -3624,7 +3626,7 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-16i',
+  version: '2026-12-16j',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

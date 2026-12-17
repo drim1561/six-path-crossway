@@ -578,25 +578,26 @@
   // window out (at 110 it leaks in). At 1.875 strokes smear, down to 133 when the picture isn't sharpened on its way to the
   // screen, and that can change within a day (report 2026-12-16 17:57): 90 to 115 read its box line, and the sharpened
   // recordings read the same from 90 to 130
-  const chatBright = k => Number.isInteger(k) ? 130 : 100;
+  // A light floor behind the window (the Free Market's stones, report 2026-12-16 11:02) is brighter than 100 and hides every line there, so
+  // each line is read at all of these, the first one first, and the read with the fewest ? stays
+  const chatBright = k => Number.isInteger(k) ? [130, 150] : [100, 115, 130, 150];
   // game scale ink of an image whose top left is on the game's pixel grid (k frame pixels to a game pixel; chatArea's kx, ox
-  // and oy on the image when it isn't quite), each game pixel's centre sampled: the grey of the game's own lines (other players' white, pink and orange chat and the yellow
+  // and oy on the image when it isn't quite), one for each of brights, each game pixel's centre sampled: the grey of the game's own lines (other players' white, pink and orange chat and the yellow
   // notices stay out), or with any, every bright colour (the letters tool learns from notices and stamps too)
-  function chatInk(img, k, any) {
-    const kx = img.kx || k, ox = img.ox || 0, oy = img.oy || 0, W = Math.floor((img.w - ox) / kx), H = Math.floor((img.h - oy) / k), d = img.data, iw = img.w, out = [], bright = any ? 130 : chatBright(k);
+  function chatInk(img, k, any, brights) {
+    const kx = img.kx || k, ox = img.ox || 0, oy = img.oy || 0, W = Math.floor((img.w - ox) / kx), H = Math.floor((img.h - oy) / k), d = img.data, iw = img.w, outs = brights.map(() => []);
     for (let y = 0; y < H; y++) {
-      const r = new Uint8Array(W), fy = oy + (y + 0.5) * k - 0.5, y0 = Math.floor(fy), y1 = Math.min(img.h - 1, y0 + 1), ay = fy - y0;
+      const rs = outs.map(o => { const r = new Uint8Array(W); o.push(r); return r; }), fy = oy + (y + 0.5) * k - 0.5, y0 = Math.floor(fy), y1 = Math.min(img.h - 1, y0 + 1), ay = fy - y0;
       for (let x = 0; x < W; x++) {
         const fx = ox + (x + 0.5) * kx - 0.5, x0 = Math.floor(fx), x1 = Math.min(iw - 1, x0 + 1), ax = fx - x0; let lo = 255, hi = 0;
         for (let c = 0; c < 3; c++) {
           const v = (d[(y0 * iw + x0) * 4 + c] * (1 - ax) + d[(y0 * iw + x1) * 4 + c] * ax) * (1 - ay) + (d[(y1 * iw + x0) * 4 + c] * (1 - ax) + d[(y1 * iw + x1) * 4 + c] * ax) * ay;
           if (v < lo) lo = v; if (v > hi) hi = v;
         }
-        r[x] = (any ? hi > bright : lo > bright && hi - lo < 50) ? (hi < 235 ? 1 : 2) : 0;
+        if (any || hi - lo < 50) for (let i = 0; i < rs.length; i++) if ((any ? hi : lo) > brights[i]) rs[i][x] = hi < 235 ? 1 : 2;
       }
-      out.push(r);
     }
-    return out;
+    return outs;
   }
   // the stamps: a "[" is a 12 to 14 tall stroke with a foot at each end and nothing beside its middle, its "]" 41 to the
   // right. The chat's lines share one left edge, so only the stamps at the commonest x count. { x, y } of each "[" top.
@@ -639,11 +640,16 @@
   // every stamped line, top to bottom: { y, text, groups } and for an item line { stamp, name, qty, kind: earned or lost, tab }
   // (name without spaces, as read). any: see chatInk.
   function chatLines(img, k, any) {
-    const ink = chatInk(img, k, any);
-    return chatStamps(ink).filter(s => any || !chatWhite(ink, s)).map(s => {
+    const rows = [], unread = t => t.split('?').length;
+    for (const ink of chatInk(img, k, any, any ? [130] : chatBright(k))) for (const s of chatStamps(ink)) {
+      const i = rows.findIndex(r => Math.abs(r.y - s.y) < CH_PITCH / 2), was = rows[i];
+      if (was && (was.white || unread(was.text) === 1)) continue;
+      if (!any && chatWhite(ink, s)) { if (!was) rows.push({ y: s.y, white: true }); continue; }
       const groups = chatGroups(ink, s.x, s.y), text = groups.map(chatChar).join(''), m = CHAT_LINE.exec(text);
-      return Object.assign({ y: s.y, text, groups }, m && { stamp: m[1], name: m[2], qty: +m[3], kind: m[4] === 'earned' ? 'earned' : 'lost', tab: m[5] });
-    });
+      if (was && unread(text) >= unread(was.text)) continue;
+      rows[was ? i : rows.length] = Object.assign({ y: s.y, text, groups }, m && { stamp: m[1], name: m[2], qty: +m[3], kind: m[4] === 'earned' ? 'earned' : 'lost', tab: m[5] });
+    }
+    return rows.filter(r => !r.white).sort((a, b) => a.y - b.y);
   }
   // a name as the chat reads it: no spaces, and I as l (the two are one shape in this font)
   const chatKey = s => String(s || '').replace(/\s+/g, '').replace(/\u2019/g, "'").replace(/I/g, 'l');
