@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-18f",
-  "note": "Prices finds NX items and pets, with their pictures and shops",
+  "version": "2026-12-18g",
+  "note": "Took the last change back for now",
   "past": [
     {
       "version": "2026-12-18e",
