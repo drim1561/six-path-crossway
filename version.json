@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-18g",
-  "note": "Took the last change back for now",
+  "version": "2026-12-18h",
+  "note": "Prices finds NX items and pets, with their pictures and shops",
   "past": [
+    {
+      "version": "2026-12-18g",
+      "note": "Took the last change back for now"
+    },
     {
       "version": "2026-12-18e",
       "note": "Reading the game takes less memory in the app"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-17j",
       "note": "A cleaner overlay you can resize, with a slim line in the Bar's place"
-    },
-    {
-      "version": "2026-12-17i",
-      "note": "Prices opens gear with the stats that matter for it, and the shop list is shorter and easier to read"
     }
   ]
 }

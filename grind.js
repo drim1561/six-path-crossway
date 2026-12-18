@@ -1141,9 +1141,10 @@ function mount(root, deps) {
     render();
   }
   // the item pictures, once (about 900 KB), after the page is up: one that fails can be asked for again
+  const picture = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
   function loadSheet() {
     if (sheetLoad) return sheetLoad;
-    const pic = new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'data/loot-icons.png'; });
+    const pic = picture('data/loot-icons.png');
     sheetLoad = Promise.all([fetch('data/loot-icons.json').then(r => r.json()), pic]).then(([L, im]) => { lootIdx = L; lootImg = im; render(); });
     sheetLoad.catch(() => { sheetLoad = null; });
     return sheetLoad;
@@ -1158,11 +1159,13 @@ function mount(root, deps) {
   // a loot picture as an image for the card's list (its cell cut from the sheet, kept)
   const cellPics = {};
   function cellPic(cell) {
-    if (!lootIdx || !lootImg || cellPics[cell]) return cellPics[cell] || null;
-    const c = lootIdx.cells[cell];
+    // ('nx12' is a cell on the NX items' own sheet)
+    const nx = /^nx/.test(cell), S = nx ? nxIdx : lootIdx, im = nx ? nxImg : lootImg, k = nx ? +cell.slice(2) : cell;
+    if (!S || !im || cellPics[cell]) return cellPics[cell] || null;
+    const c = S.cells[k];
     if (!c) return null;   // an item it can't name has no picture
     const cv = document.createElement('canvas'); cv.width = c.w; cv.height = c.h;
-    cv.getContext('2d').drawImage(lootImg, (cell % lootIdx.cols) * lootIdx.cell, Math.floor(cell / lootIdx.cols) * lootIdx.cell, c.w, c.h, 0, 0, c.w, c.h);
+    cv.getContext('2d').drawImage(im, (k % S.cols) * S.cell, Math.floor(k / S.cols) * S.cell, c.w, c.h, 0, 0, c.w, c.h);
     return (cellPics[cell] = cv.toDataURL());
   }
   const pots = el('table', { class: 'b-table', id: 'g-pots' },
@@ -3617,12 +3620,15 @@ function mount(root, deps) {
   }
   // the find boxes (spec 2026-12-16-home-look-and-item-search; Prices' opens an item on its FM prices, below): any item, its Cozy price and what drops it. GrindNow.itemList and findItems do the
   // finding; the prices (data/item-prices.json) load the first time a box is used
+  // nxIdx and nxImg: the same for the NX items, pets and Setup, on a sheet of their own (data/nx-icons); nxCell: their cells by game id
+  let nxIdx = null, nxImg = null, nxCell = new Map();
   let itemsAll = null, gearAll = {}, itemsDay = '', itemsLoad = null, itemsFail = false;
   function loadItems() {
     if (itemsLoad) return;
     itemsFail = false;
-    itemsLoad = Promise.all([dataFile('item-prices.json'), drops || dataFile('grind-drops.json'), loadSheet()]).then(([P, D]) => {
-      itemsAll = window.GrindNow.itemList(lootIdx, D, P); gearAll = P.gear || {};
+    itemsLoad = Promise.all([dataFile('item-prices.json'), drops || dataFile('grind-drops.json'), dataFile('nx-icons.json'), picture('data/nx-icons.png').catch(() => null), loadSheet()]).then(([P, D, X, im]) => {
+      nxIdx = X; nxImg = im; nxCell = new Map(X.items.map(([id, , c]) => [id, c == null ? null : 'nx' + c]));
+      itemsAll = window.GrindNow.itemList(lootIdx, D, P, X); gearAll = P.gear || {};
       itemsDay = new Date(P.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     }).catch(() => { itemsLoad = null; itemsFail = true; }).then(() => { for (const k in finders) renderFind(finders[k]); });
   }
@@ -3690,7 +3696,7 @@ function mount(root, deps) {
   // it: the item open; id: the one of its game ids asked about; stats: [[stat, at least, 0 for any]]; ans: the answer, or err 'slow' or 'busy', neither while
   // it's on its way; at: when it was asked; n: an answer to an older question is dropped. by, head, picks and out are the parts drawn
   const PR = { it: null, id: null, stats: [], more: false, ans: null, err: '', at: 0, n: 0, t: null };
-  const SHOPS = 5, NEW_STAT = 500, isGear = id => Math.floor(id / 1e6) === 1, picked = () => PR.stats.filter(s => s[1]);
+  const SHOPS = 5, NEW_STAT = 500, isGear = id => Math.floor(id / 1e6) === 1 && !nxCell.has(id), picked = () => PR.stats.filter(s => s[1]);
   // HeneFM's stats: what to pick, and the short word in a shop's row. The last is only ever in a row
   const FM_STATS = [['watk', 'Weapon attack', 'ATT'], ['matk', 'Magic attack', 'M.ATT'], ['str', 'STR', 'STR'], ['dex', 'DEX', 'DEX'], ['int', 'INT', 'INT'], ['luk', 'LUK', 'LUK'],
     ['acc', 'Accuracy', 'ACC'], ['avoid', 'Avoidability', 'AVOID'], ['wdef', 'Weapon defense', 'DEF'], ['mdef', 'Magic defense', 'M.DEF'], ['hp', 'HP', 'HP'], ['mp', 'MP', 'MP'], ['speed', 'Speed', 'SPEED'], ['jump', 'Jump', 'JUMP'],
@@ -3738,7 +3744,7 @@ function mount(root, deps) {
     drawPrices(true);
     return [el('div', { class: 'g-ptop' }, backBtn(B), PR.by), which, PR.head, PR.picks, PR.out].filter(Boolean);
   }
-  const pricePic = id => { const x = lootIdx.items[id]; return x ? cellPic(x[3]) : null; };
+  const cellOf = id => lootIdx.items[id] ? lootIdx.items[id][3] : nxCell.get(id), pricePic = id => { const c = cellOf(id); return c == null ? null : cellPic(c); };
   // the stats wanted, each at least this much, or any while its number is the faint one a standard piece has. A changed number waits a moment before it's asked
   function drawPicks(focus) {
     const ask = () => { askPrices(NEW_STAT); drawPrices(); }, free = () => FM_STATS.find(([k, w]) => w && !PR.stats.some(s => s[0] === k))[0], base = (gearAll[PR.id] || [0, {}])[1];
@@ -3768,7 +3774,7 @@ function mount(root, deps) {
   }
   // what came back: the price on top, then the numbers, the line and the shops, or why there are none
   function drawPrices(first) {
-    const { it, id, ans: a, err } = PR, gear = isGear(id), note = (...w) => el('p', { class: 'g-snote' }, ...w), pic = itemPic({ cell: id && lootIdx.items[id] ? lootIdx.items[id][3] : it.cell });
+    const { it, id, ans: a, err } = PR, gear = isGear(id), note = (...w) => el('p', { class: 'g-snote' }, ...w), pic = itemPic({ cell: (id && cellOf(id)) ?? it.cell });
     const hene = words => outLink('https://henefm.com/items/' + id, {}, words), wait = id && !a && !err, cozy = !wait && !(a && (a.usual != null || picked().length));
     PR.by.replaceChildren(...(!id || err ? [] : [hene('Prices by HeneFM')]));
     PR.head.replaceChildren(cozy ? cozyHead(it, pic) : itemHead(pic, it.name, el('b', a && a.usual != null ? { class: 'g-kn', title: fmt(a.usual) } : { class: 'g-kn' }, a && a.usual != null ? mesos(a.usual) : '·'),
