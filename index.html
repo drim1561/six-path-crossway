@@ -345,7 +345,8 @@ html.december .g-run .g-bestw { position: absolute; width: 1px; height: 1px; ove
 /* idle: the window has no focus or the page is hidden (set beside the load handler), so the scene freezes in place and costs nothing. The snow
    and the ledge's snail too: the app's big window still counts as showing while it's in the tray, and its snow alone took 33% of a core there */
 .scene-still #night-scene *, .scene-still #night-scene *::before,
-html.scene-still .topbar :is(.xmas-snow, .ledge-walker), html.scene-still .how-stage::after { animation-play-state: paused; }
+html.scene-still .topbar :is(.xmas-snow, .ledge-walker), html.scene-still .how-stage::after,
+html.scene-still body.in-app :is(.g-walker, .g-mob) { animation-play-state: paused; }   /* the app only: Grind's walkers behind the overlay took 27% of a core */
 @keyframes ns-glow { 50% { opacity: .4; } }
 @keyframes ns-ray { from { opacity: .07; transform: translateX(-10px); } to { opacity: .2; transform: translateX(12px); } }
 @keyframes ns-drift { from { transform: translate(0, 0); } to { transform: translate(var(--x, 30px), var(--y, -40px)); } }
@@ -3690,7 +3691,7 @@ const CONFIG = {
   fmUrl: 'https://sixpathcrossway.pages.dev/api/fm',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-17m',
+  version: '2026-12-18a',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-17m",
-  "note": "Picking up a stack counts the whole stack, not 1",
+  "version": "2026-12-18a",
+  "note": "The overlay uses less CPU while you grind",
   "past": [
+    {
+      "version": "2026-12-17m",
+      "note": "Picking up a stack counts the whole stack, not 1"
+    },
     {
       "version": "2026-12-17l",
       "note": "When a box shows no prize, the page keeps what the chat said so we can find out why"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-17d",
       "note": "Picked up can show all your runs by map, and where each item came from"
-    },
-    {
-      "version": "2026-12-17c",
-      "note": "Fixed who drops some scrolls, stars and gear, and prices are fresh from Cozy Markets"
     }
   ]
 }

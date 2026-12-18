@@ -1887,7 +1887,7 @@ function mount(root, deps) {
     try {
       const w = lamp.ownerDocument.defaultView || window;
       if (w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      dot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)', offset: .35 }, { transform: 'scale(1)' }], { duration: 600, easing: 'ease-out' });
+      dot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)', offset: .35 }, { transform: 'scale(1)' }], { duration: 600, easing: 'steps(6)' });   // six frames a beat: a smooth one redrew the overlay over the game every frame, 8% of a core
     } catch { /* no beat */ }
   }
   // how many of each potion the run has drunk, by name
