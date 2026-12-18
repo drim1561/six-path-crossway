@@ -649,7 +649,7 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
   function openFeed(stream, track) {
     var f = { stream: stream, track: track, n: 0, open: true, latest: null, frames: null, video: null };
     // A background tab still gets frames from MediaStreamTrackProcessor, so use it when the browser has one.
-    if (typeof MediaStreamTrackProcessor === 'function') {
+    if (!stream.frameCanvas && typeof MediaStreamTrackProcessor === 'function') {
       try {
         f.frames = new MediaStreamTrackProcessor({ track: track }).readable.getReader();
         (function pump() {
@@ -662,8 +662,15 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
         })();
       } catch (e) { f.frames = null; }
     }
-    if (!f.frames) { f.video = document.createElement('video'); f.video.muted = true; f.video.srcObject = stream; f.video.play().catch(function () {}); }
+    // the app hands over its own canvas of the game (shim.js, 1.0.8 on): nothing in between
+    f.canvas = stream.frameCanvas || null;
+    if (!f.frames && !f.canvas) { f.video = document.createElement('video'); f.video.muted = true; f.video.srcObject = stream; f.video.play().catch(function () {}); }
     return f;
+  }
+  // what a feed shows now, or null before its first frame (the app's canvas is 1 x 1 until then)
+  function frameOf(f) {
+    if (f.canvas) return f.canvas.width > 1 ? f.canvas : null;
+    return f.frames ? f.latest : f.video.readyState < 2 ? null : f.video;
   }
   // one capture less on a feed; the last one out ends it: frames and every track
   function leaveFeed(f) {
@@ -693,9 +700,9 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
     me.grab = function () {
       var cur = s;
       if (!cur || cur.starting) return null;
-      var src = cur.feed.frames ? cur.feed.latest : cur.feed.video;
-      if (!src || (cur.feed.video && cur.feed.video.readyState < 2)) return null;
-      var w = src.displayWidth || src.videoWidth, h = src.displayHeight || src.videoHeight;
+      var src = frameOf(cur.feed);
+      if (!src) return null;
+      var w = src.displayWidth || src.videoWidth || src.width, h = src.displayHeight || src.videoHeight || src.height;
       if (!w || !h) return null;
       var c = document.createElement('canvas'); c.width = w; c.height = h;
       try { c.getContext('2d').drawImage(src, 0, 0); } catch (e) { return null; }   // a frame closed under us
@@ -719,7 +726,7 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
         // the picker opens on its Window list, where the game is, and leaves this tab out (a page can't pick the window
         // itself: the browser makes the player choose). Entire screen stays, as some games only share that way in full screen
         video.displaySurface = 'window';
-        navigator.mediaDevices.getDisplayMedia({ video: video, audio: false, selfBrowserSurface: 'exclude' }).then(function (stream) {
+        navigator.mediaDevices.getDisplayMedia({ video: video, audio: false, selfBrowserSurface: 'exclude', sixPathDirect: true }).then(function (stream) {
           got = stream;
           if (dead || s !== pending) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
           var track = stream.getVideoTracks()[0];
@@ -792,8 +799,8 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
       if (cur.track.readyState === 'ended') return stop('ended');
       // the panel was taken off the page or its tab was left
       if (!root.isConnected || (!(typeof o.keepWhenHidden === 'function' ? o.keepWhenHidden() : o.keepWhenHidden) && !root.getClientRects().length)) return stop('hidden');
-      var src = cur.feed.frames ? cur.feed.latest : cur.feed.video;
-      if (!src || (cur.feed.video && cur.feed.video.readyState < 2)) return;
+      var src = frameOf(cur.feed);
+      if (!src) return;
       var now = Date.now();
       if (now - window.Reader.handsT < HANDS_MS && now - (cur.waitT = cur.waitT || now) < HANDS_MAX) return;
       cur.waitT = 0;

@@ -18,6 +18,13 @@ let EXP_SEEDS = expUnpack({"0":"AmZlICNVVCF1IiNFxxERafkAAHv5AAB7+QAAe/kAAHv5AAB7
 
 const sizeOf = src => ({ w: src.displayWidth || src.videoWidth || src.naturalWidth || src.width, h: src.displayHeight || src.videoHeight || src.naturalHeight || src.height });
 function ctx2d(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d', { willReadFrequently: true }); }
+// the whole frame's pixels, for a search of the whole screen: two copies of it, so the app looks in Rust instead (found)
+function allPixels(src, W, H) { const g = ctx2d(W, H); g.drawImage(src, 0, 0); return g.getImageData(0, 0, W, H).data; }
+// what the app's own search saw on this very frame (shim.js hangs it on its canvas, app 1.0.8 on), or null. boxCands,
+// wornCands, shopAt and gameRect are mirrored in grind-app/src-tauri/src/search.rs: a change to one goes into both, with
+// NATIVE_V a number higher on both sides (tests/native-search.test.js holds them to the same answers)
+const NATIVE_V = 1;
+function found(src, W, H) { const f = src && src.sixPathFound; return f && f.v === NATIVE_V && f.w === W && f.h === H ? f : null; }
 const lumAt = (d, k) => 0.3 * d[k] + 0.59 * d[k + 1] + 0.11 * d[k + 2];
 // a box of the frame as RGBA plus luminance; parts outside the frame come back black
 function region(src, x, y, w, h) {
@@ -1153,9 +1160,16 @@ function mesoHome(box) { if (arguments.length) lastBox = box || null; return las
 const FOUND_SURE = 0.75;
 function scanBoxes(src, take) {
   const G = invGeometry(); if (!G) return null;
-  const { w: W, h: H } = sizeOf(src);
-  const g = ctx2d(W, H); g.drawImage(src, 0, 0);
-  const d = g.getImageData(0, 0, W, H).data, white = i => Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) >= 236, tried = [];
+  const { w: W, h: H } = sizeOf(src), f = found(src, W, H);
+  for (const [st, len, y] of f && f.boxes && f.inv[0] === G.fw && f.inv[1] === G.fh ? f.boxes : boxCands(allPixels(src, W, H), W, H, G)) {
+    const c = confirmBox(src, st, y, len), r = c && c.score >= FOUND_SURE && take(c);
+    if (r) return r;
+  }
+  return null;
+}
+// every white streak shaped like the box, top to bottom: [x, length, row]
+function* boxCands(d, W, H, G) {
+  const white = i => Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) >= 236, tried = [];
   // how many rows of white, up and down from row y, at column x
   const whiteRun = (x, y) => { let a = y, z = y; while (a > 0 && white((a - 1) * W + x)) a--; while (z < H - 1 && white((z + 1) * W + x)) z++; return z - a + 1; };
   for (let y = 2; y < H - 2; y += 2) {
@@ -1171,13 +1185,11 @@ function scanBoxes(src, take) {
       const tall = s >= 0.7 && s <= 3.4 ? whiteRun(st + Math.max(2, Math.round(2 * s)), y) : 0;
       if (tall >= 0.6 * G.fh * s && tall <= 1.4 * G.fh * s && !tried.some(q => Math.abs(q[0] - st) < 4 && Math.abs(q[1] - len) < 4 && Math.abs(q[2] - y) < 40)) {
         tried.push([st, len, y]);
-        const c = confirmBox(src, st, y, len), r = c && c.score >= FOUND_SURE && take(c);
-        if (r) return r;
+        yield [st, len, y];
       }
       st = -1;
     }
   }
-  return null;
 }
 // the dark marks inside the box, cut apart by empty columns: [{ x0, x1, y0, y1, g, a, comma }]
 const MGW = 7, MGH = 11;
@@ -1752,8 +1764,23 @@ let lastWorn = null;
 function wornHome(win) { if (arguments.length) lastWorn = win || null; return lastWorn; }
 function findWorn(src) {
   if (lastWorn) { const c = wornConfirm(src, lastWorn.x, lastWorn.y, lastWorn.s, 3); if (c) return (lastWorn = c); }
-  const { w: W, h: H } = sizeOf(src), g = ctx2d(W, H); g.drawImage(src, 0, 0);
-  const d = g.getImageData(0, 0, W, H).data, red = i => d[i * 4] > 170 && d[i * 4 + 1] < 60 && d[i * 4 + 2] < 60, tried = [], L = WORN.line;
+  const { w: W, h: H } = sizeOf(src), f = found(src, W, H), L = WORN.line;
+  for (const [x0, len, a, z] of f && f.worn ? f.worn : wornCands(allPixels(src, W, H), W, H)) {
+    // the run's ends are blended into the frame, so the line is its length or a few pixels more (4 short on a windowed
+    // 1080p recording): the title fits best at the right one. Two lengths can draw the same title, and then the longer
+    // one is nearer
+    let top = null;
+    for (let n = len; n <= len + 5; n++) {
+      const sn = n / L.w, c = wornConfirm(src, x0 - L.x * sn, (a + z) / 2 - (L.y + L.h / 2) * sn, sn, 2 * sn + 3);
+      if (c && (!top || c.score >= top.score - 1e-6)) top = c;
+    }
+    if (top) return (lastWorn = top);
+  }
+  return null;
+}
+// every thin red line the length of the window's divider, top to bottom: [x, length, top row, bottom row]
+function* wornCands(d, W, H) {
+  const red = i => d[i * 4] > 170 && d[i * 4 + 1] < 60 && d[i * 4 + 2] < 60, tried = [], L = WORN.line;
   for (let y = 1; y < H; y += 2) {
     let st = -1;
     for (let x = 0; x <= W; x++) {
@@ -1767,18 +1794,9 @@ function findWorn(src) {
       while (z < H - 1 && red((z + 1) * W + mid)) z++;
       if (z - a + 1 > L.h * s * 1.6 + 2 || tried.some(q => Math.abs(q[0] - x0) < 4 && Math.abs(q[1] - len) < 4 && Math.abs(q[2] - a) < 4)) continue;
       tried.push([x0, len, a]);
-      // the run's ends are blended into the frame, so the line is its length or a few pixels more (4 short on a windowed
-      // 1080p recording): the title fits best at the right one. Two lengths can draw the same title, and then the longer
-      // one is nearer
-      let top = null;
-      for (let n = len; n <= len + 5; n++) {
-        const sn = n / L.w, c = wornConfirm(src, x0 - L.x * sn, (a + z) / 2 - (L.y + L.h / 2) * sn, sn, 2 * sn + 3);
-        if (c && (!top || c.score >= top.score - 1e-6)) top = c;
-      }
-      if (top) return (lastWorn = top);
+      yield [x0, len, a, z];
     }
   }
-  return null;
 }
 // the open tab is the pink one, as in the bag (readTab)
 function wornTab(src, win) {
@@ -2303,8 +2321,13 @@ function shopBox(src, x0, y0, s) {
 }
 // the shop window's anchor on screen { x0, y0, s }, by its two red dividers, or null
 function findShop(src) {
-  const { w: W, h: H } = sizeOf(src), g = ctx2d(W, H); g.drawImage(src, 0, 0);
-  const d = g.getImageData(0, 0, W, H).data;
+  const { w: W, h: H } = sizeOf(src), f = found(src, W, H), at = f ? f.shop : shopAt(allPixels(src, W, H), W, H);
+  if (!at) return null;
+  const [a, L, top] = at, s = L / SHOP.red;
+  return { x0: a - SHOP.lx * s, y0: top - SHOP.ly * s, s };
+}
+// the first pair of red dividers: [left one's x, its length, its top row], or null
+function shopAt(d, W, H) {
   for (let y = 0; y < H; y += 2) {
     const runs = redRuns(d, y, W, 0, W);
     for (const [a, b] of runs) {
@@ -2313,7 +2336,7 @@ function findShop(src) {
       const pair = runs.find(([c, e]) => Math.abs(c - (a + SHOP.gap * s)) <= 6 * s + 4 && Math.abs((e - c + 1) - L) <= 0.06 * L);
       if (!pair) continue;
       let top = y; while (top > 0 && isRed(d, ((top - 1) * W + a + 2) * 4)) top--;
-      return { x0: a - SHOP.lx * s, y0: top - SHOP.ly * s, s };
+      return [a, L, top];
     }
   }
   return null;
@@ -2748,10 +2771,11 @@ function readMap(src, frameH, opts) {
   // the game is drawn from 1366 x 768 (or 1229 x 768 at 16:10, 1024 x 768 at 4:3), from 1280 x 720 on the Ideal UI Size and
   // at 1280 x 720, and from 800 x 600, each stretched to the game's height. On the Ideal UI Size a window taller than 768
   // stretches only the world and draws every window 1:1 (Rimmah's 1920x1080 and 1920x1200 Ideal shots, 2026-11-13), so 1 last
-  const H = sizeOf(src).h, cv = ctx2d(W, H); cv.drawImage(src, 0, 0);
-  const d = cv.getImageData(0, 0, W, H).data, line = opts && opts.line, hs = line && (opts.s || line.digitH / 6.8);
-  let g = gameRect(d, W, H);
+  const H = sizeOf(src).h, nf = found(src, W, H), line = opts && opts.line, hs = line && (opts.s || line.digitH / 6.8);
+  let d = nf ? null : allPixels(src, W, H);
+  let g = nf ? nf.game && { x: nf.game[0], y: nf.game[1], w: nf.game[2], h: nf.game[3] } : gameRect(d, W, H);
   if (line && !(g && lineFits(g, line, hs))) {
+    d = d || allPixels(src, W, H);   // the looks for a game in a window on a whole screen share stay here
     // or black bars with something small in them (an FPS counter, the pointer: a 3440 x 1440 share, 2026-11-24)
     const barred = () => { const b = gameRect(d, W, H, BAR_LIT); return b && lineFits(b, line, hs) ? b : null; };
     g = windowAround(d, W, H, line, hs) || barred() || g;
@@ -2785,5 +2809,6 @@ function readMap(src, frameH, opts) {
 function mapHome(spot) { if (arguments.length) mapSpot = spot || null; return mapSpot; }
 
 window.MapleScreen = { expSeeds: s => (s ? (EXP_SEEDS = s) : EXP_SEEDS), loadMaps, readMap, mapHome, load, sizeOf, findExpLine, greenProbe, readExp, expGlyphs, measure, readLevel, readCounts, slotBar, readIcon, readParty, readPartyList, readPartyWindow, readMyName, sameName, inkPic, packInk, unpackInk, levelArea, slotArea, partyArea,
-  findMesoBox, mesoHome, mesoGlyphs, readMesos, invGeometry, readInventory, loadLoot, readBag, readWorn, wornHome, readRingTip, readTip, readScroll, readShop, shopHome, loadBuffs, readBuffs, gameRect };
+  findMesoBox, mesoHome, mesoGlyphs, readMesos, invGeometry, readInventory, loadLoot, readBag, readWorn, wornHome, readRingTip, readTip, readScroll, readShop, shopHome, loadBuffs, readBuffs, gameRect,
+  scans: { boxCands, wornCands, shopAt } };
 })();

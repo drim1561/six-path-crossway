@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-18d",
-  "note": "Price lookups work again when you're signed in",
+  "version": "2026-12-18e",
+  "note": "Reading the game takes less memory in the app",
   "past": [
+    {
+      "version": "2026-12-18d",
+      "note": "Price lookups work again when you're signed in"
+    },
     {
       "version": "2026-12-18c",
       "note": "The Party tab now sits beside Now in Run, shows your part of the kills sooner and tells you if solo would be faster"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-17h",
       "note": "Price check finds every shop with the stats you pick"
-    },
-    {
-      "version": "2026-12-17g",
-      "note": "New run button on Grind: save this run and start fresh at your next kill"
     }
   ]
 }
