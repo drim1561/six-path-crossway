@@ -55,7 +55,7 @@ function create(o) {
   // grow(): px the open panel is wider than width() (spec 2026-12-15-self-running-sessions), as the column counts in neither the font nor the
   // panel's place: the window grows to the left. thin() lays the panel out without it, for a window that hasn't reached that width
   const grow = () => Math.max(0, Math.round(o.grow ? o.grow() : 0)), wider = () => left() + grow();
-  let placed = false;
+  let placed = false, askedW = 0;
   let pipWin = null;
   // Settings while it's open (grind-settings.js), and in the app the window Settings has to itself
   let setEl = null, setWin = null;
@@ -348,14 +348,17 @@ function create(o) {
       d.addEventListener('pointerup', press, true);
       d.addEventListener('keydown', press, true);
     }
-    // resized (by the page, or dragged): fit again. A drag isn't kept: the window goes back to the panel's size (on the
-    // site at the next press, the panel squeezed into the dragged window until then)
+    // resized (by the page, or dragged): fit again. On the site a width the page didn't ask for is your drag on the
+    // window's edge, and the Size follows it (onWidth). A dragged height isn't kept
     // A resize on the site clears onWay only once it reaches it (waitT covers one that never does); in the app any resize does,
     // so a window dragged or held short is asked again
+    let wasW = pip.innerWidth;
     pip.addEventListener('resize', () => {
+      const ratio = pip.innerWidth / wasW, dragged = !o.app && placed && !onWay && !guestEl && Math.abs(pip.innerWidth - wasW) > 2 && Math.abs(pip.innerWidth - askedW) > 2;
+      wasW = pip.innerWidth;
       if (unmet && reached(pip, unmet)) unmet = null;
       if (onWay && (o.app || reached(pip, onWay))) onWay = null;
-      fit();
+      if (dragged && o.onWidth) o.onWidth(ratio); else fit();
     });
     if (g) showGuest(g.el);
     fit();
@@ -411,6 +414,7 @@ function create(o) {
     const pip = pipWin, s = [w, h];
     if (!o.app) unmet = reached(pip, s) ? null : s;
     const ok = sizeWin(pip, w, h);
+    if (ok) askedW = w;   // a resize to the width asked for is the page's own, not your drag
     if (reached(pip, s)) { unmet = null; onWay = null; }
     else onWay = ok ? s : null;
     if (onWay && !o.app) {

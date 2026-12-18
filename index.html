@@ -1685,6 +1685,9 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip.g-noroom :is(.g-omc, .g-bub) { display: none; }
 /* one panel step 4: the app's panel shrunk to its button, a 44px glass square with the mushroom and the light's colour. The
    window is the square alone (no room above it); the bubble comes out to its left and the window grows that way (fit) */
+.g-grip { all: unset; position: absolute; z-index: 4; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; touch-action: none; }
+.g-grip::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 2px 2px 0; }
+.g-grip:focus-visible { outline: 2px solid var(--lime); outline-offset: -2px; }
 .g-minib { display: none; }
 .g-strip.g-mini { width: 44px; margin-left: auto; padding: 0; min-height: 0 !important; }
 .g-strip.g-mini::after, .g-strip.g-mini > :not(.g-minib, .g-bub) { display: none !important; }
@@ -1743,8 +1746,10 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 /* (the little pictures' fills are with Settings', which draws the same ones) */
 /* Column is narrow: two by two */
 .g-strip[data-layout="column"] .g-laypick { display: grid; grid-template-columns: repeat(2, auto); }
-.g-strip[data-layout="bar"] .g-laypick { top: 0; right: calc(100% + .4em); }
-.g-strip[data-layout="bar"] .g-laypic { flex-direction: row; gap: .35em; }
+.g-strip[data-layout="bar"] .g-laypick { top: 50%; right: calc(100% + .3em); transform: translateY(-50%); }
+.g-strip[data-layout="bar"] .g-laypick { padding: .15em; }   /* the line is 44 px: the row of pictures fits in it */
+.g-strip[data-layout="bar"] .g-laypic { flex-direction: row; gap: .35em; padding: .15em .35em; }
+.g-strip[data-layout="bar"] .g-laypic svg { width: 2.4em; height: 1.35em; }
 /* the three parts under the title bar: EXP an hour, the four little columns, the timers. Each layout places them */
 .g-body { display: grid; gap: .35em .7em; min-width: 0; }
 /* EXP an hour, the biggest number, with no box of its own. Number fonts as longhands: the pop out copies these rules by
@@ -1918,11 +1923,11 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
    The panel itself is the grid here (.g-body steps out of the way) */
 .g-strip[data-layout="tile"] { grid-template: "top" auto "exp" auto "tiles" auto "lv" auto "profit" auto "nums" auto "subs" auto "grid" auto "alert" 1fr / minmax(0, 1fr); gap: 0; padding: 0; }
 /* the tabs out (home first, 2026-12-15): their column down the left, the open part beside it. What is over in height goes under the part, so its words stay put */
-.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"] { grid-template: "top top" auto "tabs exp" auto "tabs tiles" auto "tabs lv" auto "tabs profit" auto "tabs nums" auto "tabs subs" auto "tabs grid" auto "tabs alert" auto "tabs ." 1fr / round(up, 5.25em, 1px) minmax(0, 1fr); }
+.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"] { grid-template: "top top" auto "tabs exp" auto "tabs tiles" auto "tabs lv" auto "tabs profit" auto "tabs nums" auto "tabs subs" auto "tabs grid" auto "tabs alert" auto "tabs ." 1fr / round(up, 5em, 1px) minmax(0, 1fr); }
 /* the last run in Run (round 7): map and how long, the Lemons, EXP an hour, Mesos an hour, if you sold everything, the way to
    its summary. The tabs stay beside it */
 .g-strip[data-layout="tile"][data-ended="1"] { grid-template: "top" auto "el" auto "rate" auto "exp" auto "mhr" auto "sold" auto "subs" auto "grid" auto "link" auto "alert" 1fr / minmax(0, 1fr); }
-.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"][data-ended="1"] { grid-template: "top top" auto "tabs el" auto "tabs rate" auto "tabs exp" auto "tabs mhr" auto "tabs sold" auto "tabs subs" auto "tabs grid" auto "tabs link" auto "tabs alert" auto "tabs ." 1fr / round(up, 5.25em, 1px) minmax(0, 1fr); }
+.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"][data-ended="1"] { grid-template: "top top" auto "tabs el" auto "tabs rate" auto "tabs exp" auto "tabs mhr" auto "tabs sold" auto "tabs subs" auto "tabs grid" auto "tabs link" auto "tabs alert" auto "tabs ." 1fr / round(up, 5em, 1px) minmax(0, 1fr); }
 .g-strip[data-layout="tile"] .g-body { display: contents; }
 .g-strip[data-layout="tile"] .g-top { grid-area: top; padding: .45em .5em .45em 1em; }
 .g-strip[data-layout="tile"] .g-k-exp { position: relative; display: grid; justify-items: start; text-align: left; padding: .75em 1em; border-top: 1px solid var(--g-line); }
@@ -1959,7 +1964,7 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 /* the small lines take no width of their own: they wrap under their row */
 .g-strip[data-layout="tile"] .g-ks { flex: 1 1 100%; min-width: 0; contain: inline-size; white-space: normal; font-size: .75em; }
 .g-strip[data-layout="tile"] .g-grid .g-ks { display: none; }
-.g-strip:is([data-layout="tile"], [data-layout="bar"]) :is(.g-k-kills, .g-k-lv) .g-ks { display: none; }
+.g-strip[data-layout="tile"] :is(.g-k-kills, .g-k-lv) .g-ks { display: none; }
 .g-strip[data-layout="tile"] .g-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .g-strip[data-layout="tile"] .g-town { padding: .45em 0; border-top: 1px solid var(--g-line); }
 /* Per 1% with two potions: the two counts wrap inside the row, and take no width of their own */
@@ -1970,9 +1975,21 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-upd { grid-column: 1 / -1; min-width: 0; margin: .3em 0 0; font-size: .8em; font-weight: 500; line-height: 1.3; white-space: normal; text-align: center; color: var(--muted); }
 .g-strip[data-layout="tile"] .g-upd { grid-row: -1 / span 1; margin: 0 1em .6em; }
 .g-strip[data-layout="tile"] .g-chip { flex-wrap: wrap; column-gap: .3em; }
+/* the small panel (cleaner overlay, 2026-12-17): only the arrow shows until the mouse or the keyboard is on it, the other four keep their room.
+   EXP/hr shares its line with the map and time, the number under them, and "from pickups" sits on its label line */
+.g-strip[data-layout="tile"] .g-btns > .g-more { order: 1; }
+.g-strip[data-layout="tile"] .g-btns > :is(.g-layw, .g-gear, .g-shrink, .g-power) { opacity: 0; transition: opacity .15s; }
+.g-strip[data-layout="tile"]:is(:hover, :focus-within) .g-btns > *, .g-strip[data-layout="tile"] .g-btns > .g-gear[aria-pressed="true"] { opacity: 1; }
+.g-strip[data-layout="tile"]:not([data-ended="1"]) .g-k-exp { grid-template-columns: auto minmax(0, 1fr); column-gap: .75em; align-items: baseline; }
+.g-strip[data-layout="tile"]:not([data-ended="1"]) .g-k-exp > * { grid-column: 1 / -1; }
+.g-strip[data-layout="tile"]:not([data-ended="1"]) .g-k-exp > .g-kh { grid-area: 1 / 1; }
+.g-strip[data-layout="tile"]:not([data-ended="1"]) .g-k-exp > .g-el { grid-area: 1 / 2; margin: 0; justify-content: flex-end; text-align: right; }
+.g-strip[data-layout="tile"]:not([data-ended="1"]) .g-el > .g-flip { justify-content: flex-end; }
+.g-strip[data-layout="tile"] :is(.g-k-profit, .g-k-mhr) .g-kl { flex: 0 0 auto; }
+.g-strip[data-layout="tile"] :is(.g-k-profit, .g-k-mhr) .g-ks { order: 1; flex: 1 1 0; }
+.g-strip[data-layout="tile"] :is(.g-k-profit, .g-k-mhr) .g-kn { order: 2; margin-left: auto; }
 .g-strip[data-layout="tile"] .g-over { margin-left: 0; }
 /* Bar: Profit's small line wraps inside its tile, even at its longest ("about, checked 59 min ago") */
-.g-strip[data-layout="bar"] .g-k-profit .g-ks { justify-self: stretch; contain: inline-size; white-space: normal; overflow-wrap: anywhere; }
 /* one panel step 2 (spec 2026-12-12-one-panel, tabs down the left since 2026-12-15-home-first): ▾ opens the tabs and the one picked,
    Tile only. The section's part is at most 26.25em (420px at 100% size), 20em under Run's and PQ's numbers, and scrolls inside past that. They take no
    width of their own, so the panel's text keeps its size. Bar and the rest keep today's open rows (.g-sec steps out of the way) */
@@ -1988,13 +2005,13 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip[data-layout="tile"]:is([data-sec="run"], [data-sec="pq"]) .g-sec { max-height: 20em; }
 /* its scrollbar is a thin line of the window's own, no arrows or track */
 .g-sec::-webkit-scrollbar { width: 6px; }
-.g-sec::-webkit-scrollbar-thumb { border-radius: 3px; background: color-mix(in srgb, var(--muted) 40%, transparent); }
+.g-sec::-webkit-scrollbar-thumb { border-radius: var(--r-pill); background: color-mix(in srgb, var(--muted) 40%, transparent); }
 .g-sec::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 /* the site's window can't grow by itself: Now has one height there and EXP an hour keeps its small line's room, so a
    new map squeezes nothing, and Home and Prices are as tall as Run. Drops here and Picked up keep five rows' room from the start */
-.g-strip.g-noroom[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-sub="now"]) .g-sec { box-sizing: border-box; min-height: 16em; }
+.g-strip.g-noroom[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-sub="now"]) .g-sec { box-sizing: border-box; min-height: calc(16em + var(--row, 0em)); }
 .g-strip.g-noroom[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-sub="now"] .g-sec { box-sizing: border-box; height: 12.5em; }
-.g-strip.g-noroom[data-layout="tile"][data-wide="1"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-sub="now"] .g-sec { height: 10em; }
+.g-strip.g-noroom[data-layout="tile"][data-wide="1"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-sub="now"] .g-sec { height: calc(10em + var(--row, 0em)); }
 .g-strip.g-noroom[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-k-exp { box-sizing: border-box; min-height: 6.5em; align-content: start; }
 .g-strip.g-noroom[data-layout="tile"][data-wide="0"]:is([data-sec="home"], [data-sec="prices"]) .g-sec { box-sizing: border-box; min-height: 31.2em; }
 .g-strip.g-noroom[data-layout="tile"][data-wide="1"]:is([data-sec="home"], [data-sec="prices"]) .g-sec { min-height: 26em; }
@@ -2198,10 +2215,15 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-four > .g-k-lv[hidden] + .g-k { padding-left: 0; border-left: 0; }
 .g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-four > .g-k-lv[hidden] ~ .g-k-ptot { padding-left: var(--hg); border-left: 1px solid var(--g-line); }
 .g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-four .g-kl { flex: none; font: 400 .8125em/1.3 var(--font-body); color: var(--muted); }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-four .g-kn { font: 500 .9375em/1.3 var(--font-num); }
+.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-four .g-kn { margin-left: 0; font: 500 .9375em/1.3 var(--font-num); }
 .g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-four .g-ks { display: none; }
 .g-strip[data-layout="tile"][data-open="1"][data-sec="run"] .g-k-ptot .g-kn.pos { color: var(--good); } .g-strip[data-layout="tile"][data-open="1"][data-sec="run"] .g-k-ptot .g-kn.neg { color: var(--bad); }
 .g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-wide="1"] .g-spark:not([hidden]) { top: 1.9em; width: 8.75em; height: 3.85em; }
+/* one potion sits at the right of the EXP line (cleaner overlay, 2026-12-17), two have their own row. The site's window can't grow for the second,
+   so there the part below keeps that row's room (--row) till it comes */
+.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-wide="1"]:not([data-pots="2"]) { --row: 3.05em; }
+.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-wide="1"]:not([data-pots="2"]) .g-tiles { grid-area: exp; align-self: start; justify-self: end; padding: 2.4em 1em 0 0; }
+.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-wide="1"]:not([data-pots="2"]):is(.g-noroom, :has(.g-pot:not(.none))) .g-spark:not([hidden]) { right: 9.15em; width: 5.75em; }
 .g-strip[data-layout="tile"][data-open="1"][data-sec="run"] .g-subs { grid-area: subs; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: var(--hg) 1em; border: 1px solid var(--g-line); border-radius: var(--r-b); overflow: hidden; contain: inline-size; }
 .g-strip .g-sub { margin: 0; padding: .45em .25em; border: 0; border-left: 1px solid var(--g-line); border-radius: 0; background: none; color: var(--muted); font: 400 .8125em/1.25 var(--font-body); text-align: center; cursor: pointer; }
 .g-strip .g-sub:first-child { border-left: 0; }
@@ -2223,10 +2245,6 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-smade b.pos { color: var(--good); } .g-strip .g-smade b.neg { color: var(--bad); }
 .g-strip[data-layout="tile"] .g-sfold { padding-bottom: 0; }
 .g-strip .g-sfold > div { padding-bottom: .45em; }
-/* Now has the map and how long, so here that line only brings the bag's tab lights, beside the words EXP/hr */
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-k-exp .g-el { position: absolute; left: 5em; right: 1em; top: .7em; margin: 0; }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-k-exp .g-el > :not(.g-flip) { display: none; }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-k-exp .g-el > .g-flip { justify-content: flex-end; }
 .g-strip .g-mfold { display: flex; align-items: baseline; justify-content: space-between; gap: .75em; width: 100%; margin: 0; padding: .45em 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .g-strip .g-mfold .g-kl { font: 400 .8125em/1.25 var(--font-body); color: var(--muted); }
 .g-strip .g-mfold:hover .g-kl { color: var(--ink); }
@@ -2235,12 +2253,11 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-mfold .g-kn { font-size: 1.125em; line-height: 1.2; white-space: nowrap; }
 .g-strip .g-smoney .g-smore { font-size: .8125em; }
 .g-strip .g-smoney .g-kn.pos { color: var(--good); } .g-strip .g-smoney .g-kn.neg { color: var(--bad); }
-/* the party's: how it goes in its tone, opened the share over the session and the two numbers, side by side when there's room */
+/* the party's: how it goes in its tone, opened the share over the session and the two numbers */
 .g-strip .g-spower .g-mfold .g-kn { font-size: .875em; font-weight: 500; } .g-strip .g-spower .g-kn.pos { color: var(--good); } .g-strip .g-spower .g-kn.neg { color: var(--bad); }
 .g-strip .g-sharel { display: block; padding: .2em 0; }
 .g-sharel svg { display: block; width: 100%; height: auto; overflow: visible; }
 .g-sharel path { fill: none; stroke: var(--exp); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.g-strip[data-wide="1"] .g-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(10em, 1fr)); column-gap: 1.5em; }
 /* the party has its line in Run while the panel is open, so the one under EXP an hour and the little tab on the side are the closed panel's */
 .g-strip[data-layout="tile"][data-open="1"] :is(.g-party, .g-ptab) { display: none !important; }
 /* the last run: the map and how long up top, the Lemons with their words, EXP an hour, then rows: Mesos an hour, if you sold
@@ -2289,8 +2306,6 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-pspark svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .g-pspark path { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; opacity: .8; vector-effect: non-scaling-stroke; }
 .g-strip:is([data-layout="tile"], [data-layout="column"]) .g-party { grid-column: 1 / -1; justify-self: stretch; min-width: 0; white-space: normal; contain: inline-size; }
-.g-strip[data-layout="bar"] .g-party { grid-row: 2; font-size: 1em; font-weight: 500; }
-.g-strip[data-layout="bar"] :is(.g-chip:not(:has(> .g-d:empty)), .g-us:not([hidden])) ~ .g-party::before { content: '· '; }
 /* what hangs off the Tile's right side, level with EXP an hour (the window is that much wider: grind.js gives the overlay side()): the Needs you
    tab, then Party power's under it. g-sideleft (grind-overlay.js): at the screen's right edge they hang on the left. On the Bar there is no side.
    (border longhands: the pop-out copies these rules by their text, and a shorthand with a var() and one side put back lost its color there) */
@@ -2332,7 +2347,6 @@ body.g-pip .g-strip[data-layout="tile"][data-open="0"]:has(.g-l3:not([hidden])) 
 .g-ptn { font-family: var(--font-num); font-weight: 700; color: var(--tone); }
 .g-ptab.steady .g-ptn { color: var(--ink); }
 .g-pline { display: none; }
-.g-strip[data-layout="bar"] .g-pline:not([hidden]) { grid-row: 3; grid-column: 1 / -1; display: inline-flex; align-items: center; gap: .25em; font-weight: 600; white-space: nowrap; }
 .g-pline.surge { color: var(--lime); } .g-pline.slow { color: var(--accent); }
 .g-strip[data-ended="1"][data-layout] .g-party { display: none; }
 .g-strip[data-layout="column"] .g-k.g-k-kills { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
@@ -2340,96 +2354,53 @@ body.g-pip .g-strip[data-layout="tile"][data-open="0"]:has(.g-l3:not([hidden])) 
 .g-strip:is([data-layout="tile"], [data-layout="column"]) .g-kh .g-kl { font-family: var(--font-body); font-size: .8125em; font-weight: 400; line-height: 1.25; color: var(--muted); }
 .g-strip:is([data-layout="tile"], [data-layout="column"]) .g-k-exp .g-kn { line-height: 1.05; color: var(--num-big); }
 .g-strip[data-layout="column"] .g-k-exp .g-kn { font-size: 2.57em; }
-/* Bar (round 9): one grid of even columns, EXP an hour, Kills a minute, Level in, Profit, the potions, the map and how long,
-   then the right cell (the light and the buttons). Opened, the rest is a second row under the same columns:
-   In town under EXP an hour and Profit's parts across the rest. The title bar, the body and the opened grid are no boxes
-   (display: contents), so all of it is placed on the panel's own grid; the alert takes the place of Kills, Level and Profit
-   (below), so the window never needs to grow for it. EXP an hour's column grows when its line under the number is longer (a
-   huge "over usual"), so the window's font comes down to fit it instead of the line spilling out of its column */
-.g-strip[data-layout="bar"] { display: grid; grid-template-columns: minmax(9.5em, max-content) repeat(2, 9.5em) minmax(12.5em, max-content) auto; align-items: stretch; align-content: center; gap: 0; padding: .4em .7em; }
-.g-strip[data-layout="bar"][data-ended="1"] { grid-template-columns: repeat(4, minmax(9.5em, max-content)) minmax(7em, max-content) auto; }
-.g-strip[data-layout="bar"] :is(.g-top, .g-body) { display: contents; }
-.g-strip[data-layout="bar"][data-open="1"] .g-grid { display: contents; }
-/* round 9: the left cell is gone. One cell at the right end holds the light and the buttons, with the map and how long under
-   them; opened, its two rows line up with the panel's two rows (subgrid), so the map line sits beside the parts */
-.g-strip[data-layout="bar"] .g-right { grid-area: 1 / -2; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; column-gap: .7em; min-width: 0; padding-left: .8em; border-left: var(--u) solid var(--g-line); }
-.g-strip[data-layout="bar"][data-open="1"]:not([data-ended="1"]) .g-right { grid-row: 1 / span 2; grid-template-rows: subgrid; }
-.g-strip[data-layout="bar"] .g-who { grid-area: 1 / 1; display: flex; flex-direction: column; justify-content: center; width: 9.7em; max-width: 100%; min-width: 0; min-height: 32px; margin-bottom: 1.4em; padding: 0; font-size: .9em; color: var(--ink); }
-.g-strip[data-layout="bar"] .g-lamp { flex: none; width: auto; min-width: 0; font-size: 1em; }
-.g-strip[data-layout="bar"] .g-lw { flex-direction: column; align-items: flex-start; gap: 0; }
-.g-strip[data-layout="bar"] .g-lt { max-width: 100%; white-space: normal; line-height: 1.1; }   /* a longer light (Can't read quickslots) wraps in the buttons' height, so the row stays its size */
-/* the bag's three lights take the map's line, side by side under the light and the buttons (2026-11-24: beside the light
-   they ran under the buttons) */
-.g-strip[data-layout="bar"] .g-el > .g-flip { margin: 0; padding: 0; font-size: 1em; }
-.g-strip[data-layout="bar"] .g-btns { grid-area: 1 / 2; display: flex; gap: .3em; align-self: center; margin: 0 0 1.25em; }
-.g-strip[data-layout="bar"] .g-btns .k-sq { width: 32px; height: 32px; }
-/* the map and how long are one quiet line in the right cell, under the light and the buttons
-   (Rimmah, 2026-11-24: a cell of their own felt oversized). It sits at the foot of the cell's first row, in the room the
-   light and the buttons leave under them (their bottom margins), so the cell keeps its two rows for the opened subgrid.
-   A map name too long for the line ends in dots, whole in the hover */
-.g-strip[data-layout="bar"] .g-el { grid-area: 1 / 1 / 2 / 3; align-self: end; display: flex; align-items: baseline; width: auto; min-width: 0; padding: 0 0 .2em; font-size: .88em; font-weight: 600; line-height: 1.25; white-space: nowrap; color: var(--muted); }
-.g-strip[data-layout="bar"] .g-elt { font-family: var(--font-mono); font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink); }
-/* Bar: the closed row, each in its column; the opened row under them */
-.g-strip[data-layout="bar"] .g-k-exp { grid-area: 1 / 1; display: grid; grid-template-columns: auto; align-content: center; justify-items: start; text-align: left; }
-.g-strip[data-layout="bar"] .g-kh { justify-content: flex-start; font-size: .88em; font-weight: 400; line-height: 1.25; }
-.g-strip[data-layout="bar"] .g-k-lv { grid-area: 1 / 2; } .g-strip[data-layout="bar"] .g-k-profit { grid-area: 1 / 3; }
-.g-strip[data-layout="bar"] .g-tiles { grid-area: 1 / 4; }
-.g-strip[data-layout="bar"] :is(.g-k-kills, .g-k-lv, .g-k-profit, .g-k-mhr, .g-k-sold) { justify-items: start; text-align: left; }
-/* opened: Kills a minute under EXP an hour (both rates), Profit and Mesos per 1% under Level in and Mesos an hour, the three
-   parts under the bottles; In town, when there is one, takes a row of its own under them */
-.g-strip[data-layout="bar"] .g-k-kills { grid-area: 2 / 1; } .g-strip[data-layout="bar"] .g-k-ptot { grid-area: 2 / 2; } .g-strip[data-layout="bar"] .g-k-phr { grid-area: 2 / 3; }
-.g-strip[data-layout="bar"] .g-parts { grid-area: 2 / 4; white-space: normal; }
-.g-strip[data-layout="bar"] .g-parts { grid-template-columns: repeat(3, max-content); justify-content: space-between; column-gap: .5em; }
-.g-strip[data-layout="bar"] .g-town { grid-area: 3 / 1 / 4 / -2; }
-/* the last run: How it went, EXP an hour, Mesos an hour, If you sold everything, the map and how long, the way to the Run
-   summary, and the right cell */
-.g-strip[data-layout="bar"] .g-rate { grid-area: 1 / 1; padding: .3em .8em .3em 0; }
-.g-strip[data-layout="bar"] .g-rlem { gap: .3em; }
-.g-strip[data-layout="bar"] .g-rlem img { height: 1.3em; }
-.g-strip[data-layout="bar"] .g-rtitle { display: none; }
-.g-strip[data-layout="bar"][data-ended="1"] .g-k-exp { grid-area: 1 / 2; }
-.g-strip[data-layout="bar"] .g-k-mhr { grid-area: 1 / 3; } .g-strip[data-layout="bar"] .g-k-sold { grid-area: 1 / 4; }
-.g-strip[data-layout="bar"] .g-sumlink { grid-area: 1 / 5; align-self: stretch; justify-self: stretch; padding: .3em .8em; border: 0; border-left: var(--u) solid var(--g-line); border-radius: 0; box-shadow: none; white-space: nowrap; text-align: center; }
-.g-strip[data-layout="bar"] :is(.g-k-mhr, .g-k-sold) .g-kl { font-family: var(--font-body); font-weight: 400; color: var(--muted); }
-.g-strip[data-layout="bar"] .g-k-sold .g-kl { white-space: nowrap; }
-/* no boxes anywhere (Rimmah, 2026-11-15: outlined tiles read blocky): every number keeps its own spot and one padding,
-   with one hairline between neighbours (--g-line, Look C's --hair). In Tile and Column .g-who is no box, so it takes nothing there */
 .g-strip :is(.g-who, .g-k, .g-k-exp, .g-parts, .g-town) { padding: .35em .7em; }
-.g-strip[data-layout="bar"] :is(.g-k, .g-k-exp, .g-parts, .g-town) { align-content: center; padding: .3em .8em; }
-.g-strip[data-layout="bar"] .g-who { padding: 0; }
-.g-strip[data-layout="bar"] :is(.g-k, .g-k-exp, .g-tiles, .g-parts) { border-left: var(--u) solid var(--g-line); }
-.g-strip[data-layout="bar"]:not([data-ended="1"]) :is(.g-k-exp, .g-k-kills) { border-left: 0; padding-left: 0; }
-.g-strip[data-layout="bar"] :is(.g-k-kills, .g-k-ptot, .g-k-phr, .g-parts, .g-town) { border-top: var(--u) solid var(--g-line); }
-.g-strip[data-layout="bar"] :is(.g-parts, .g-town) { display: grid; }
-/* the small lines: Kills a minute and Profit keep theirs (pick the map, loot not counted); the rest stay hidden */
-.g-strip[data-layout="bar"] :is(.g-k-lv .g-ks, .g-k-gain .g-ks, .g-k-ksf .g-ks, .g-k-per .g-ks) { display: none; }
-.g-strip[data-layout="bar"] .g-kh .g-kl { font-family: var(--font-body); font-size: 1em; font-weight: 400; line-height: inherit; color: var(--muted); }
-.g-strip[data-layout="bar"] .g-kv { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0 .3em; font-size: .88em; font-weight: 500; line-height: 1.25; color: var(--muted); }
-.g-strip[data-layout="bar"] .g-k-exp .g-kn { grid-column: 1 / -1; grid-row: 1; font-size: 2em; line-height: 1.05; }
-.g-strip[data-layout="bar"] .g-us { grid-row: 2; font-family: var(--font-body); font-size: 1em; font-weight: 700; }
-/* the chip and its percent keep their line's size (.88 of the panel): at the Bar's 14 px a smaller one fell under 11 px */
-.g-strip[data-layout="bar"] .g-chip { grid-row: 2; }
-.g-strip[data-layout="bar"] .g-k-exp :is(.g-d, .g-over) { font-size: 1em; }
-.g-strip[data-layout="bar"] .g-tiles { align-self: center; padding: 0 .8em; }
-.g-strip[data-layout="bar"] .g-k .g-kn { font-size: 1.7em; line-height: 1.1; }
-.g-strip[data-layout="bar"] :is(.g-k-ptot, .g-k-phr) .g-kn { font-size: 1.5em; }
-.g-strip[data-layout="bar"] :is(.g-k .g-kl, .g-ks, .g-kv) { font-size: 1em; }
-.g-strip[data-layout="bar"] .g-k .g-kl { font-weight: 400; color: var(--muted); }
-.g-strip[data-layout="bar"] .g-ppr .g-us { font-size: .8em; }
-/* the Bar's ask: one line across the foot of the first three cells, in the place of EXP an hour's small line, Party surging too. The numbers beside
-   it move up for it, so the Bar keeps its height (the site's pop-out can't grow without a press in it) */
-.g-strip[data-layout="bar"] .g-alert:not([hidden]) { grid-area: 1 / 1 / 2 / 4; align-self: end; display: flex; align-items: baseline; gap: .7em; contain: inline-size; padding: 0 .8em .3em 0; font-size: .88em; line-height: 1.25; white-space: nowrap; }
-.g-strip[data-layout="bar"] .g-alert b { overflow: hidden; text-overflow: ellipsis; }
+/* the slim line (cleaner overlay 2026-12-17, in Bar's place and its key): the light, EXP an hour, Level in, Mesos an hour, the potions and the
+   arrow on one line as wide as its words (grind.js lineW), each after a hairline. Its arrow opens Tile's expanded panel (grind.js look()), so the
+   line is never open. The map, how long, the usual and the party are in EXP an hour's hover. The title bar, the body, the four, the side and
+   the map line are no boxes, so all of it sits on the one line */
+.g-strip[data-layout="bar"] { display: flex; align-items: center; gap: .875em; height: 2.75em; padding: 0 1.5em 0 1em; white-space: nowrap; }
+.g-strip[data-layout="bar"] :is(.g-top, .g-body, .g-four, .g-side, .g-kv, .g-el) { display: contents; }
+.g-strip[data-layout="bar"] .g-body > :not(.g-rate, .g-k-exp, .g-four, .g-tiles, .g-sumlink),
+.g-strip[data-layout="bar"] .g-four > :not(.g-k-lv, .g-k-profit),
+.g-strip[data-layout="bar"] :is(.g-elm, .g-eld, .g-elt, .g-chip, .g-us, .g-party, .g-ks, .g-ptab) { display: none; }
+.g-strip[data-layout="bar"] .g-lamp { order: 1; flex: none; width: auto; font-size: .8125em; }
+.g-strip[data-layout="bar"] .g-rate:not([hidden]) { order: 2; display: flex; padding: 0; }
+.g-strip[data-layout="bar"] .g-rl, .g-strip[data-layout="bar"] .g-rtitle { display: none; }
+.g-strip[data-layout="bar"] .g-rlem { gap: .25em; }
+.g-strip[data-layout="bar"] .g-rlem img { height: 1.3em; }
+.g-strip[data-layout="bar"] :is(.g-k-exp, .g-k) { display: flex; align-items: baseline; gap: .4em; padding: 0 0 0 .875em; border-left: var(--u) solid var(--g-line); }
+.g-strip[data-layout="bar"] .g-k-exp { order: 3; }
+.g-strip[data-layout="bar"] .g-k-exp .g-kn, .g-strip[data-layout="bar"] .g-k .g-kn { order: -1; flex: none; font-size: 1.375em; line-height: 1; }
+.g-strip[data-layout="bar"] .g-k-exp .g-kn { color: var(--num-big); }
+.g-strip[data-layout="bar"] :is(.g-kh .g-kl, .g-k .g-kl) { font-family: var(--font-body); font-size: .8125em; font-weight: 400; color: var(--muted); }
+.g-strip[data-layout="bar"] .g-kh { order: 1; }
+.g-strip[data-layout="bar"] .g-pline:not([hidden]) { order: 2; display: inline-flex; align-items: center; gap: .2em; font-size: .8125em; font-weight: 600; }
+.g-strip[data-layout="bar"] .g-pline.surge { color: var(--lime); } .g-strip[data-layout="bar"] .g-pline.slow { color: var(--accent); }
+.g-strip[data-layout="bar"] .g-k-lv { order: 4; } .g-strip[data-layout="bar"] .g-k-profit { order: 5; }
+/* the bag's tab lights take the level's place, the ask (with its button) the level's and the mesos' */
+.g-strip[data-layout="bar"] .g-flip:not([hidden]) { order: 4; margin: 0; padding-left: .875em; border-left: var(--u) solid var(--g-line); font-size: .8125em; gap: .8em; }
+.g-strip[data-layout="bar"]:has(.g-flip:not([hidden])) .g-k-lv { display: none; }
+.g-strip[data-layout="bar"] .g-alert:not([hidden]) { order: 4; display: flex; align-items: baseline; gap: .6em; padding-left: .875em; border-left: var(--u) solid var(--g-line); font-size: .8125em; line-height: 1.25; }
 .g-strip[data-layout="bar"] .g-alert:not(.ask) .g-why { display: none; }
 .g-strip[data-layout="bar"] .g-alert button { padding: 0 .5em; line-height: 1.1; }
 .g-strip[data-layout="bar"] .g-alert .g-notnow { padding: 0; }
-.g-strip[data-layout="bar"] .g-l3b { flex-wrap: nowrap; }
-.g-strip[data-layout="bar"]:has(.g-l3:not([hidden])) .g-kv > :not(.g-kn) { visibility: hidden; }
-.g-strip[data-layout="bar"]:has(.g-l3:not([hidden])) :is(.g-k-exp, .g-k-lv, .g-k-profit, .g-k-mhr, .g-k-sold, .g-rate) { align-content: start; }
-.g-strip[data-layout="bar"]:has(.g-l3:not([hidden])) .g-ks { visibility: hidden; }
-.g-strip[data-layout="bar"] .g-alert.ask:not([hidden]) { grid-column: 1 / 5; }   /* the mesos question is the long one: the bottles move up for it too */
-.g-strip[data-layout="bar"]:has(.g-l3.ask:not([hidden])) .g-tiles { align-self: start; }
-.g-strip[data-layout="bar"][data-ended="1"] .g-alert:not([hidden]) { grid-column: 2 / 5; padding-left: .8em; }
+.g-strip[data-layout="bar"] .g-l3b { display: flex; gap: .6em; flex-wrap: nowrap; }
+.g-strip[data-layout="bar"]:has(.g-l3:not([hidden])) :is(.g-k-lv, .g-k-profit) { display: none !important; }   /* (Flip your bag keeps its tab lights beside it) */
+.g-strip[data-layout="bar"]:has(.g-l3.ask:not([hidden])) .g-tiles { display: none; }   /* the mesos question is the long one: the potions step aside for it too, so the site's pop-out (no resize without a press) keeps its font */
+.g-strip[data-layout="bar"] .g-tiles { order: 6; display: flex; gap: .75em; padding-left: .875em; border-left: var(--u) solid var(--g-line); }
+.g-strip[data-layout="bar"] .cd-slot { width: 1.9em; height: 1.9em; }
+.g-strip[data-layout="bar"] .g-pclock { font-size: .8125em; }
+.g-strip[data-layout="bar"] .g-sumlink:not([hidden]) { order: 7; padding-left: .875em; border-left: var(--u) solid var(--g-line); border-radius: 0; }
+.g-strip[data-layout="bar"] .g-upd:not([hidden]) { order: 8; margin: 0; }
+/* the arrow at the right end; Layout, Settings and the app's shrink and quit come up over the line's end to its left under the mouse or
+   the keyboard (the box is the arrow's width, so the rest spill out to the left and the line keeps its width) */
+.g-strip[data-layout="bar"] .g-btns { order: 9; width: calc(14 * var(--u)); justify-content: flex-end; gap: .125em; margin-left: auto; z-index: 1; }   /* over the numbers they come up on */
+.g-strip[data-layout="bar"] .g-btns > * { flex: none; }
+.g-strip[data-layout="bar"] .g-btns > .g-more { order: 1; }
+.g-strip[data-layout="bar"] .g-btns > :not(.g-more) { border-radius: var(--r-b); background-color: var(--glass); box-shadow: -.5em 0 .5em var(--glass); opacity: 0; transition: opacity .15s; }
+.g-strip[data-layout="bar"]:is(:hover, :focus-within) .g-btns > *, .g-strip[data-layout="bar"] .g-btns > .g-gear[aria-pressed="true"] { opacity: 1; }
+.g-strip[data-layout="bar"] .g-layw { position: relative; }
 /* the last run: every layout drops the live numbers: Kills a minute, Level in, Mesos an hour, the bottles, the usual and
    the opened row */
 .g-strip[data-ended="1"][data-layout] .g-body :is(.g-k-kills, .g-k-lv, .g-k-profit, .g-tiles, .g-grid, .g-k-ptot, .g-parts, .g-chip, .g-us) { display: none; }
@@ -3719,7 +3690,7 @@ const CONFIG = {
   fmUrl: 'https://sixpathcrossway.pages.dev/api/fm',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-17i',
+  version: '2026-12-17j',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

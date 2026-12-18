@@ -581,10 +581,10 @@ function mount(root, deps) {
   // own window width for one potion tile and for two (Bar's second tile sits in the row, so it's wider, the mockup's 1230),
   // and the window is as tall as the panel shows, plus ROOM above it (round 2: the window fits what's showing)
   const SP = {};
-  const WIDTHS = { tile: { 1: 280, 2: 280 }, bar: { 1: 1000, 2: 1000 }, column: { 1: 344, 2: 344 } };
+  const WIDTHS = { tile: { 1: 280, 2: 280 }, column: { 1: 344, 2: 344 } };   // the slim line has none: it is as wide as its words (lineW)
   // the open panel is this wide (spec 2026-12-15-self-running-sessions) on every tab but PQ, its text the size it has at WIDTHS. With the tabs'
-  // column (TABS_W) it's never over a third of the screen: the first that fits (476 for Home's columns, 2026-12-16), else it stays at WIDTHS
-  const WIDES = [476, 400], TABS_W = 84;
+  // column (TABS_W) it's never over a third of the screen: the first that fits (496 with the tabs, cleaner overlay 2026-12-17), else it stays at WIDTHS
+  const WIDES = [416, 400], TABS_W = 80;
   let openW = WIDES[0];   // the one it has while data-wide is 1
   // the text is never bigger than the mockups' 14 px (times the app's Size): a layout whose lines are shorter than its width
   // (Column) keeps the room beside them rather than taking a bigger font, one whose lines are longer (Tile) takes a smaller one
@@ -594,7 +594,8 @@ function mount(root, deps) {
   // window.BT_POPROOM === true gives the site the room too, so the tests can check the mushroom in a browser
   // 42: the mushroom's own height, now that no bark frame lends it room (Look C, 2026-12-05)
   const ROOMY = !!app || window.BT_POPROOM === true, ROOM = ROOMY ? 42 : 0;
-  // Tile and Bar only (Grind refresh, 2026-11-18: Column left; WIDTHS.column stays for its picture and old tests)
+  // Tile and Bar only (Grind refresh, 2026-11-18: Column left; WIDTHS.column stays for its picture and old tests). Bar is the slim line since the
+  // cleaner overlay (2026-12-17): one line as wide as its words, its arrow opening the same expanded panel as Tile's (look())
   const ORDER = ['tile', 'bar'];
   // anything not a layout now (a saved hero, corner or column) opens as Tile
   let layout = ORDER.includes(store.get(KEY_LAYOUT)) ? store.get(KEY_LAYOUT) : 'tile';
@@ -603,7 +604,7 @@ function mount(root, deps) {
   // or buttons; Size scales the overlay window. Always on top and Clicks pass through are the app's, read from it at the
   // start and each time Settings opens (its tray can change Clicks pass through)
   const kept = (k, lo, hi, step, d) => { const v = Math.round(+store.get(k) / step) * step; return v >= lo && v <= hi ? v : d; };
-  let see = app ? kept(KEY_SEE, 25, 100, 5, 60) : 100, scale = app ? kept(KEY_SCALE, 60, 160, 10, 100) : 100;
+  let see = app ? kept(KEY_SEE, 25, 100, 5, 60) : 100, scale = kept(KEY_SCALE, 60, 160, 1, 100);
   const prefs = { onTop: true, pass: false };
   let prefsAt = 0;   // when the app was last asked for them
   // a little column: label over number, a small line under
@@ -654,7 +655,7 @@ function mount(root, deps) {
   // passing over ⇆ on the way to ⚙ doesn't flash it, and shuts a moment after the mouse leaves, so the way over to the
   // pictures keeps it. While clicks pass through to the game it stays out of sight until the mouse on ⇆ holds them (the
   // CSS, g-pass and g-hold)
-  const layName = l => l.charAt(0).toUpperCase() + l.slice(1);
+  const layName = l => l === 'bar' ? 'Line' : l.charAt(0).toUpperCase() + l.slice(1);
   SP.lay = el('button', { type: 'button', class: 'g-lay k-sq', title: 'Layout', 'aria-label': 'Layout', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: () => { layRow(false); setLayout(ORDER[(ORDER.indexOf(layout) + 1) % ORDER.length]); } }, lineIcon('swap'));
   SP.layRow = el('span', { class: 'g-laypick', hidden: '' }, ORDER.map(l => el('button', { type: 'button', class: 'g-laypic', 'data-l': l, 'aria-pressed': 'false', title: layName(l),
     onclick: () => { layRow(false); setLayout(l); } }, window.GrindSettings.picture(l), el('span', {}, layName(l)))));
@@ -735,7 +736,7 @@ function mount(root, deps) {
         // overlay brings it back). The site's pop-out has the browser's own ✕
         app && !app.panel ? el('button', { type: 'button', class: 'g-close g-x k-sq', title: 'Back to the main window', 'aria-label': 'Back to the main window', onclick: () => backToMain() }, lineIcon('close')) : null))),
     SP.body = el('div', { class: 'g-body' }, SP.rate,
-      el('div', { class: 'g-k-exp' },
+      SP.expBox = el('div', { class: 'g-k-exp' },
         SP.kh = el('div', { class: 'g-kh' }, SP.expL = el('span', { class: 'g-kl' }, 'EXP/hr')),
         // the EXP line (Look C, 2026-12-05): EXP an hour over the run beside the big number, your usual dashed, a dot on now. Tile only
         SP.spark = el('span', { class: 'g-spark', hidden: '' }, sparkSvg()),
@@ -746,7 +747,7 @@ function mount(root, deps) {
           // "62% from party" (partyLine), only in a party
           // with the party's share over the run as a quiet line after it, Tile only (clean glass ship 2)
           SP.expParty = el('span', { class: 'g-party', hidden: '' }, SP.expPartyT = el('span', {}), SP.pspark = el('span', { class: 'g-pspark', hidden: '' }, lineSvg('0 0 60 14', P => { SP.psparkP = P; }))),
-          // Party power on the Bar (spec 2026-12-07-party-power): "▲ Party surging +50K", nothing when steady. Bar only
+          // Party power on the slim line (spec 2026-12-07-party-power): "▲+50K", nothing when steady. Line only
           SP.pline = el('span', { class: 'g-pline', hidden: '' }))),
       // closed (2026-11-26): EXP an hour with its line, Level in, Mesos an hour, the bottles. The ▾ button opens the rest:
       // Profit and Mesos per 1% over its three parts, then Kills a minute (the 5m 10m run switch and Start fresh left)
@@ -762,7 +763,7 @@ function mount(root, deps) {
         // Now: where the session went, what the profit is made of, then the folded lines: the party, and money in and out at the foot
         SP.spots = el('div', { class: 'g-ssec g-srun g-sspots', hidden: '' }, el('h3', { class: 'g-sh' }, SP.spotsW = el('span', {}), SP.spotsT = el('small', {}), (SP.newRun = newRunCtl()).box), SP.spotsL = el('div', {})),
         el('div', { class: 'g-ssec g-srun g-smade' }, el('h3', { class: 'g-sh' }, el('span', {}, 'What your profit is made of')),
-          el('div', { class: 'g-cells four' }, ...[['nMesos', 'Mesos'], ['nLoot', 'Loot'], ['nPots', 'Potions'], ['nPer', 'Mesos per 1%']].map(([k, w]) => el('div', { class: 'g-cell' }, el('div', {}, SP[k] = el('b', {}, '·'), el('small', {}, w)))))),
+          el('div', { class: 'g-cells four' }, ...[['nMesos', 'Mesos'], ['nLoot', 'Loot'], ['nPots', 'Potions'], ['nPer', 'Per 1% EXP']].map(([k, w]) => el('div', { class: 'g-cell' }, el('div', {}, SP[k] = el('b', {}, '·'), el('small', {}, w)))))),
         SP.grid = el('div', { class: 'g-grid' }, hid(kTile('gain', 'EXP gained')), hid(kTile('ksf', 'Kills so far')), hid(perTile()),
           kTile('phr', 'Mesos per 1%'), SP.town = el('div', { class: 'g-town', hidden: '' })),
         runFold('power', 'Party', () => renderPartyFold(partyFoldOf)), runFold('money', 'Money in and out', () => { moneyAll = false; renderMoney(moneyOf); }),
@@ -855,10 +856,14 @@ function mount(root, deps) {
   // the panel opens unfolded every time (home first, 2026-12-15): the state lives in memory only, never saved.
   // window.BT_POPOPEN === false starts it closed, for the tests
   const FIRST_OPEN = window.BT_POPOPEN !== false;
-  let popOpenNow = FIRST_OPEN;
+  // (the slim line starts as the line: whoever picked it wants it slim, and its arrow is one press from Home)
+  const firstOpen = () => FIRST_OPEN && layout !== 'bar';
+  let popOpenNow = firstOpen();
+  // the layout showing: the slim line opened is the expanded panel, Tile's own (layout is the one picked and kept)
+  const look = () => layout === 'bar' && popOpenNow ? 'tile' : layout;
   function syncOpen() {
     const on = popOpenNow;
-    strip.dataset.open = on ? '1' : '0';
+    strip.dataset.open = on ? '1' : '0'; strip.dataset.layout = look();
     SP.moreBtn.setAttribute('aria-expanded', String(on));
     const t = on ? 'Show less' : 'Show more';
     SP.moreBtn.title = t; SP.moreBtn.setAttribute('aria-label', t);
@@ -866,10 +871,10 @@ function mount(root, deps) {
   }
   function toggleOpen() {
     popOpenNow = !popOpenNow;
-    syncOpen();
+    syncOpen(); placeEl();
     overlay.fit();
     if (popOpenNow && secPick === 'home') homeAsk();
-    if (strip.dataset.sec === 'pq' || endView()) render();   // the top changes with it (pqTop, endShown)
+    if (layout === 'bar' || strip.dataset.sec === 'pq' || endView()) render();   // the top changes with it (pqTop, endShown, the line's Level in)
   }
   syncOpen();
   // the button (one panel step 4, the app only): the panel shrinks to it and comes back the way it was, its top right corner
@@ -906,7 +911,7 @@ function mount(root, deps) {
   // the window closed: the next one starts over, on Home and unfolded
   function panelReset() {
     if (FOLDS) tabsOut(false);
-    popOpenNow = FIRST_OPEN; syncOpen(); runOpen.power = runOpen.money = moneyAll = false;
+    popOpenNow = firstOpen(); syncOpen(); placeEl(); runOpen.power = runOpen.money = moneyAll = false;
     secPick = FIRST_SEC; movedRun = clickT = null; pqMoved = pqAuto = false; for (const k in finders) findClear(finders[k]); syncSec(); SP.sec.scrollTop = 0;   // (and it may move again for the run going on)
   }
   // the panel moves to the right tab by itself (nextTab has the rules): asked after every reading and every second. movedRun is the run it
@@ -965,18 +970,27 @@ function mount(root, deps) {
   function placeEl() {
     // the bag's tab lights take the map and how long's own place in every view while the bag is open (nothing resizes)
     if (SP.lampF.parentNode !== SP.el) SP.el.append(SP.lampF);
-    if (layout === 'tile' && endShown()) {
+    if (look() === 'tile' && endShown()) {
       // the last run: map · how long goes up top, over the Lemon rating (round 7)
       if (SP.el.nextSibling !== SP.rate) SP.rate.before(SP.el);
-    } else if (layout === 'tile') {
+    } else if (look() === 'tile') {
       if (SP.el.previousSibling !== SP.kv) SP.kv.after(SP.el);
     } else if (SP.el.parentNode !== SP.right) SP.right.append(SP.el);
   }
   placeEl();
+  // the slim line's width: its words at the Size's font, in steps of 16 px so a number a digit longer doesn't resize the window every second
+  // (the site's pop-out can't resize without a press in it, and squeezes the font meanwhile)
+  function lineW() {
+    const s = strip.style, was = [s.fontSize, s.width];
+    s.fontSize = FONT * scale / 100 + 'px'; s.width = 'max-content';
+    const w = strip.getBoundingClientRect().width;
+    [s.fontSize, s.width] = was;
+    return Math.ceil(w / 16) * 16;
+  }
   // how wide the open panel is, 0 for the narrow one: Tile, any tab but PQ, and room for it with the tabs on the screen it's on
   function wideNow() {
     const D = strip.dataset, scr = strip.ownerDocument.defaultView.screen;
-    return layout === 'tile' && D.layout === 'tile' && D.open === '1' && D.sec !== 'pq' && WIDES.find(w => (w + TABS_W) * scale / 100 * 3 <= scr.width) || 0;
+    return D.layout === 'tile' && D.open === '1' && D.sec !== 'pq' && WIDES.find(w => (w + TABS_W) * scale / 100 * 3 <= scr.width) || 0;
   }
   // the window the panel lives in, as wide as its layout and tile count (times the app's Size) and as tall as the panel
   // shows: a window dragged to another size goes back. The app's overlay and Settings are windows of their own, titled
@@ -984,7 +998,7 @@ function mount(root, deps) {
   // thing to do (and Column's light, on its own plank), and the height without the one thing to do, so neither moves when
   // it comes and goes
   const overlay = window.GrindOverlay.create({ strip, home: root, app, title: app ? 'Six Path Overlay pop-out' : 'Grind', setTitle: 'Six Path Overlay settings',
-    width: () => Math.round((WIDTHS[strip.dataset.layout] || WIDTHS[layout])[potCount() === 2 ? 2 : 1] * scale / 100), room: ROOM,
+    width: () => strip.dataset.layout === 'bar' ? lineW() : Math.round((WIDTHS[strip.dataset.layout] || WIDTHS.tile)[potCount() === 2 ? 2 : 1] * scale / 100), room: ROOM,
     // (on the site the Needs you tab sits inside the panel: that window can't grow without a press in it)
     side: () => (app ? SP.side : SP.ptab).getBoundingClientRect().width,
     font: () => FONT * scale / 100, scroller: () => SP.sec,
@@ -993,7 +1007,8 @@ function mount(root, deps) {
     grow: () => strip.dataset.wide === '1' ? (openW - WIDTHS.tile[1]) * scale / 100 : 0, thin: () => { strip.dataset.wide = ''; },
     left: () => SP.secRow.getClientRects().length ? SP.secRow.getBoundingClientRect().width : 0,
     // (on Tile the Needs you tab is outside the panel, and hiding it to measure would play its slide again)
-    hide: () => [strip.dataset.layout !== 'tile' && SP.l3, SP.upd], alert: () => strip.dataset.layout !== 'tile' ? SP.l3 : null,
+    // (the line's ask sits in the line, which grows for it)
+    hide: () => [SP.upd], alert: () => null,
     // the button: a 44 px square, wider by the bubble while the mushroom says something (its lines go out to the square's left)
     mini: () => strip.classList.contains('g-mini') ? [MINI + (strip.classList.contains('g-out') ? Math.ceil(SP.bubble.scrollWidth) + 6 : 0), MINI] : null,
     // the window closed (Settings with it, if it was open); the share and the session go on
@@ -1002,6 +1017,7 @@ function mount(root, deps) {
     shift: v => { if (v != null) store.set('grind.popShift', String(v)); const was = store.get('grind.popShift'); return was ? +was || 0 : strip.dataset.wide === '1' ? Math.round((openW - WIDTHS.tile[1]) * scale / 100) : 0; },
     onOpen: () => { if (FOLDS) tabsOut(true, TABS_START); if (popOpenNow && secPick === 'home') renderLife(); },
     onUse: on => { if (FOLDS) tabsOut(true, on ? 0 : TABS_LEFT); },
+    onWidth: ratio => widthDragged(ratio),
     onClose: () => { panelReset(); SP.gear.setAttribute('aria-pressed', 'false'); showPop(); popGone.slice().forEach(cb => { try { cb(); } catch (e) { setTimeout(() => { throw e; }); } }); },
     // the app's Settings window closed by itself, as its × does
     onSettingsClose: () => SP.gear.setAttribute('aria-pressed', 'false'),
@@ -1037,10 +1053,27 @@ function mount(root, deps) {
   }
   // Size: the overlay window at its layout's width times the scale; the panel's text grows with it and the window's height
   // follows (fit())
-  function setScale(v) {
-    scale = Math.max(60, Math.min(160, Math.round(+v / 10) * 10 || 100));
+  const clampScale = v => Math.max(60, Math.min(160, +v || 100));
+  function setScale(v, right) {
+    scale = Math.round(clampScale(v));
     store.set(KEY_SCALE, String(scale)); syncSettings();
-    overlay.fit();
+    overlay.fit(right);
+  }
+  // the site's pop-out dragged to another width: the Size follows. scaleF keeps the fraction, so a long drag doesn't drift
+  let scaleF = 0;
+  const widthDragged = ratio => { scaleF = clampScale((Math.round(scaleF) === scale ? scaleF : scale) * ratio); setScale(scaleF); };
+  // the app's frameless window has no edge to drag: a grip at the panel's bottom right changes the Size, the arrow keys by 5.
+  // At the screen's right edge the window keeps that edge and grows to the left
+  if (app) {
+    let from = null;
+    const atRight = () => { const w = overlay.win(), s = w.screen; return w.screenX + w.innerWidth >= (s.availLeft || 0) + s.availWidth - 8; };
+    const end = () => { from = null; strip.classList.remove('g-moving'); };
+    strip.append(el('button', { type: 'button', class: 'g-grip', title: 'Drag to resize', 'aria-label': 'Resize, arrow keys change the size',
+      onpointerdown: e => { if (e.button !== 0) return; from = { x: e.screenX, s: scale, w: overlay.win().innerWidth * 100 / scale, right: atRight() }; strip.classList.add('g-moving'); try { e.target.setPointerCapture(e.pointerId); } catch (err) { /* moves still come */ } },
+      onpointermove: e => { if (!from) return; if (!(e.buttons & 1)) return end();
+        const v = Math.round(clampScale(from.s + (e.screenX - from.x) * 100 / from.w)); if (v !== scale) setScale(v, from.right); },   // (from.w: the window's width at 100%, so the corner stays under the mouse in every view)
+      onpointerup: end, onpointercancel: end, onlostpointercapture: end,
+      onkeydown: e => { const d = { ArrowRight: 5, ArrowDown: 5, ArrowLeft: -5, ArrowUp: -5 }[e.key]; if (d) { e.preventDefault(); setScale(scale + d, atRight()); } } }));
   }
   // a call to the app's bridge as a promise: a method this app doesn't have, or one that throws, is a rejection
   const bridge = (name, ...a) => new Promise(res => res(app[name](...a)));
@@ -2470,7 +2503,7 @@ function mount(root, deps) {
     const lamp = savedRun ? ['idle', 'Saved run'] : need ? [up.state, 'Needs you'] : [h.steady.state, counted ? 'Bag counted' : h.steady.short];
     const tabs = savedRun ? null : need ? up.kind === 'flip' ? bagTabStates(s && s.bag) : null : bagNow ? bagNow.tabs : null;
     // the Bar is tight: its ask is in the line, and green says nothing there but Bag counted, Timing your EXP and what a party quest is doing
-    const timing = lamp[1] === 'Timing your EXP' || (!!(pqHere() || pqTop()) && lamp[0] === 'ok'), quiet = layout !== 'tile' && (need || (lamp[0] === 'ok' && !counted && !timing));
+    const timing = lamp[1] === 'Timing your EXP' || (!!(pqHere() || pqTop()) && lamp[0] === 'ok'), quiet = look() !== 'tile' && (need || (lamp[0] === 'ok' && !counted && !timing));
     // drawn again only when what it says changes: this runs on every frame, and the light is a live region
     const lampKey = lamp.join() + quiet + (tabs ? tabs.map(x => x.tab + x.state).join() : '');
     if (SP.lampSays !== lampKey) {
@@ -2514,12 +2547,12 @@ function mount(root, deps) {
   // share can show one), else the running one, or none yet (dots)
   // between runs the panel keeps the last one on show, shared or not
   // (not in a party quest in Tile: How it went would cover the PQ section)
-  function endView() { return going() || (layout === 'tile' && pqHere()) ? null : ended; }   // a declaration: placeEl asks before this line runs
+  function endView() { return going() || (look() === 'tile' && pqHere()) ? null : ended; }   // a declaration: placeEl asks before this line runs
   // it takes the panel's numbers in Run and while the panel is folded; on Tile's other tabs it stays out of the way
-  function endShown() { return !!endView() && (layout !== 'tile' || !popOpenNow || strip.dataset.sec === 'run'); }
+  function endShown() { return !!endView() && (look() !== 'tile' || !popOpenNow || strip.dataset.sec === 'run'); }
   // the top of the panel is the party quests' (Rimmah, 2026-12-15: PQ EXP/hr, the last PQ's time, PQs/hr) while the PQ section shows,
   // and closed too while you're in one: the streak's pace, or null for the run's numbers
-  const pqTop = () => layout === 'tile' && strip.dataset.sec === 'pq' && (popOpenNow || pqHere()) ? GS().pqPace(streak) || {} : null;
+  const pqTop = () => look() === 'tile' && strip.dataset.sec === 'pq' && (popOpenNow || pqHere()) ? GS().pqPace(streak) || {} : null;
   const stripView = () => endView() || (st.sharing ? null : viewing);
   const stripSession = () => stripView() || session;
   // the panel writes only what changed, so a frame costs nothing and nothing restarts an animation
@@ -2582,7 +2615,7 @@ function mount(root, deps) {
     renderPer(s, o, saved);
     // the next level, live only
     show(SP.lvBox, !!top || (!saved && !isEnd));
-    put(SP.lvL, top ? (top.avgOf === 'finish' ? 'Finish to finish' : 'Last PQ') : s && s.level ? 'Lv ' + (s.level + 1) + ' in' : 'Next level in');
+    put(SP.lvL, top ? (top.avgOf === 'finish' ? 'Finish to finish' : 'Last PQ') : look() === 'bar' ? (s && s.level ? 'to Lv ' + (s.level + 1) : 'to level') : s && s.level ? 'Lv ' + (s.level + 1) + ' in' : 'Next level in');   // the line has the number first
     put(SP.lv, top ? (top.lastMs != null ? clock(top.lastMs / 1000) : '·') : !saved && o.hrsToLevel != null ? fmtDur(o.hrsToLevel * 60) : '·');
     put(SP.lvSub, top ? (top.avgN > 1 ? 'last 2: ' + clock(top.avg2 / 1000) + (top.avgN > 2 ? ' · last ' + top.avgN + ': ' + clock(top.avgMs / 1000) : '') : '') : !saved && o.hrsToLevel != null && o.expToLevel != null ? fmtK(o.expToLevel) + ' to go' : '');
     hoverText(SP.lvBox, !top && SP.lvSub.textContent ? SP.lvSub.textContent.replace(/ to go$/, ' EXP to go') : '');
@@ -2614,7 +2647,7 @@ function mount(root, deps) {
       const { head, tone: c, rows } = po.run, S = partyShares(session), drawn = S.pts.length >= 2;
       arrowed(SP.powerT, head); attr(SP.powerT, 'class', 'g-kn' + (c ? ' ' + c : ''));
       SP.powerL.replaceChildren(...(!runOpen.power ? [] : [drawn ? el('span', { class: 'g-sharel', title: "The party's share of your EXP over this session, a point a minute" }, lineSvg('0 0 300 40', P => P.setAttribute('d', GS().smoothPath(S.pts, 300, 40, 0, S.top).d))) : null,
-        el('div', { class: 'g-two' }, ...rows.map(foldRow))].filter(Boolean)));
+        ...rows.map(foldRow)].filter(Boolean)));
     }
     if (come || (po && was !== key && runOpen.power)) overlay.fit();
   }
@@ -2888,8 +2921,10 @@ function mount(root, deps) {
     if (strip.classList.contains('g-out') !== !!line) { strip.classList.toggle('g-out', !!line); if (strip.classList.contains('g-mini')) overlay.fit(); }
     // no map known: the spot stays empty, and how long runs on its own
     const pm = mapOfNow(s), mins = s ? elapsedSecs(s, now, !saved && st.sharing) / 60 : 0;
-    const pmW = pm ? panelMap(pm) : '', S = s ? GS().spotsOf(s) : null, many = S ? spotsWords(S, mins) : '', tile = layout === 'tile' && many;   // Bar keeps the map it's on
-    put(SP.elMap, tile ? '' : pmW); hoverText(SP.elMap, pmW);   // Bar cuts a long name with dots: whole in the hover
+    const pmW = pm ? panelMap(pm) : '', S = s ? GS().spotsOf(s) : null, many = S ? spotsWords(S, mins) : '', tile = look() === 'tile' && many;
+    put(SP.elMap, tile ? '' : pmW); hoverText(SP.elMap, pmW);
+    // the slim line shows neither: the map, how long, the usual and the party are in EXP an hour's hover
+    hoverText(SP.expBox, look() === 'bar' ? [pmW, fmtDur(mins), SP.expUs.hidden ? '' : SP.expUs.textContent, SP.expParty.hidden ? '' : SP.expPartyT.textContent].filter(Boolean).join(' · ') : '');
     put(SP.elDot, pm && !tile ? ' · ' : '');
     put(SP.elTime, tile || fmtDur(mins));
     renderSpots(s, S, mins);
@@ -2904,8 +2939,9 @@ function mount(root, deps) {
     strip.classList.add('g-swap');
     clearTimeout(swapT);
     swapT = setTimeout(() => {
-      strip.dataset.layout = layout; placeEl(); strip.classList.remove('g-swap'); store.set(KEY_LAYOUT, layout); syncOpen();
-      if (endView()) render();   // Tile shows the last run in Run only, Bar always (endShown)
+      if (layout === 'bar') popOpenNow = false;   // picking the line shows the line (opened it is the panel it was already)
+      strip.classList.remove('g-swap'); store.set(KEY_LAYOUT, layout); syncOpen(); placeEl();
+      render();   // Tile shows the last run in Run only, the line always (endShown), and the line words Level in its own way
       drawAsk();   // what Tile says in words, the Bar says in its line
       overlay.fit();
     }, 150);
@@ -2982,7 +3018,8 @@ function mount(root, deps) {
       put(SP.ptabN, num); put(SP.ptabU, 'an hour ' + (pw.delta < 0 ? 'under' : 'over') + ' your usual here');
       attr(SP.ptab, 'aria-label', 'Party ' + (pw.state === 'surge' ? 'surging' : pw.state === 'slow' ? 'slowing' : 'steady') + ', ' + num + ' EXP an hour ' + (pw.delta < 0 ? 'under' : 'over') + ' your usual here');
     }
-    if (lit) { arrowed(SP.pline, (pw.state === 'surge' ? '▲Party surging ' : '▼Party slowing ') + num); attr(SP.pline, 'class', 'g-pline ' + pw.state); }
+    // the slim line's: only the arrow and the number after EXP an hour, its words in the hover
+    if (lit) { arrowed(SP.pline, (pw.state === 'surge' ? '▲' : '▼') + num); attr(SP.pline, 'class', 'g-pline ' + pw.state); SP.pline.title = pw.state === 'surge' ? 'Party surging' : 'Party slowing'; }
     if (tabWas !== !!pw) overlay.fit();
   }
   // the minutes of your runs kept on this device on this map, this one left out (compareParty, partyPower)
@@ -3092,9 +3129,9 @@ function mount(root, deps) {
     show: g => overlay.showGuest(g), hide: () => overlay.hideGuest(), close: () => overlay.close(),
     grinding: () => !!st.sharing,
     onGone: cb => { popGone.push(cb); },
-    // step 5: the Crates section, box.js's to fill. can(): the panel has sections (Tile). on(): Crates is showing in
+    // step 5: the Crates section, box.js's to fill. can(): the panel has sections (both layouts since the slim line opens Tile's). on(): Crates is showing in
     // the window. show(byItself): open the panel on Crates, false where it can't, or where nobody pressed for it and there are words in the find box showing
-    sec: { el: SP.sCrates, can: () => strip.dataset.layout === 'tile',
+    sec: { el: SP.sCrates, can: () => true,
       on: () => !!overlay.win() && popOpenNow && strip.dataset.sec === 'crates' && pop.sec.can(),
       show: byItself => { if (!pop.sec.can() || (byItself && popOpenNow && typed())) return false; if (!popOpenNow) toggleOpen(); if (secPick !== 'crates') goSec('crates'); return true; } },
   };

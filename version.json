@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-17i",
-  "note": "Prices opens gear with the stats that matter for it, and the shop list is shorter and easier to read",
+  "version": "2026-12-17j",
+  "note": "A cleaner overlay you can resize, with a slim line in the Bar's place",
   "past": [
+    {
+      "version": "2026-12-17i",
+      "note": "Prices opens gear with the stats that matter for it, and the shop list is shorter and easier to read"
+    },
     {
       "version": "2026-12-17h",
       "note": "Price check finds every shop with the stats you pick"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-16j",
       "note": "Lighter on your PC while tucked away, and PQ boxes count over light floors again"
-    },
-    {
-      "version": "2026-12-16i",
-      "note": "Prices are fresh from Cozy Markets"
     }
   ]
 }
