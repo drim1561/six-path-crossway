@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-18h",
-  "note": "Prices finds NX items and pets, with their pictures and shops",
+  "version": "2026-12-18i",
+  "note": "The app reads the game with less memory (app 1.0.8)",
   "past": [
+    {
+      "version": "2026-12-18h",
+      "note": "Prices finds NX items and pets, with their pictures and shops"
+    },
     {
       "version": "2026-12-18g",
       "note": "Took the last change back for now"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-17k",
       "note": "A cleaner overlay you can resize from its corner, with a slim line in the Bar's place"
-    },
-    {
-      "version": "2026-12-17j",
-      "note": "A cleaner overlay you can resize, with a slim line in the Bar's place"
     }
   ]
 }
