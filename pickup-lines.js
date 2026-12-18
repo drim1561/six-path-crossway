@@ -449,7 +449,40 @@
     const x0 = cols[0], x1 = cols[cols.length - 1];
     return { x: x0, w: x1 - x0 + 1, rows: ink.map(r => Array.from(r.slice(x0, x1 + 1), v => v ? '#' : '.').join('')) };
   }
-  function readItem(img, row, m) { return readItemInk(rowInk(toGame(img).white, row)); }
+  // The number, drawn in the game's font like the names (the learned x and digit shapes above miss most lines on a bright map:
+  // 28 of 35 in the 2026-12-16 recording, so 90 Orange Potions counted as 1). " x<number> " ends where "earned." starts, so
+  // each digit has its own 7 wide cell: for 1 to 4 digits, the x must be in its cell and every digit must cover its cell's
+  // ink (Dice) and win the pixels it doesn't share with any digit that comes close. The count of digits that fits best gives
+  // the number; null when none does (the session counts 1).
+  const QTY_OK = 0.8, QTY_A = 7, X_MIN = 4, X_ON = 0.9, QTY_WHITE = [170, 145, 125];   // a line caught dim (just born, or fading) shows at the lower white
+  function qtyOf(img, row, tab) {
+    const F = T.font; if (!F || !F.x || !F[' '] || !(tab in TAB_AT)) return null;
+    for (const white of QTY_WHITE) { const q = qtyAt(img, row, tab, white); if (q != null) return q; }
+    return null;
+  }
+  function qtyAt(img, row, tab, white) {
+    const F = T.font, ex = TAB_AT[tab], b = lineUp(inkOf(nameInk(img, row, white)), ex), end = ex - F.e.x - F[' '].a;
+    const fit = (ch, at) => { const px = drawn(ch).px; let i = 0, n = 0; for (const [x, y] of px) i += b[y][at + x] || 0; for (let y = 0; y < NH; y++) for (let x = 0; x < F[ch].a; x++) n += b[y][at + x] || 0; return 2 * i / (px.length + n); };
+    // the x loses its middle on a bright map, so it is asked less: what ink its cell holds lies on the drawn x, some of it
+    // is there, and the space before it is blank
+    const xOk = at => { const px = drawn('x').px; let i = 0, n = 0, gap = 0; for (const [x, y] of px) i += b[y][at + x] || 0; for (let y = 0; y < NH; y++) { for (let x = 0; x < F.x.a; x++) n += b[y][at + x] || 0; gap += (b[y][at - 1] || 0) + (b[y][at - 2] || 0); } return !gap && i >= X_MIN && i >= X_ON * n; };
+    // two digits that both fit (6, 8 and 0): the pixels where their drawings differ must side with the better one
+    const sides = (d, r, at) => { const key = ch => new Set(drawn(ch).px.map(([x, y]) => x * NH + y)), A = key(d), B = key(r), ink = k => b[k % NH][at + Math.floor(k / NH)] || 0; let yes = 0, no = 0;
+      for (const k of A) if (!B.has(k)) { if (ink(k)) yes++; else no++; } for (const k of B) if (!A.has(k)) { if (ink(k)) no++; else yes++; }
+      return yes - no >= 2 && yes >= AGREE * (yes + no); };
+    let best = null;
+    for (let n = 1; n <= 4; n++) for (const sh of [0, -1, 1]) {
+      const at = end + sh - QTY_A * n; if (!xOk(at - F.x.a)) continue; let low = 1, s = '';
+      for (let k = 0; k < n && low >= QTY_OK; k++) {
+        const c = at + QTY_A * k, sc = [...'0123456789'].map(d => [d, fit(d, c)]).sort((p, q) => q[1] - p[1]);
+        low = (!k && sc[0][0] === '0') || sc.slice(1).some(r => r[1] > sc[0][1] - RIVAL && !sides(sc[0][0], r[0], c)) ? 0 : Math.min(low, sc[0][1]); s += sc[0][0];
+      }
+      if (low >= QTY_OK && (!best || low > best.low)) best = { low, qty: +s };
+    }
+    return best ? best.qty : null;
+  }
+  // the drawn number first; the learned shapes only where the font says nothing
+  function readItem(img, row) { const r = readItemInk(rowInk(toGame(img).white, row)), q = r.tab ? qtyOf(img, row, r.tab) : null; if (q != null) r.qty = q; return r; }
 
   // the one name that starts with the cut off text, ignoring case
   function matchName(start, candidates) {
@@ -466,7 +499,7 @@
   const NH = 14, NAME_WHITE = 170, NAME_OK = 0.75, NAME_GAP = 6;   // a gap wider than a space ends the name (scenery further left is not text)
   const RIVAL = 0.25, AGREE = 0.75, AGREE_PX = 6, SPACE_GAPS = [4, 5];
   const NAME_W = [95, 96];   // the widest a name is drawn, in pixels: "Overall Armor D..." is 95 and shows, "Emerald Earrings" is 97 and is cut
-  function nameInk(img, row) {
+  function nameInk(img, row, white = NAME_WHITE) {
     const W = img.w, H = img.h, d = img.data, k = W / GW, top = rowTop(row) - 2, n = NH + 2, mn = [], mx = [];
     const px = (x, y, c) => d[((y < 0 ? 0 : y >= H ? H - 1 : y) * W + (x < 0 ? 0 : x >= W ? W - 1 : x)) * 4 + c];
     for (let j = 0; j < n; j++) {
@@ -485,7 +518,7 @@
     for (let y = 1; y <= NH; y++) {
       let s = '';
       for (let x = 0; x < GW; x++) {
-        const w = mn[y][x] > NAME_WHITE && mx[y][x] - mn[y][x] < 60;
+        const w = mn[y][x] > white && mx[y][x] - mn[y][x] < 60;
         s += w && (dark(x - 1, y) || dark(x + 1, y) || dark(x, y - 1) || dark(x, y + 1) || dark(x - 1, y - 1) || dark(x + 1, y + 1) || dark(x - 1, y + 1) || dark(x + 1, y - 1)) ? '#' : '.';
       }
       out.push(s);
