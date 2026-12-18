@@ -1644,7 +1644,9 @@ function mount(root, deps) {
       const q = pqs.find(x => x.box === e.box);
       if (e.kind === 'earned') { if (q === P) { GS().pqFinish(streak, q, now); saveStreak(now); L.fin.push({ id: st.pqFin = crypto.randomUUID(), pq: q.name, t: now, exp: st.pqVisit ? st.pqVisit.exp : null, ...who }); } continue; }
       const o = GS().boxOpened({ ...e, reward: (e.reward || []).map(prize) }, itemName(q.always[0])), items = o.items.map(prize);
-      L.box.push({ id: crypto.randomUUID(), ...who, box: e.box, t: now, read: o.read, potion: o.potion, items });
+      // no prize read: what the chat said at that read ([y, text] a line, chatY the box's line) stays on the entry, on this device only
+      // (pqToSend builds its rows without it), so the next time shows why (Rimmah's 18 boxes, 2026-12-15)
+      L.box.push({ id: crypto.randomUUID(), ...who, box: e.box, t: now, read: o.read, potion: o.potion, items, ...(!o.read && { chat: r.lines.map(l => [l.y, l.text]), chatY: e.y }) });
       // opened during a run: none of it is the run's loot, the always potion included
       if (session) GS().add(session, { t: now, boxed: { id: e.box, items: o.potion ? items.concat({ id: q.always[0], name: itemName(q.always[0]), qty: q.always[1] }) : items } });
     }
