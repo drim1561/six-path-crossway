@@ -627,10 +627,10 @@ function mount(root, deps) {
     return P;
   };
   SP.pots = [potTile(), potTile()];
-  // the sections ▾ opens to (one panel steps 2 and 3). Party only in a party
+  // the sections ▾ opens to (one panel steps 2 and 3). Party is Run's sub tab since 2026-12-18
   // the tabs run down the left (spec 2026-12-15-home-first). Crates is filled by box.js through pop.sec, Recipes by recipes.js's panel
   // (deps.recipes), Path by builds.js's panel (deps.path)
-  const SECS = [['home', 'Home'], ['prices', 'Prices'], ['run', 'Run'], ['party', 'Party'], ['pq', 'PQ'], ['crates', 'Crates'], ['recipes', 'Recipes'], ['path', 'Path']];
+  const SECS = [['home', 'Home'], ['prices', 'Prices'], ['run', 'Run'], ['pq', 'PQ'], ['crates', 'Crates'], ['recipes', 'Recipes'], ['path', 'Path']];
   // the tabs fold away while the panel isn't used (home first), in the app only: out for 5 seconds at the start, back with the mouse or the
   // keyboard, gone 2 seconds after. The site's pop-out can resize only just after a press, and an app without moveOverlay can't keep
   // the right edge still, so there they stay. They start folded in the app and come out once the window is in its place (onOpen).
@@ -640,9 +640,9 @@ function mount(root, deps) {
   // the panel opens on Home, unfolded, every time: nothing is kept (window.BT_POPSEC, the tests' hook, opens it on another tab)
   const FIRST_SEC = window.BT_POPSEC || 'home';
   let secPick = FIRST_SEC;
-  // Run's three sub tabs (spec 2026-12-17-run-tab), kept on the device: the run so far, the map's drops, what was picked up. Drops and Loot were
+  // Run's sub tabs (spec 2026-12-17-run-tab), kept on the device: the run so far, the party (only in one, 2026-12-18), the map's drops, what was picked up. Drops and Loot were
   // tabs of their own until then, so a pick of one kept from that time opens Run's
-  const RUN_SUBS = [['now', 'Now'], ['drops', 'Drops here'], ['got', 'Picked up']], KEY_SUB = 'grind.runTab';
+  const RUN_SUBS = [['now', 'Now'], ['party', 'Party'], ['drops', 'Drops here'], ['got', 'Picked up']], KEY_SUB = 'grind.runTab';
   const FIRST_SUB = store.get(KEY_SUB) || { drops: 'drops', loot: 'got' }[store.get('grind.popSection')];
   const subOn = k => popOpenNow && strip.dataset.sec === 'run' && strip.dataset.sub === k;
   function setSub(k) {
@@ -747,8 +747,8 @@ function mount(root, deps) {
           // "62% from party" (partyLine), only in a party
           // with the party's share over the run as a quiet line after it, Tile only (clean glass ship 2)
           SP.expParty = el('span', { class: 'g-party', hidden: '' }, SP.expPartyT = el('span', {}), SP.pspark = el('span', { class: 'g-pspark', hidden: '' }, lineSvg('0 0 60 14', P => { SP.psparkP = P; }))),
-          // Party power on the slim line (spec 2026-12-07-party-power): "▲+50K", nothing when steady. Line only
-          SP.pline = el('span', { class: 'g-pline', hidden: '' }))),
+          // the slim line in a party (2026-12-18): "66% own kills", then Party power's "▲+50K" when it isn't steady. Line only
+          SP.pline = el('span', { class: 'g-pline', hidden: '' }, SP.plineS = el('span', {}), SP.plineP = el('span', {})))),
       // closed (2026-11-26): EXP an hour with its line, Level in, Mesos an hour, the bottles. The ▾ button opens the rest:
       // Profit and Mesos per 1% over its three parts, then Kills a minute (the 5m 10m run switch and Start fresh left)
       // (Tile's open Run has the four in one row of columns, .g-four; everywhere else that is no box)
@@ -767,16 +767,14 @@ function mount(root, deps) {
         SP.grid = el('div', { class: 'g-grid' }, hid(kTile('gain', 'EXP gained')), hid(kTile('ksf', 'Kills so far')), hid(perTile()),
           kTile('phr', 'Mesos per 1%'), SP.town = el('div', { class: 'g-town', hidden: '' })),
         runFold('power', 'Party', () => renderPartyFold(partyFoldOf)), runFold('money', 'Money in and out', () => { moneyAll = false; renderMoney(moneyOf); }),
-        SP.sParty = el('div', { class: 'g-ssec g-sparty' }, el('h3', { class: 'g-sh' }, el('span', {}, 'Party'))),
+        SP.sParty = el('div', { class: 'g-ssec g-sparty' }, SP.sPartyN = el('div', {}), SP.sPartyM = el('div', {})),
         SP.sDrops = el('div', { class: 'g-ssec g-sdrops' }), SP.sLoot = el('div', { class: 'g-ssec g-sloot' }), SP.sPq = el('div', { class: 'g-ssec g-spq' }), SP.sHome = findPart('home', 'Find any item', SP.homeB = el('div', { class: 'g-homeb' })),
         SP.sPrices = findPart('prices', 'Price check any item', el('p', { class: 'g-snote' }, 'Type an item to see its price and who is selling it.')), SP.sCrates = el('div', { class: 'g-ssec g-scrates' }), SP.sRecipes = el('div', { class: 'g-ssec g-srecipes' }), SP.sPath = el('div', { class: 'g-ssec g-spath' })),
       SP.tilesBox = el('div', { class: 'g-tiles' }, SP.pots[0].box, SP.quip = el('div', { class: 'g-quip', hidden: '' }, SP.quipB = el('b', {}), SP.quipS = el('span', {}))),
       SP.sumLink),
-    // what hangs off the Tile's right side: the Needs you tab (drawAsk; on the Bar it's a line under EXP an hour), then Party power's, level
-    // with EXP an hour, only in a party (renderPower). The window is its width wider (the overlay's side())
-    SP.side = el('div', { class: 'g-side' }, SP.l3 = el('div', { class: 'g-l3 g-alert', role: 'status', hidden: '' }),
-      SP.ptab = el('div', { class: 'g-ptab', role: 'status', hidden: '' }, SP.ptabL = el('span', { class: 'g-ptl' }), SP.ptabS = el('span', { class: 'g-pts' }),
-        SP.ptabN = el('span', { class: 'g-ptn' }), SP.ptabU = el('span', { class: 'g-ptl' }))),
+    // what hangs off the Tile's right side, level with EXP an hour: the Needs you tab (drawAsk; on the Bar it's a line under EXP an hour).
+    // The window is its width wider (the overlay's side()). Party power's tab hung under it until 2026-12-18; its numbers are in Run's Party now
+    SP.side = el('div', { class: 'g-side' }, SP.l3 = el('div', { class: 'g-l3 g-alert', role: 'status', hidden: '' })),
     // a newer version is live (update-line.js): the words only, no button (the overlay is small and clicks can pass through it)
     SP.upd = el('p', { class: 'g-upd', role: 'status', hidden: '' }),
     // the Orange Mushroom in the room above the panel's top left (clipped at the glass's top edge) with its bubble: they come out with the one line worth saying (shroomLine) and never size the window
@@ -960,7 +958,7 @@ function mount(root, deps) {
     overlay.fit();
     if (k === 'home') renderLife();   // Home shows the record as it is now, not as of the last 5 second refresh
   }
-  SP.secB.party.hidden = SP.secB.pq.hidden = true;   // until a party shows (renderSecParty), and a party quest (renderSecPq)
+  SP.subB.party.hidden = SP.secB.pq.hidden = true;   // until a party shows (renderSecParty), and a party quest (renderSecPq)
   syncSec();
   // Crates, Recipes and Path draw themselves (box.js, recipes.js, builds.js), often after their data loads: the window follows
   const secSeen = new MutationObserver(() => { if (popOpenNow) overlay.fit(); });
@@ -1000,7 +998,7 @@ function mount(root, deps) {
   const overlay = window.GrindOverlay.create({ strip, home: root, app, title: app ? 'Six Path Overlay pop-out' : 'Grind', setTitle: 'Six Path Overlay settings',
     width: () => strip.dataset.layout === 'bar' ? lineW() : Math.round((WIDTHS[strip.dataset.layout] || WIDTHS.tile)[potCount() === 2 ? 2 : 1] * scale / 100), room: ROOM,
     // (on the site the Needs you tab sits inside the panel: that window can't grow without a press in it)
-    side: () => (app ? SP.side : SP.ptab).getBoundingClientRect().width,
+    side: () => app ? SP.side.getBoundingClientRect().width : 0,
     font: () => FONT * scale / 100, scroller: () => SP.sec,
     // (and as Run without the tabs, so every tab has the one text size)
     wide: () => { const D = strip.dataset, was = [D.open, D.tabs, D.sec, D.sub]; D.open = '1'; D.tabs = '0'; D.sec = 'run'; D.sub = 'now'; D.wide = '0'; return () => { [D.open, D.tabs, D.sec, D.sub] = was; const w = wideNow(); if (w) openW = w; D.wide = w ? '1' : '0'; }; },
@@ -1452,12 +1450,12 @@ function mount(root, deps) {
   // All time's fold keeps grind-alltime.js's window (id g-alltime) inside it, its own title left out by the CSS
   alltime.el.classList.remove('g-stop');   // shown by renderLife once something has been eaten (Home borrows the window, so it hides itself)
   const life = foldOf('g-life', 'All time', [alltime.el]);
-  // the Party page (clean glass ship 2): only in a party, under More and from Your share in the bar (renderParty)
+  // the Party page (clean glass ship 2): only in a party, under More (renderParty)
   const PP = {};
   const partyPage = foldOf('g-partypage', 'Party', [el('div', { class: 'k-pad g-ppad' },
     el('h3', { class: 'g-ph3' }, "The party's share of your EXP"),
     PP.chart = el('div', { class: 'g-pchart' }, lineSvg('0 0 300 80', P => { PP.path = P; P.parentNode.setAttribute('preserveAspectRatio', 'none'); }), PP.dots = el('div', { class: 'g-pdots' })),
-    PP.scale = el('p', { class: 'g-note' }), PP.rows = el('div', { class: 'g-prows' }), PP.say = el('p', { class: 'g-note' }), PP.compare = el('p', { class: 'g-note' }))]);
+    PP.scale = el('p', { class: 'g-note' }), PP.rows = el('div', { class: 'g-prows' }), PP.compare = el('p', { class: 'g-note' }))]);
   // the trail (2026-11-16): the status line, then the stops (Now grinding, This run when open, All time, Your runs, Your record) on
   // one dotted trail, and the small print off it
   root.replaceChildren(el('div', { class: 'k-col g-col' }, status, el('div', { class: 'g-trail', id: 'g-trail' }, nowCard.el, detail, life, runsWin, record),
@@ -2627,15 +2625,43 @@ function mount(root, deps) {
     renderEnded(isEnd ? stats : null);
     if (endChanged) overlay.fit();
   }
-  // Party in the panel: By person's rows (personRows), one a member. Its word in the section row comes and goes with them; the party's
-  // numbers are in Run (renderPartyFold)
-  let sPartyKey = null;
+  // Party, Run's sub tab beside Now (2026-12-18, was a tab down the left that waited for By person): there in any party, the party's
+  // numbers (partyOf) on top, then By person's rows (personRows), one a member, once the list is read. Now keeps its one line (renderPartyFold)
+  let sPartyKey = null, sPartyNums = null;
   function renderSecParty(po) {
-    const was = SP.secB.party.hidden, people = po ? personRows() : null;
-    SP.secB.party.hidden = !people;
-    if (was !== !people) syncSec();
-    if (people && people.key !== sPartyKey) { sPartyKey = people.key; SP.sParty.replaceChildren(SP.sParty.firstChild, ...people.els()); }
-    if (was !== !people || (people && people.grew)) overlay.fit();
+    const was = SP.subB.party.hidden, people = po ? personRows() : null;
+    SP.subB.party.hidden = !po;
+    if (!po && strip.dataset.sub === 'party') setSub('now');
+    const rows = po ? worthRows(po, people ? people.W : worthOf(null, null), !!people && !!people.W && !!people.W.needs) : null, nums = rows && JSON.stringify(rows);
+    if (nums && nums !== sPartyNums) SP.sPartyN.replaceChildren(...rows.map(foldRow));
+    sPartyNums = nums;
+    const key = people ? people.key : null;
+    if (key !== sPartyKey) { sPartyKey = key; SP.sPartyM.replaceChildren(...(people ? people.els() : [])); }
+    if (was !== !po || (people && people.grew)) overlay.fit();
+  }
+  // is the party worth it (GrindSession.partyWorth), worked out again only with a new kill or a change in who is counted
+  let worthMemo = { k: null, v: null };
+  function worthOf(levels, lights) {
+    const k = [session.id, session.kills ? session.kills.ev.length : 0, levels, lights].join('|');
+    if (worthMemo.k !== k) worthMemo = { k, v: GS().partyWorth(session, levels, lights) };
+    return worthMemo.v;
+  }
+  // the Party tab's rows, [label, small line, number, tone]: in this party or alone, your part of the kills, what party kills bring,
+  // one more member, Party power once it has something to say
+  function worthRows(po, w, people) {
+    const pct = v => Math.round(v * 100) + '%', hr = po.run.rows[0], out = [];
+    if (!w) out.push(['Party or solo', 'After 20 party kills', '·']);
+    else {
+      const up = 1 / w.solo - 1, same = w.solo > 0.9 && w.solo < 1.1, exp = po.expHr;
+      out.push([same ? 'Party or solo: about the same' : w.solo < 1 ? 'You level faster in this party' : 'You would level faster alone',
+        exp != null ? 'Alone at your pace about ' + fmtK(exp * w.solo) + '/hr' : '', w.solo > 0 ? (up < 0 ? '−' : '+') + pct(Math.abs(up)) : '·', same ? '' : up > 0 ? 'pos' : 'neg']);
+      out.push(['Your part of the kills', 'An even part is ' + pct(w.even) + (w.n === 4 && / or more$/.test(po.size) && !people ? ' or less' : ''), pct(w.dmg)]);
+    }
+    out.push(['From party kills', hr[1], hr[2]]);
+    if (w && w.room != null) out.push(['One more at your level', 'Pays off if kills go up this much', '+' + pct(w.room)]);
+    const pw = po.nums[po.nums.length - 1];
+    if (pw.v !== '·') out.push(['Party power: ' + pw.v.replace(/^[▲▼] /, ''), pw.label, pw.n || '0', pw.tone]);
+    return out;
   }
   // the party in Run (spec 2026-12-15-self-running-sessions), only in a party: how it goes against your usual here, its share until there
   // is one. Opened, its share over the session, then what it brings an hour beside what your own kills bring
@@ -2746,20 +2772,25 @@ function mount(root, deps) {
     if (c && c.stale && BP.staleKey !== levels.join()) { BP.staleKey = levels.join(); BP.recheck = true; BP.hint = Date.now(); }
     if (c && !c.stale) BP.staleKey = '';
     if (BP.hint != null && Date.now() - BP.hint > HINT_MS) BP.hint = null;
-    const pct = v => Math.round(v * 100) + '%';
+    const pct = v => Math.round(v * 100) + '%', W = worthOf(c && c.lights ? levels : null, c ? c.lights : null);
     const cells = mem.map((m, i) => {
       const lv = i === 0 ? myLv : m.level, on = !c ? null : i === 0 ? true : c.lights ? c.lights[i] : null;
       const slice = !c ? '' : i === 0 ? (c.share != null ? pct(c.share) : '') : c.slices && c.slices[i] ? pct(c.slices[i]) : '';
-      return { pic: m.pic, h: m.ink ? m.ink.h : 11, cls: [m.job, lv].filter(Boolean).join(' '), on, slice };
+      const nd = W && W.needs && W.needs[i];
+      return { pic: m.pic, h: m.ink ? m.ink.h : 11, cls: [m.job, lv].filter(Boolean).join(' '), on, slice, need: nd ? pct(nd.part) : '', heavy: !!nd && nd.heavy };
     });
+    // what Needs means, and who needs more than the others bring. Two counted: what isn't yours is the other's, so it says that
+    const heavy = cells.filter(x => x.heavy).map(x => x.cls || 'Somebody'), other = W && W.n === 2 && c.lights ? cells.find((x, i) => i && x.on) : null;
+    const foot = other ? (other.cls || 'Your friend') + ' brings ' + pct(1 - W.dmg) + ' of the kills.'
+      : W && W.needs ? 'Needs: the part of the kills they have to bring to make up for their cut. The others bring about ' + pct(W.others) + ' each.' + (heavy.length ? ' ' + heavy.join(' and ') + (heavy.length > 1 ? ' need' : ' needs') + ' more than that.' : '') : '';
     const hint = BP.hint != null;
-    const key = JSON.stringify([cells.map(x => [x.pic.length, x.cls, x.on, x.slice]), hint, order]);
-    const els = () => cells.map((x, i) => el('div', { class: 'g-mem' + (x.on === false ? ' out' : '') + (x.on == null ? ' unk' : '') },
+    const key = JSON.stringify([cells.map(x => [x.pic.length, x.cls, x.on, x.slice, x.need]), hint, order, foot]);
+    const els = () => [el('div', { class: 'g-mem g-memh' }, el('span', {}, 'Members'), el('span', { title: 'Their part of each party kill, by level. Whoever makes the kill gets a bit more' }, 'Cut'), el('span', {}, foot && !other ? 'Needs' : ''))].concat(cells.map((x, i) => el('div', { class: 'g-mem' + (x.on === false ? ' out' : '') + (x.on == null ? ' unk' : '') },
       el('span', { class: 'g-wdot', 'aria-hidden': 'true' }), el('img', { class: 'g-wname', 'data-report': 'no', src: x.pic, style: 'height:' + (x.h / 15).toFixed(2) + 'em', alt: i === 0 ? 'You' : 'Party member ' + (i + 1) }),
-      el('span', { class: 'g-wcl' }, x.cls), el('b', { class: 'g-wsl' }, x.slice), el('span', { class: 'k-sr' }, x.on === false ? 'not counted' : x.on ? 'counted' : '')))
-      .concat(hint ? [el('p', { class: 'g-whint' }, 'Open the Party window once')] : []);
-    const n = cells.length + (hint ? 1 : 0), grew = n !== BP.shown; BP.shown = n;
-    return { els, key, grew };
+      el('span', { class: 'g-wcl' }, x.cls), el('b', { class: 'g-wsl' }, x.slice), el('b', { class: 'g-wsl g-wneed' + (x.heavy ? ' heavy' : '') }, x.need), el('span', { class: 'k-sr' }, x.on === false ? 'not counted' : x.on ? 'counted' : '')))
+      .concat(hint ? [el('p', { class: 'g-whint' }, 'Open the Party window once')] : [], foot ? [el('p', { class: 'g-whint g-wfoot' }, foot)] : []));
+    const n = cells.length + (hint ? 1 : 0) + (foot ? 1 : 0), grew = n !== BP.shown; BP.shown = n;
+    return { els, key, grew, W };
   }
   // the last run's numbers: how it went in Lemons (one for showing up, up to three against your usual at this map, one when it
   // paid for itself), Mesos an hour after potions, and If you sold everything (loot at FM where its picture is one item)
@@ -2869,7 +2900,7 @@ function mount(root, deps) {
     show(SP.pspark, drawn);
     if (drawn) attr(SP.psparkP, 'd', GS().smoothPath(ps.pts, 60, 14, 0, ps.top).d);
     hoverText(SP.expParty, drawn ? "The party's share of your EXP over this run, a point a minute" : '');
-    renderPower(endView() || top ? null : partyPowerOf(s, saved));
+    renderPower(endView() || top ? null : partyPowerOf(s, saved), endView() || top || saved ? null : shareOf(s));
     // the EXP line: a point a minute (the last 5 minutes each, like the number), the last one the number itself. Two points or none
     const pts = s && !saved ? GS().expHrLine(s) : [];
     if (pts.length && p.value != null) pts[pts.length - 1] = p.value;
@@ -2975,7 +3006,8 @@ function mount(root, deps) {
     const n = s.kills ? s.kills.ev.length : -2;
     if (partyMemo.s !== s || partyMemo.n !== n) {
       const P = GS().partyKills(s);
-      partyMemo = { s, n, P, v: P.fromParty == null || !(P.size > 1) || (P.kills != null && P.kills < 20) ? '' : Math.round(P.fromParty * 100) + '% from party' };
+      // from 10 kills (2026-12-18, was 20), with a ~ until 20 while a few odd lines still move it
+      partyMemo = { s, n, P, v: P.fromParty == null || !(P.size > 1) || (P.kills != null && P.kills < 10) ? '' : (P.kills != null && P.kills < 20 ? '~' : '') + Math.round(P.fromParty * 100) + '% from party' };
     }
     return partyMemo.v;
   }
@@ -3000,29 +3032,25 @@ function mount(root, deps) {
     if (powerMemo.s !== s || powerMemo.n !== n) powerMemo = { s, n, v: GS().partyPower(s, keptMinutesHere(s)) };
     return powerMemo.v;
   }
-  // the Tile's tab and the Bar's line, redrawn only when what they say changes; the window fits when the tab comes or goes.
+  // the Bar's party bit (so the share from shareOf), redrawn only when what it says changes; the window fits when it comes or goes.
   // Turning to Surging (from anything else) has the mushroom say so for SURGE_SAY ms while it stays Surging (renderClocks)
   const SURGE_SAY = 10000;
   let powerKey = '', powerWas = null;
-  function renderPower(pw) {
+  function renderPower(pw, so) {
     if (pw && pw.state === 'surge' && powerWas !== 'surge') st.surgeAt = Date.now();
     powerWas = pw ? pw.state : null;
-    const key = pw ? pw.state + '|' + sgnK(pw.delta) : '';
+    const lit = !!pw && pw.state !== 'steady', num = pw ? sgnK(pw.delta) : '';
+    const key = (so ? so.you : '') + '|' + (lit ? pw.state + num : '');
     if (key === powerKey) return;
-    const tabWas = !!powerKey; powerKey = key;
-    show(SP.ptab, !!pw); strip.classList.toggle('g-tabbed', !!pw);
-    const lit = pw && pw.state !== 'steady', num = pw ? sgnK(pw.delta) : '';
-    show(SP.pline, !!lit);
-    if (pw) {
-      put(SP.ptabL, 'Party'); attr(SP.ptab, 'class', 'g-ptab ' + pw.state);
-      arrowed(SP.ptabS, pw.state === 'surge' ? '▲Surging' : pw.state === 'slow' ? '▼Slowing' : 'Steady');
-      if (!lit) SP.ptabS.prepend(el('i', { 'aria-hidden': 'true' }));
-      put(SP.ptabN, num); put(SP.ptabU, 'an hour ' + (pw.delta < 0 ? 'under' : 'over') + ' your usual here');
-      attr(SP.ptab, 'aria-label', 'Party ' + (pw.state === 'surge' ? 'surging' : pw.state === 'slow' ? 'slowing' : 'steady') + ', ' + num + ' EXP an hour ' + (pw.delta < 0 ? 'under' : 'over') + ' your usual here');
-    }
-    // the slim line's: only the arrow and the number after EXP an hour, its words in the hover
-    if (lit) { arrowed(SP.pline, (pw.state === 'surge' ? '▲' : '▼') + num); attr(SP.pline, 'class', 'g-pline ' + pw.state); SP.pline.title = pw.state === 'surge' ? 'Party surging' : 'Party slowing'; }
-    if (tabWas !== !!pw) overlay.fit();
+    powerKey = key;
+    const was = !SP.pline.hidden;
+    // "66% own kills", then only the arrow and the number when it surges or slows, its words in the hover
+    show(SP.pline, !!so || lit);
+    put(SP.plineS, so ? so.you + ' own kills' : '');
+    if (lit) arrowed(SP.plineP, (pw.state === 'surge' ? '▲' : '▼') + num); else SP.plineP.replaceChildren();
+    attr(SP.plineP, 'class', lit ? pw.state : '');
+    SP.pline.title = [so ? 'How much of your EXP comes from your own kills' : '', lit ? (pw.state === 'surge' ? 'Party surging' : 'Party slowing') : ''].filter(Boolean).join(' · ');
+    if (was !== !SP.pline.hidden) overlay.fit();
   }
   // the minutes of your runs kept on this device on this map, this one left out (compareParty, partyPower)
   function keptMinutesHere(s) {
@@ -3030,7 +3058,7 @@ function mount(root, deps) {
     return mineKept().filter(r => map != null && r.map_id === map && r.id !== s.id && r.minutes).map(r => GS().fromRow(r).minutes);
   }
   // the Party page: the share over the run (a point a minute, each in the hover), your own kills and the party's an hour, where
-  // you stand against an even split, kills you finished (live only, a saved run keeps no kills) and this map solo against partied
+  // the part from your own kills, kills you finished (live only, a saved run keeps no kills) and this map solo against partied
   // on: partyLine as for a saved run, so a short drop in frame speed (pickupSlow) never snaps the page shut
   let partyDrawn = null;
   function renderParty(o) {
@@ -3050,23 +3078,19 @@ function mount(root, deps) {
     const K = !saved && s.kills ? s.kills.ev : null;
     PP.rows.replaceChildren(
       ...(o.expHr != null ? [row('Your own kills', fmtK(o.expHr * (1 - f)), 'EXP an hour'), row('From the party', fmtK(o.expHr * f), 'EXP an hour')] : []),
-      row('Your share', so.you, 'An even split gives ' + so.even),
+      row('Part from your own kills', so.you, 'The rest of your EXP comes from party kills'),
       ...(K && K.length ? [row('Kills you finished', fmt(K.filter(k => k[3]).length) + ' of ' + fmt(K.length), 'The white EXP lines, of all kills read')] : []));
-    const you = parseInt(so.you, 10), even = parseInt(so.even, 10);
-    // "25% or less" can't say which side of a party of 6 you're on under 25%
-    put(PP.say, / or less$/.test(so.even) && you < even + 3 ? '' : Math.abs(you - even) <= 2 ? 'You get about an even split.' : you > even ? 'You get more than an even split: you land more of the kills.' : 'You get less than an even split: the party lands more of the kills.');
     put(PP.compare, partyCompare.textContent);
   }
-  // the page's wording of the same split (2026-12-01): "You 66% · even split 25%", your part of the EXP against what an even
-  // party would give you. The bonus lines can't tell 4 from 6, so without a party count from the screen 4 says "or less"
-  // shareOf: the same as { you: '66%', even: '25% or less' }, for the app bar's own number beside Profit an hour
+  // the same split the other way round: the part of your EXP from your own kills, { you: '66%', size }. No even split beside it since
+  // 2026-12-18: a member's cut is by level plus a bonus for the killer, so an even party of 4 is not 25% here
   function shareOf(s, saved) {
     const v = partyLine(s, saved); if (!v) return null;
     const size = Math.max(partyMemo.P.size, s.partyNow || 0);
     const more = size === 4 && !(s.partyNow >= 4);
-    return { you: (100 - parseInt(v, 10)) + '%', even: Math.round(100 / size) + '%' + (more ? ' or less' : ''), size: size + (more ? ' or more' : '') };
+    return { you: (v[0] === '~' ? '~' : '') + (100 - Math.round(partyMemo.P.fromParty * 100)) + '%', size: size + (more ? ' or more' : '') };
   }
-  // the Party section's numbers (2026-12-11): your share against the even split, the part of your EXP from party kills, that part an
+  // the Party section's numbers (2026-12-11): the part of your EXP from your own kills, the part from party kills, that part an
   // hour, and Party power (live only). null when partyLine has nothing to say: solo, too few kills, or the switch off
   function partyOf(s, o) {
     const so = shareOf(s); if (!so) return null;
@@ -3075,14 +3099,14 @@ function mount(root, deps) {
       label: sgnK(pw.delta) + ' an hour ' + (pw.delta < 0 ? 'under' : 'over') + ' your usual here' }
       : { v: '·', label: keptMinutesHere(s).length ? 'Party power needs a few more minutes' : 'Party power needs a run here to compare' };
     const part = Math.round(f * 100) + '%', hr = v => o.expHr != null ? fmtK(o.expHr * v) + '/hr' : '·';
-    return { head: 'A party of ' + so.size, folded: 'Your share ' + so.you,
-      run: { head: pw ? power.v + ', ' + sgnK(pw.delta) + '/hr' : part + ' from party', tone: power.tone || '', rows: [['From the party', part + ' of your EXP', hr(f)], ['Your own kills', so.you + ', even split is ' + so.even, hr(1 - f)]] },
+    return { size: so.size, expHr: o.expHr, head: 'A party of ' + so.size, folded: 'Your own kills ' + so.you,
+      run: { head: pw ? power.v + ', ' + sgnK(pw.delta) + '/hr' : part + ' from party', tone: power.tone || '', rows: [['From the party', part + ' of your EXP', hr(f)], ['Your own kills', so.you + ' of your EXP', hr(1 - f)]] },
       nums: [
-      { v: so.you, label: 'Your share · an even split gives ' + so.even, tone: 'big' },
+      { v: so.you, label: 'Of your EXP comes from your own kills', tone: 'big' },
       { v: Math.round(f * 100) + '%', label: 'Of your EXP comes from party kills' },
       { v: o.expHr != null ? fmtK(o.expHr * f) : '·', label: 'From the party, EXP an hour' }, power] };
   }
-  function shareLine(s) { const o = shareOf(s); return o ? 'You ' + o.you + ' · even split ' + o.even : ''; }
+  function shareLine(s) { const o = shareOf(s); return o ? o.you + ' from your own kills' : ''; }
   // average EXP a minute solo against partied on this map, from this session and the sessions kept on this device
   function compareParty(s) {
     const map = mapOfNow(s), pools = { 1: [], more: {} };
@@ -3682,11 +3706,13 @@ function mount(root, deps) {
     const n = ++PR.n; clearTimeout(PR.t);
     PR.ans = null; PR.err = ''; PR.more = false; PR.at = Date.now();
     if (!PR.id) return;
-    const body = JSON.stringify({ id: PR.id, min: Object.fromEntries(picked()), history: !isGear(PR.id) });
+    const ask = { id: PR.id, min: Object.fromEntries(picked()), history: !isGear(PR.id) };
     const go = async () => {
       let ans = null, err = 'busy';
       try {
-        const r = await fetch(deps.fmUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body }), j = await r.json();
+        // signed in, the shared cap doesn't turn this player away (functions/api/fm.js)
+        const token = api.token ? await api.token().catch(() => null) : null;
+        const r = await fetch(deps.fmUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(token ? Object.assign({ token }, ask) : ask) }), j = await r.json();
         if (r.ok) ans = j; else if (j.slow) err = 'slow';
       } catch (e) { /* busy */ }
       if (n !== PR.n) return;

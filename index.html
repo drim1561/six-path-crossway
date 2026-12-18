@@ -2021,7 +2021,7 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip[data-layout="tile"][data-open="1"]:not([data-sec="run"], [data-sec="pq"]) .g-k-exp > :not(.g-el) { display: none !important; }
 .g-strip[data-layout="tile"] .g-ssec { contain: inline-size; padding: 0 1em .5em; border-top: 1px solid var(--g-line); }
 .g-strip[data-layout="tile"]:not([data-sec="run"][data-sub="now"]) .g-sec > .g-grid { display: none; }
-.g-strip[data-layout="tile"][data-sec="party"] .g-sparty, .g-strip[data-layout="tile"][data-sec="run"][data-sub="drops"] .g-sdrops,
+.g-strip[data-layout="tile"][data-sec="run"][data-sub="party"] .g-sparty, .g-strip[data-layout="tile"][data-sec="run"][data-sub="drops"] .g-sdrops,
 .g-strip[data-layout="tile"][data-sec="run"][data-sub="got"] .g-sloot, .g-strip[data-layout="tile"][data-sec="home"] .g-shome, .g-strip[data-layout="tile"][data-sec="prices"] .g-sprices,
 .g-strip[data-layout="tile"][data-sec="crates"] .g-scrates, .g-strip[data-layout="tile"][data-sec="recipes"] .g-srecipes,
 .g-strip[data-layout="tile"][data-sec="path"] .g-spath, .g-strip[data-layout="tile"][data-sec="pq"] .g-spq { display: block; }
@@ -2168,13 +2168,15 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-srow .g-kn { font-size: 1.125em; line-height: 1.2; white-space: nowrap; }
 /* By person (spec 2026-12-13-by-person): a light, the name as the game drew it, class and level, the slice. Not counted: the
    row dims and the light goes hollow (shape and brightness, not colour alone); not known yet: hollow at full strength */
-.g-strip .g-mem { display: grid; grid-template-columns: .5em 5em minmax(0, 1fr) auto; gap: .5em; align-items: center; min-height: 1.5em; padding: .15em 0; transition: opacity .25s; }
+.g-strip .g-mem { display: grid; grid-template-columns: .5em 4.4em minmax(0, 1fr) 2em 2.1em; gap: .35em; align-items: center; min-height: 1.5em; padding: .15em 0; transition: opacity .25s; }
 .g-strip .g-mem.out { opacity: .5; }
 .g-strip .g-wdot { width: .5em; height: .5em; border-radius: 50%; background: var(--lime); }
 .g-strip .g-mem.out .g-wdot, .g-strip .g-mem.unk .g-wdot { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); }
 .g-strip .g-wname { justify-self: start; max-width: 100%; object-fit: contain; object-position: left center; image-rendering: pixelated; }   /* its height: the name's own, a game px to 1/15 em (grind.js) */
 .g-strip .g-wcl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125em; color: var(--muted); }
-.g-strip .g-wsl { font-size: .875em; font-weight: 600; white-space: nowrap; }
+.g-strip .g-wsl { font-size: .875em; font-weight: 600; white-space: nowrap; text-align: right; }
+.g-strip .g-wneed { font-weight: 400; } .g-strip .g-wneed.heavy { font-weight: 600; color: var(--accent); }
+.g-strip .g-memh { margin-top: .4em; color: var(--muted); } .g-strip .g-memh > span { font-size: .8125em; text-align: right; } .g-strip .g-memh > span:first-child { grid-column: 1 / 4; text-align: left; }
 .g-strip .g-whint { margin: 0; padding: .25em 0 .1em; font-size: .8125em; color: var(--muted); }
 .g-strip .g-mobrow { display: flex; flex-wrap: wrap; gap: .3em; padding: .3em 0; }
 .g-strip .g-mchip { margin: 0; padding: .2em .6em; border: 1px solid var(--g-line); border-radius: var(--r-pill); background: none; color: var(--muted); font: 500 .75em/1.3 var(--font-body); cursor: pointer; }
@@ -2225,7 +2227,7 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-wide="1"]:not([data-pots="2"]) { --row: 3.05em; }
 .g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-wide="1"]:not([data-pots="2"]) .g-tiles { grid-area: exp; align-self: start; justify-self: end; padding: 2.4em 1em 0 0; }
 .g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-wide="1"]:not([data-pots="2"]):is(.g-noroom, :has(.g-pot:not(.none))) .g-spark:not([hidden]) { right: 9.15em; width: 5.75em; }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"] .g-subs { grid-area: subs; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: var(--hg) 1em; border: 1px solid var(--g-line); border-radius: var(--r-b); overflow: hidden; contain: inline-size; }
+.g-strip[data-layout="tile"][data-open="1"][data-sec="run"] .g-subs { grid-area: subs; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: var(--hg) 1em; border: 1px solid var(--g-line); border-radius: var(--r-b); overflow: hidden; contain: inline-size; }
 .g-strip .g-sub { margin: 0; padding: .45em .25em; border: 0; border-left: 1px solid var(--g-line); border-radius: 0; background: none; color: var(--muted); font: 400 .8125em/1.25 var(--font-body); text-align: center; cursor: pointer; }
 .g-strip .g-sub:first-child { border-left: 0; }
 .g-strip .g-sub:hover { background-color: var(--hover); color: var(--ink); }
@@ -2260,7 +2262,7 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-sharel svg { display: block; width: 100%; height: auto; overflow: visible; }
 .g-sharel path { fill: none; stroke: var(--exp); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 /* the party has its line in Run while the panel is open, so the one under EXP an hour and the little tab on the side are the closed panel's */
-.g-strip[data-layout="tile"][data-open="1"] :is(.g-party, .g-ptab) { display: none !important; }
+.g-strip[data-layout="tile"][data-open="1"] .g-party { display: none !important; }
 /* the last run: the map and how long up top, the Lemons with their words, EXP an hour, then rows: Mesos an hour, if you sold
    everything, and the way to the Run summary */
 .g-strip[data-layout="tile"] .g-body > .g-el { grid-area: el; justify-content: flex-start; padding: 0 1em .4em; text-align: left; }
@@ -2308,21 +2310,18 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-pspark path { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; opacity: .8; vector-effect: non-scaling-stroke; }
 .g-strip:is([data-layout="tile"], [data-layout="column"]) .g-party { grid-column: 1 / -1; justify-self: stretch; min-width: 0; white-space: normal; contain: inline-size; }
 /* what hangs off the Tile's right side, level with EXP an hour (the window is that much wider: grind.js gives the overlay side()): the Needs you
-   tab, then Party power's under it. g-sideleft (grind-overlay.js): at the screen's right edge they hang on the left. On the Bar there is no side.
+   tab (Party power has no tab since 2026-12-18, its numbers are in Run's Party). g-sideleft (grind-overlay.js): at the screen's right edge they hang on the left. On the Bar there is no side.
    (border longhands: the pop-out copies these rules by their text, and a shorthand with a var() and one side put back lost its color there) */
 .g-side { display: contents; }
 .g-strip[data-layout="tile"] .g-side { position: absolute; left: 100%; top: 2.75em; display: grid; gap: .5em; justify-items: start; }
-.g-strip[data-layout="tile"][data-open="0"].g-tabbed { --side: 8.25em; }
 body:not(.g-pip) .g-strip[data-layout="tile"]:has(.g-l3:not([hidden])) { --side: 11em; }
 .g-strip[data-layout="tile"]:not(.g-mini) { margin-right: var(--side, 0); }
 .g-strip[data-layout="tile"].g-sideleft:not(.g-mini) { margin-right: 0; margin-left: var(--side, 0); }
-.g-strip[data-layout="tile"].g-noside:not(.g-mini) { margin-right: 0; }
-.g-strip.g-noside .g-ptab { visibility: hidden; }
 .g-strip[data-layout="tile"].g-sideleft .g-side { left: auto; right: 100%; justify-items: end; }
 body.g-ov .g-strip[data-layout="tile"].g-sideleft .g-side { right: calc(100% - var(--g-fold, 0px)); }   /* it goes with the glass as the tab column folds */
-.g-strip[data-layout="tile"] :is(.g-l3, .g-ptab):not([hidden]) { box-sizing: border-box; display: grid; padding: .625em .75em; background-color: color-mix(in srgb, var(--glass) calc(var(--g-see, 1) * 100%), transparent);
+.g-strip[data-layout="tile"] .g-l3:not([hidden]) { box-sizing: border-box; display: grid; padding: .625em .75em; background-color: color-mix(in srgb, var(--glass) calc(var(--g-see, 1) * 100%), transparent);
   border-style: solid; border-color: var(--edge); border-width: 1px 1px 1px 0; border-top-right-radius: var(--r-win); border-bottom-right-radius: var(--r-win); }
-.g-strip[data-layout="tile"].g-sideleft :is(.g-l3, .g-ptab):not([hidden]) { border-width: 1px 0 1px 1px; border-top-left-radius: var(--r-win); border-bottom-left-radius: var(--r-win); border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.g-strip[data-layout="tile"].g-sideleft .g-l3:not([hidden]) { border-width: 1px 0 1px 1px; border-top-left-radius: var(--r-win); border-bottom-left-radius: var(--r-win); border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .g-strip[data-layout="tile"] .g-l3:not([hidden]) { --edge: var(--tone); width: 11em; gap: .3em; justify-items: start; font-size: 1em; animation: g-askout .25s ease-out; }
 .g-strip[data-layout="tile"] .g-l3 b { font-size: .9375em; }
 .g-strip[data-layout="tile"] .g-l3 :is(.g-why, button) { font-size: .8125em; } .g-strip[data-layout="tile"] .g-l3b button { font-size: .8125em; padding-inline: .5em; }
@@ -2330,7 +2329,6 @@ body.g-ov .g-strip[data-layout="tile"].g-sideleft .g-side { right: calc(100% - v
 /* the site's pop-out can't grow without a press in it (the panel would shrink to fit, to half its size): there the Needs you tab lies inside the
    panel, across its foot, over the last rows */
 body.g-pip .g-strip[data-layout="tile"] .g-side { display: contents; }
-body.g-pip .g-strip[data-layout="tile"] .g-ptab:not([hidden]) { position: absolute; left: 100%; top: 2.75em; }
 body.g-pip .g-strip[data-layout="tile"] .g-l3:not([hidden]) { --askout: 0; position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; width: auto; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2em .75em; padding: .625em 1em;
   background-color: var(--glass); border-width: 1px; border-top-left-radius: var(--r-win); border-top-right-radius: var(--r-win); border-bottom-left-radius: var(--r-win); border-bottom-right-radius: var(--r-win); }
 body.g-pip .g-strip[data-layout="tile"] .g-l3 b { flex: 1 1 100%; } body.g-pip .g-strip[data-layout="tile"] .g-l3 .g-why { flex: 1 1 7em; }
@@ -2338,19 +2336,9 @@ body.g-pip .g-strip[data-layout="tile"][data-open="0"]:has(.g-l3:not([hidden])) 
 @keyframes g-askout { from { transform: translateX(var(--askout, -1.5em)); opacity: 0; } }
 .g-sideleft { --askout: 1.5em; }
 @media (prefers-reduced-motion: reduce) { .g-strip[data-layout="tile"] .g-l3:not([hidden]) { animation: none; } }
-/* Party power (spec 2026-12-07-party-power): only in a party. Surging lime with a glow, slowing amber, steady quiet.
-   The Bar has one line under EXP an hour instead, nothing when steady */
-.g-ptab { display: none; --tone: var(--muted); --edge: var(--g-line); }
-.g-strip[data-layout="tile"] .g-ptab:not([hidden]) { width: 8.25em; gap: .125em; line-height: 1.25; }
-.g-ptab.surge { --tone: var(--lime); --edge: var(--lime); box-shadow: 0 0 1.375em color-mix(in srgb, var(--lime) 40%, transparent); }
-.g-ptab.slow { --tone: var(--accent); --edge: var(--accent); }
-.g-ptl { font-size: .75em; color: var(--muted); }
-.g-pts { display: flex; align-items: center; gap: .375em; font-size: .875em; font-weight: 600; color: var(--tone); }
-.g-pts > i { width: .6em; height: 2px; background: currentColor; flex: none; }
-.g-ptn { font-family: var(--font-num); font-weight: 700; color: var(--tone); }
-.g-ptab.steady .g-ptn { color: var(--ink); }
+/* the slim line in a party (2026-12-18): your share, then Party power's arrow and number lit when it surges or slows */
 .g-pline { display: none; }
-.g-pline.surge { color: var(--lime); } .g-pline.slow { color: var(--accent); }
+.g-pline .surge { color: var(--lime); } .g-pline .slow { color: var(--accent); }
 .g-strip[data-ended="1"][data-layout] .g-party { display: none; }
 .g-strip[data-layout="column"] .g-k.g-k-kills { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
 .g-strip[data-layout="column"] .g-k.g-k-kills > * { grid-column: 1; grid-row: auto; align-self: auto; }
@@ -2366,7 +2354,7 @@ body.g-pip .g-strip[data-layout="tile"][data-open="0"]:has(.g-l3:not([hidden])) 
 .g-strip[data-layout="bar"] :is(.g-top, .g-body, .g-four, .g-side, .g-kv, .g-el) { display: contents; }
 .g-strip[data-layout="bar"] .g-body > :not(.g-rate, .g-k-exp, .g-four, .g-tiles, .g-sumlink),
 .g-strip[data-layout="bar"] .g-four > :not(.g-k-lv, .g-k-profit),
-.g-strip[data-layout="bar"] :is(.g-elm, .g-eld, .g-elt, .g-chip, .g-us, .g-party, .g-ks, .g-ptab) { display: none; }
+.g-strip[data-layout="bar"] :is(.g-elm, .g-eld, .g-elt, .g-chip, .g-us, .g-party, .g-ks) { display: none; }
 .g-strip[data-layout="bar"] .g-lamp { order: 1; flex: none; width: auto; font-size: .8125em; }
 .g-strip[data-layout="bar"] .g-rate:not([hidden]) { order: 2; display: flex; padding: 0; }
 .g-strip[data-layout="bar"] .g-rl, .g-strip[data-layout="bar"] .g-rtitle { display: none; }
@@ -2379,7 +2367,7 @@ body.g-pip .g-strip[data-layout="tile"][data-open="0"]:has(.g-l3:not([hidden])) 
 .g-strip[data-layout="bar"] :is(.g-kh .g-kl, .g-k .g-kl) { font-family: var(--font-body); font-size: .8125em; font-weight: 400; color: var(--muted); }
 .g-strip[data-layout="bar"] .g-kh { order: 1; }
 .g-strip[data-layout="bar"] .g-pline:not([hidden]) { order: 2; display: inline-flex; align-items: center; gap: .2em; font-size: .8125em; font-weight: 600; }
-.g-strip[data-layout="bar"] .g-pline.surge { color: var(--lime); } .g-strip[data-layout="bar"] .g-pline.slow { color: var(--accent); }
+.g-strip[data-layout="bar"] .g-pline .surge { color: var(--lime); } .g-strip[data-layout="bar"] .g-pline .slow { color: var(--accent); }
 .g-strip[data-layout="bar"] .g-k-lv { order: 4; } .g-strip[data-layout="bar"] .g-k-profit { order: 5; }
 /* the bag's tab lights take the level's place, the ask (with its button) the level's and the mesos' */
 .g-strip[data-layout="bar"] .g-flip:not([hidden]) { order: 4; margin: 0; padding-left: .875em; border-left: var(--u) solid var(--g-line); font-size: .8125em; gap: .8em; }
@@ -3693,7 +3681,7 @@ const CONFIG = {
   fmUrl: 'https://sixpathcrossway.pages.dev/api/fm',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-18b',
+  version: '2026-12-18c',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

@@ -1263,7 +1263,7 @@ function splitKills(s) {
     if (k[2] == null) { out.push({ t: k[0], own: all, all }); continue; }
     const f = floors[k[6]]; if (f == null || k[4] < lows[k[6]]) continue;
     const r = bestPart(f, k[1], k[6].split('|')[2].split(',').filter(Boolean).map(Number), k[4] === lows[k[6]], k[3]);
-    if (r) out.push({ t: k[0], own: r.part * all, all });
+    if (r) out.push({ t: k[0], own: r.part * all, all, part: r.part, x: k[1] / (f + 0.2 * r.part) });   // x: the monster's whole EXP
   }
   const last = ev[ev.length - 1];
   return { kills: out, floor: last[2] != null ? floors[last[6]] : null, size: last[5] };
@@ -1363,6 +1363,32 @@ function countedNow(s, levels) {
   const L = levels && levels[0] > 0 ? levels[0] : s.level;
   return { sum, share: L > 0 ? L / sum : null, lights, slices: lights ? levels.map((l, i) => lights[i] ? l / sum : null) : null,
     stale: known && W.missT != null && W.lastT - W.missT >= WHO.staleMs };
+}
+
+// ---- Is the party worth it (2026-12-18), from the party kills of the last 10 minutes ----
+// Only your own lines are known, so your damage is (splitKills' part) and everybody else's only as one number. solo: your
+// damage alone at full EXP over what you got (1.2 is 20% more alone), as if you killed as fast without them. dmg: your part
+// of the damage. needs: for each other member counted, the part of the kills they have to bring so that you lose nothing by
+// their cut (0 to 1), and heavy when that is a quarter more than the others bring each on average. room: how much kills have to go up
+// for one more at your level to cost you nothing. null under 20 kills. levels and lights as countedNow's, or null
+const WORTH = { ms: 600000, kills: 20, heavy: 1.25 };
+function partyWorth(s, levels, lights) {
+  const S = splitKills(s), last = S.kills[S.kills.length - 1], f = S.floor;
+  if (!last || last.x == null || !(f > 0) || !(S.size > 1)) return null;
+  const ks = S.kills.filter(k => k.x != null && last.t - k.t <= WORTH.ms);
+  if (ks.length < WORTH.kills) return null;
+  let x = 0, own = 0, got = 0; for (const k of ks) { x += k.x; own += k.part * k.x; got += k.all; }
+  const d = own / x, L = levels ? levels[0] : 0, n = lights ? lights.filter(Boolean).length : S.size;
+  const now = (f + 0.2 * d) * (1 + tierOf(n) / 100), sum = L > 0 ? 0.8 * L / f : 0;
+  // the kills there have to be, over the kills there are, for the same EXP with m counted whose levels add up to t
+  const same = (m, t) => (now / (1 + tierOf(m) / 100) - 0.2 * d) / (0.8 * L / t);
+  const others = n > 2 ? (1 - d) / (n - 1) : null;
+  const needs = lights && L > 0 && n > 2 ? levels.map((l, i) => {
+    if (!i || !lights[i] || sum - l < L) return null;
+    const part = Math.max(0, Math.min(1, 1 - same(n - 1, sum - l)));
+    return { part, heavy: part > others * WORTH.heavy };
+  }) : null;
+  return { solo: own / got, dmg: d, n, even: 1 / n, others, needs, room: L > 0 && n < 6 ? Math.max(0, same(n + 1, sum + L) - 1) : null, kills: ks.length };
 }
 
 // ---- buff lines: the buff row in the game's top right corner (MapleScreen.readBuffs), for the mushroom ----
@@ -2268,5 +2294,5 @@ function pqPace(K) {
   return { fins: K.fins, ...avg, perHr: K.paceN && K.finT > K.paceT ? K.paceN / ((K.finT - K.paceT) / 3600000) : null,
     expHr: ms >= 300000 ? exp / (ms / 3600000) : null, expPer: K.fins ? (K.done || K.expAt == null ? exp : K.expAt) / K.fins : null };
 }
-window.GrindSession = { CFG, lootByMap, spotsOf, linesDead, linesQuiet, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
+window.GrindSession = { CFG, partyWorth, lootByMap, spotsOf, linesDead, linesQuiet, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
 })();
