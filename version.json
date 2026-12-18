@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-18c",
-  "note": "The Party tab now sits beside Now in Run, shows your part of the kills sooner and tells you if solo would be faster",
+  "version": "2026-12-18d",
+  "note": "Price lookups work again when you're signed in",
   "past": [
+    {
+      "version": "2026-12-18c",
+      "note": "The Party tab now sits beside Now in Run, shows your part of the kills sooner and tells you if solo would be faster"
+    },
     {
       "version": "2026-12-18b",
       "note": "Pop-out: the Party tab waits for a press instead of shrinking the text"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-17g",
       "note": "New run button on Grind: save this run and start fresh at your next kill"
-    },
-    {
-      "version": "2026-12-17f",
-      "note": "Mesos and loot count when the game plays in a small window, and a death after your last kill no longer sinks the run"
     }
   ]
 }

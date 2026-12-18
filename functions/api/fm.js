@@ -3,14 +3,14 @@
 // nowhere else, never into an answer or a log line. Design: docs/superpowers/specs/2026-12-17-fm-price-check-design.md.
 //
 // The page posts JSON { id, min: { watk: 8 }, history: true }: a game item id, up to three stats with the least you want of each, and
-// whether it wants the 14 day line. The answer is { unknown, usual, common, cheapest, listed, sellers, full, sold, shops, found, past, line } or { error, slow }.
-import { allowed, cors, takeTurn } from './report.js';
+// whether it wants the 14 day line, and optionally the player's sign in token. The answer is { unknown, usual, common, cheapest, listed, sellers, full, sold, shops, found, past, line } or { error, slow }.
+import { allowed, cors, takeTurn, whoIs } from './report.js';
 
 const API = 'https://henefm.com/api/v2/items/';
 const STATS = ['watk', 'matk', 'wdef', 'mdef', 'str', 'dex', 'int', 'luk', 'crit_rate', 'crit_damage', 'attack_power', 'acc', 'avoid', 'speed', 'jump', 'hp', 'mp', 'upgrade_slots'];
 const MIN = 60000, ASKED = 100, SHOWN = 20;
 // HeneFM gives all our players together 60 requests a minute, and 10 of those for history. A lookup is two at most
-export const CAPS = { mine: 10, all: 25, history: 8, wait: 6000 };
+export const CAPS = { mine: 10, all: 25, history: 8, user: 10, acct: 4, wait: 6000 };
 export const LIMITS = new Map();
 const SAY = { origin: 'Prices only go to the site.', bad: "That isn't an item.", slow: 'Too many lookups. Give it a minute.', busy: "HeneFM isn't answering.", notSetUp: "Prices aren't set up yet." };
 const answer = (status, body, origin) => Response.json(body, { status, headers: origin ? cors(origin) : {} });
@@ -26,7 +26,7 @@ export async function handleFm(request, env, deps = {}) {
   if (!key) return say(500, SAY.notSetUp);
 
   let body;
-  try { body = JSON.parse((await request.text()).slice(0, 1000)); } catch (e) { return say(400, SAY.bad); }
+  try { body = JSON.parse((await request.text()).slice(0, 6000)); } catch (e) { return say(400, SAY.bad); }
   const id = body && body.id, min = (body && body.min) || {};
   if (!whole(id, 99999999) || typeof min !== 'object' || Array.isArray(min)) return say(400, SAY.bad);
   const want = Object.entries(min).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -57,7 +57,13 @@ export async function handleFm(request, env, deps = {}) {
   const over = async (who, name, cap) => (await takeTurn(env, limits, who, t, name, 0, cap, MIN)).over;
   if (!price || !list) {
     if (await over(ip, 'fm', CAPS.mine)) return say(429, SAY.slow, { slow: true });
-    if (await over('everyone', 'fmall', CAPS.all)) return say(503, SAY.busy);
+    // a signed in player has a bucket of their own, so strangers can't use up the shared one and lock real players out
+    if (await over('everyone', 'fmall', CAPS.all)) {
+      // signed in players have a small cap of their own, checked after the token so a bad one uses none of it
+      const me = typeof body.token === 'string' && body.token.length <= 5000 ? await whoIs(body.token, fetchFn) : null;
+      // the account's own turns first, so one account can't use up the ceiling for all signed in players
+      if (!me || await over('acct:' + (me.discordId || me.name), 'fmuser', CAPS.acct) || await over('everyone', 'fmuserall', CAPS.user)) return say(503, SAY.busy);
+    }
   }
   [price, list] = await Promise.all([price || ask(pricePath, 60), list || ask(shopPath, 60)]);
   if (!price || !list) return say(502, SAY.busy);
