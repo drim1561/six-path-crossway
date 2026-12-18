@@ -159,13 +159,17 @@ function create(o) {
     }
     if (reached(pipWin, want)) { unmet = null; onWay = null; }
     else if (!same(onWay, want) && !same(unmet, want)) sizeTo(...want);
+    const short = !o.app && !!unmet && !same(onWay, unmet);
+    // the site, waiting for a press with no room for what hangs off the side (a party that started after the pop-out opened): it stays out of
+    // sight until the press widens the window, rather than shrinking the text
+    strip.classList.toggle('g-noside', short && side() > 0 && pipWin.innerWidth < unmet[0] - 2);
     if (unmet && !same(onWay, unmet)) squeeze();
   }
   // the site's pop-out short of its size (waiting for a press, or dragged smaller): the panel takes a smaller font until it
   // fits what the window has across (its longest lines, the hide() parts left out) and down, rather than being cut off
   function squeeze() {
     if (o.thin && unmet && pipWin.innerWidth < unmet[0] - 2) o.thin();
-    const W = pipWin.innerWidth - side(), H = pipWin.innerHeight - room - (under() ? setEl.offsetHeight : 0);
+    const W = pipWin.innerWidth - (strip.classList.contains('g-noside') ? 0 : side()), H = pipWin.innerHeight - room - (under() ? setEl.offsetHeight : 0);
     const out = (o.hide ? o.hide() : []).filter(Boolean), was = out.map(e => e.hidden);
     const across = () => {
       strip.style.width = 'max-content'; out.forEach(e => { e.hidden = true; });

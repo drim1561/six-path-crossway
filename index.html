@@ -2316,6 +2316,8 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 body:not(.g-pip) .g-strip[data-layout="tile"]:has(.g-l3:not([hidden])) { --side: 11em; }
 .g-strip[data-layout="tile"]:not(.g-mini) { margin-right: var(--side, 0); }
 .g-strip[data-layout="tile"].g-sideleft:not(.g-mini) { margin-right: 0; margin-left: var(--side, 0); }
+.g-strip[data-layout="tile"].g-noside:not(.g-mini) { margin-right: 0; }
+.g-strip.g-noside .g-ptab { visibility: hidden; }
 .g-strip[data-layout="tile"].g-sideleft .g-side { left: auto; right: 100%; justify-items: end; }
 body.g-ov .g-strip[data-layout="tile"].g-sideleft .g-side { right: calc(100% - var(--g-fold, 0px)); }   /* it goes with the glass as the tab column folds */
 .g-strip[data-layout="tile"] :is(.g-l3, .g-ptab):not([hidden]) { box-sizing: border-box; display: grid; padding: .625em .75em; background-color: color-mix(in srgb, var(--glass) calc(var(--g-see, 1) * 100%), transparent);
@@ -3691,7 +3693,7 @@ const CONFIG = {
   fmUrl: 'https://sixpathcrossway.pages.dev/api/fm',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-18a',
+  version: '2026-12-18b',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

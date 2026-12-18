@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-18a",
-  "note": "The overlay uses less CPU while you grind",
+  "version": "2026-12-18b",
+  "note": "Pop-out: the Party tab waits for a press instead of shrinking the text",
   "past": [
+    {
+      "version": "2026-12-18a",
+      "note": "The overlay uses less CPU while you grind"
+    },
     {
       "version": "2026-12-17m",
       "note": "Picking up a stack counts the whole stack, not 1"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-17e",
       "note": "Your saved runs load once, so the page uses far less data while you grind"
-    },
-    {
-      "version": "2026-12-17d",
-      "note": "Picked up can show all your runs by map, and where each item came from"
     }
   ]
 }
