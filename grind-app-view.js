@@ -71,6 +71,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
   const total = el('small', { id: 'ga-total' }), sold = el('small', { id: 'ga-sold', hidden: '' });
   const drops = pane('ga-drops', 'Drops here', dropsSmall);
   if (parts.cls) dropsSmall.before(parts.cls);
+  if (parts.dropAsk) drops.body.before(parts.dropAsk);   // what the shared drop rates take from a run, until Got it
   // Drops here folds to one row under What you picked up (2026-12-11): folded the first time, kept on the device. Folded, the row
   // says the monster, how many of its drops were seen and shows its three priciest drops, and What you picked up has the width
   let dropsOpen = kept('grind.dropsOpen') === '1';
@@ -119,8 +120,11 @@ function build({ el, parts, more, K, pic, mobPic }) {
 
   // a monster's drops as a clean table (GrindNow.table, 2026-12-11): the bare picture, the short name with its For you tag, then Got
   // this run (lime once picked up, a dim 0 before), and NPC and FM for one (FM links to Cozy)
-  const dropTable = rows => N.table({ el, fmtK: K }, ['Got', 'NPC', 'FM'], rows.map(r => ({ id: r.id, src: pic(r.id), name: r.short, got: r.n, npc: r.npcEach,
-    fm: r.cozy ? r.price : null, cozy: r.cozy, tag: r.you ? el('span', { class: 'k-tag y' }, 'For you') : null, sub: r.about })));
+  let dropOpen = null;   // an item opened to its rate map by map: { mob, id }
+  const goDrop = (item, to) => { dropOpen = item; if (last) drawDrops(last); drops.body.scrollTop = 0; const b = drops.body.querySelector(to); if (b) b.focus({ preventScroll: true }); };
+  const dropTable = (mob, rows, X) => N.table({ el, fmtK: K }, X ? ['Got', 'Rate', 'NPC', 'FM'] : ['Got', 'NPC', 'FM'], rows.map(r => ({ id: r.id, src: pic(r.id), name: r.short, got: r.n, npc: r.npcEach,
+    rate: X && X.cell(mob, r.id), open: X ? () => goDrop({ mob, id: r.id }, '.dr-back') : null,
+    fm: r.cozy || r.fm ? r.price : null, cozy: r.cozy, tag: r.fresh ? el('span', { class: 'k-tag dr-new' }, 'new') : r.you ? el('span', { class: 'k-tag y' }, 'For you') : null, sub: r.about })));
   // a monster's picture: the first frame of its walking sheet, shrunk to fit its box
   const spriteOf = id => (mobPic && mobPic(id)) || null;
   const face = m => {
@@ -145,24 +149,27 @@ function build({ el, parts, more, K, pic, mobPic }) {
   function drawDrops(x) {
     const mobs = x.mobs || [], caught = x.log && x.log.rows ? new Map(x.log.rows.map(r => [r.id, r.count])) : null;
     const L = x.D ? N.dropList(mobs.map(m => m.id), x.D, x.cls, x.level, caught) : null;
-    if (!changed('drops', mobs, L, x.D && x.D.date, mobs.map(m => !!spriteOf(m.id)))) return L;
+    const X = x.rates || null;
+    if (dropOpen && !(X && mobs.some(m => m.id === dropOpen.mob))) dropOpen = null;
+    if (!changed('drops', dropOpen, X && X.key, mobs, L, x.D && x.D.date, mobs.map(m => !!spriteOf(m.id)))) return L;
+    if (dropOpen) { const { mob, id } = dropOpen; drops.body.replaceChildren(X.view(mob, id, () => goDrop(null, '.ga-group:not([hidden]) [data-item="' + id + '"] button'))); return L; }
     const top = drops.body.scrollTop;
     peeks.clear();
     // with more than one monster here, all of them are named at the top, so the second one isn't hidden under the first's drops
     drops.body.replaceChildren(...(mobs.length > 1 ? [el('div', { class: 'ga-mobrow' }, ...mobs.map(m => el('button', { type: 'button', class: 'ga-mchip', 'data-mob': m.id, onclick: () => pickMob(m.id, true) }, face(m), el('span', {}, m.name))))] : []),
       ...(L && !L.any && mobs.length ? [el('p', { class: 'g-nline ga-none' }, 'No drops logged for these monsters yet.')] : []),
-      ...mobs.map((m, i) => { const g = L && L.groups[i], rows = g ? g.rows : [];
+      ...mobs.map((m, i) => { const g = L && L.groups[i], rows = g ? g.rows.concat(X ? X.extra(m.id, caught) : []) : [];
         // while the pickup lines count, how many of its drops this run has picked up (2026-12-01: what it still owes you)
         const seen = caught && rows.length ? el('p', { class: 'g-nline ga-seen' }, rows.filter(r => r.n > 0).length + ' of ' + rows.length + ' drops seen') : null;
         const best = [...rows].sort((a, b) => (b.price || 0) - (a.price || 0)).slice(0, 3).map(r => pic(r.id)).filter(Boolean);
         peeks.set(String(m.id), [el('span', {}, m.name + ' · ' + (seen ? seen.textContent.replace(/ drops seen$/, ' seen') : rows.length + ' drops')),
           ...best.map(src => el('img', { src, alt: '' })), rows.length > 3 ? el('span', {}, '+' + (rows.length - 3)) : null].filter(Boolean));
-        return el('div', { class: 'ga-group', 'data-mob': m.id }, headOf(m), seen, rows.length ? dropTable(rows) : L && L.any ? el('p', { class: 'g-nline' }, 'No drops logged for this one yet.') : null); }));
+        return el('div', { class: 'ga-group', 'data-mob': m.id }, headOf(m), seen, rows.length ? dropTable(m.id, rows, X) : L && L.any ? el('p', { class: 'g-nline' }, 'No drops logged for this one yet.') : null, X && rows.length ? el('p', { class: 'g-nline dr-foot' }, X.foot(m.id)) : null); }));
     pickMob(mobs.some(m => m.id === mobSel) ? mobSel : mobs.length ? mobs[0].id : null);
     drops.body.scrollTop = top;
     dropsSmall.textContent = mobs.length > 1 ? mobs.length + ' monsters' : '';
     const date = x.D && new Date(x.D.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    credit.replaceChildren(...(L && L.any ? [el('p', { class: 'g-note' }, 'Seen dropping here, no drop rates yet.' + (L.anyCozy ? ' Prices from ' : ''),
+    credit.replaceChildren(...(L && L.any ? [el('p', { class: 'g-note' }, (L.anyCozy ? 'Prices from ' : 'No FM prices here yet.'),
       L.anyCozy ? [el('a', { href: 'https://cozy.markets/', target: '_blank', rel: 'noopener' }, 'Cozy Markets'), ', ' + date + '.' + (L.anyGearCozy ? ' Gear varies by stats.' : '')] : null)] : []));
     return L;
   }
@@ -269,7 +276,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
   // and again whenever something around it changes size (a line that comes up, the foot wrapping): the window's own new height
   // measures the same, so this settles at once
   if (window.ResizeObserver) new ResizeObserver(() => fit()).observe(document.body);
-  return { el: win, update, live, open, opened: () => openKey, fit };
+  return { el: win, update, live, open, dropsShow: () => dropsOpen && drops.body.getClientRects().length > 0, opened: () => openKey, fit };
 }
 
 window.GrindAppView = { build };

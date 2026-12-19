@@ -820,6 +820,30 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #ga-win .ga-ph { flex: none; display: flex; align-items: baseline; gap: var(--gap); padding: 10px 14px; border-bottom: 1px solid var(--div); }
 #ga-win .ga-ph h3 { margin: 0; font: 400 var(--fs-md) var(--font-title); color: var(--ink); }
 #ga-win .ga-ph small { margin-left: auto; color: var(--muted); font: 600 var(--fs-sm) var(--font-num); font-variant-numeric: tabular-nums; }
+/* the shared drop rates (2026-12-18): the notice over Drops here, the Rate column's new drops, and an item opened to its rate map by map */
+.dr-ask { display: grid; gap: .5em; padding: .6em 0; font: 400 var(--fs-xs)/1.35 var(--font-body); color: var(--ink); }
+.dr-ask[hidden], #ga-win #ga-drops.shut .dr-ask { display: none; }
+.dr-ask p { margin: 0; }
+.dr-ask div { display: flex; flex-wrap: wrap; gap: 8px; }
+#ga-win .dr-ask { flex: none; padding: 10px 14px; border-bottom: 1px solid var(--div); }
+.k-tag.dr-new { color: var(--lime); }
+.ga-t > .ga-tr > .ga-fm a { position: relative; z-index: 1; }   /* over the row's own press */
+#ga-win .ga-t > .ga-tr:has(.g-open) { position: relative; }
+#ga-win .ga-t .g-open { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+#ga-win .ga-t .g-open::after { content: ''; position: absolute; inset: 0; }
+#ga-win .ga-t > .ga-tr:has(.g-open):hover { background-color: var(--hover); }
+.dr-view { display: grid; gap: .5em; padding: .3em 0; font: 400 var(--fs-xs)/1.35 var(--font-body); color: var(--muted); }
+#ga-win .dr-view { padding: 10px 14px; }
+.dr-view p, .dr-view h3 { margin: 0; font: inherit; }
+.dr-back { justify-self: start; margin: 0; padding: 0; border: 0; background: none; color: var(--num-big); font: inherit; cursor: pointer; }
+.dr-back:hover { text-decoration: underline; }
+.dr-head { display: flex; align-items: center; gap: .5em; }
+.dr-head img { max-width: 24px; max-height: 24px; image-rendering: pixelated; }
+.dr-head b { flex: 1; min-width: 0; color: var(--ink); font-weight: 600; }
+.dr-view > b.dr-big { color: var(--num-big); font: 600 calc(var(--fs-tag) * 2)/1.1 var(--font-num); }   /* no font-variant after it: the pop-out copies rules as text, which drops a font shorthand with a var and a longhand after it */
+.dr-row { display: flex; justify-content: space-between; align-items: center; gap: .75em; padding-top: .4em; border-top: 1px solid var(--div); color: var(--ink); }
+.dr-row small { display: block; font-size: var(--fs-mini); color: var(--muted); }
+.dr-row b { font: 600 var(--fs-xs)/1.2 var(--font-num); white-space: nowrap; }
 /* a fold head (2026-12-11, Party and Drops here): the title is the button, its arrow lime, remembered on the device */
 #ga-win .ga-fold { display: inline-flex; align-items: baseline; gap: 8px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 #ga-win .ga-fold::before { content: '▾'; color: var(--lime); }
@@ -2200,6 +2224,8 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .ga-t .ga-pic { width: 1.5em; height: 1.5em; }
 .g-strip .ga-t .ga-pic img { max-width: 100%; max-height: 100%; }
 .g-strip .ga-t > .ga-tr > .ga-c { font: 600 1em/1.25 var(--font-num); }
+.g-strip .ga-t > .ga-tr > .ga-rate { max-width: 4.6em; white-space: normal; }   /* under 1 in 8,300 takes two lines, so the name keeps its room */
+.g-strip .ga-t:has(.ga-rate) { grid-template-columns: minmax(0, 1fr) repeat(var(--cols), auto); }
 .g-strip .ga-t .k-tag { margin-left: .4em; padding: 0 .4em; font-size: .8em; line-height: 1.5; }
 .g-strip .g-sfoot { display: flex; justify-content: space-between; align-items: baseline; gap: .5em; padding: .45em 0 0; border-top: 1px solid var(--g-line); font-size: .8125em; color: var(--muted); }
 .g-strip .g-smore { margin: 0; padding: 0; border: 0; background: none; color: var(--num-big); font: inherit; cursor: pointer; }
@@ -3681,7 +3707,7 @@ const CONFIG = {
   fmUrl: 'https://sixpathcrossway.pages.dev/api/fm',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-18i',
+  version: '2026-12-18j',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4094,6 +4120,14 @@ function makeSupabaseApi(cfg) {
     async savePq(rows) { check(await sb.from('pq_log').upsert(rows, { onConflict: 'id', ignoreDuplicates: true })); },
     async listPq() {
       const { data, error } = await sb.from('pq_log').select('id,kind,pq,box,at,exp,read,potion,items').order('at', { ascending: false }).limit(1000);
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    // the shared drop rates (supabase/drop-log.sql): a finished run's kills and pickups on one map, yours taken back out, and everyone's added up
+    async saveDrops(row) { check(await sb.from('drop_log').upsert(row, { onConflict: 'id', ignoreDuplicates: true })); },
+    async removeDrops() { check(await sb.from('drop_log').delete().not('id', 'is', null)); },   // your own only, by the table's rules
+    async dropTotals() {
+      const { data, error } = await sb.rpc('drop_totals');
       if (error) throw new Error(error.message);
       return data;
     },
@@ -5148,7 +5182,7 @@ function loadGrind() {
   let chatSwitch = false; try { chatSwitch = localStorage.getItem('bt.chat') === 'on'; } catch (e) { /* private mode */ }
   const CHAT_ON = !!APP && (window.BT_CHAT === true || chatSwitch);
   const chatJs = () => CHAT_ON ? Promise.all(['chat-models.js', 'chat-ocr.js', 'chat-read.js', 'chat-translate.js', 'chat-strip.js'].map(script)).catch(() => { delete window.ChatStrip; }) : null;   // a chat file that won't load leaves Grind without Chat
-  const scripts = loadReaderJs().then(() => Promise.all([script('screen.js'), script('grind-session.js'), script('grind-overlay.js'), script('grind-settings.js'), script('grind-now.js'), script('grind-app-view.js'), script('grind-card.js'), script('grind-alltime.js'), chatJs()])).then(() => script('grind.js'));
+  const scripts = loadReaderJs().then(() => Promise.all([script('screen.js'), script('grind-session.js'), script('grind-overlay.js'), script('grind-settings.js'), script('grind-now.js'), script('drop-rates.js'), script('grind-app-view.js'), script('grind-card.js'), script('grind-alltime.js'), chatJs()])).then(() => script('grind.js'));
   // pickup lines (the live loot log from the game's pickup strip): on unless window.BT_PICKUPS is false
   const PICKUPS_ON = window.BT_PICKUPS !== false;
   const pickups = PICKUPS_ON ? Promise.all([script('pickup-lines.js'), json('pickup-templates.json')]).then(([, tpl]) => window.PickupLines.setTemplates(tpl)) : Promise.resolve();

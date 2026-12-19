@@ -180,12 +180,13 @@ function findItems(words, items, mobs, level) {
 
 // The clean tables of Drops here and What you picked up (2026-12-11, Rimmah: just the item picture, rows not so big): a head row,
 // then a row per item, the bare picture and the name (its tag, a quiet line under it), then right aligned number columns.
-// cols names them from 'Got', 'NPC', 'FM', 'Worth'; NPC and FM are for one, Worth is the lot. rows = [{ id, src, name, tag, sub, got,
+// cols names them from 'Got', 'Rate' (rate { text, dim }, drop-rates.js), 'NPC', 'FM', 'Worth'; NPC and FM are for one, Worth is the lot. rows = [{ id, src, name, tag, sub, got,
 // npc, fm, cozy, worth, blank }]: a missing price says none, an FM price with a cozy id links to Cozy, a blank row (lines it
 // couldn't name) has only its count. h = { el, fmtK }. Rows keep k-row, so they share the kit's dashed line
 function table(h, cols, rows) {
   const K = h.fmtK, c = (cls, ...v) => h.el('span', { class: 'ga-c' + (cls ? ' ' + cls : ''), role: 'cell' }, ...v);
   const cell = (k, r) => r.blank && k !== 'Got' ? c('') : k === 'Got' ? c('ga-q' + (r.got > 0 ? '' : ' z'), fmt(r.got || 0))
+    : k === 'Rate' ? c('ga-rate' + (!r.rate || r.rate.dim ? ' z' : ''), r.rate ? r.rate.text : '·')
     : k === 'NPC' ? (r.npc ? c('', K(r.npc)) : c('z', 'none'))
     : k === 'FM' ? (!r.fm ? c('z', 'none') : c('ga-fm', r.cozy ? h.el('a', { href: COZY + r.cozy, target: '_blank', rel: 'noopener', 'aria-label': r.name + ' on Cozy Markets, ' + K(r.fm) }, K(r.fm)) : K(r.fm)))
     : c('', r.worth ? K(r.worth) : '');

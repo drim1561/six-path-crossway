@@ -1500,6 +1500,7 @@ function takePq(s, t, pq) {
 function pause(s, t) {
   if (s.lastValidT != null) s.pausedMs = (s.pausedMs || 0) + (t - s.lastValidT);
   s.last = null; s.pend = null;
+  if (s.tally) { s.tally.at = lineCount(s); s.tally.last = null; }   // kills out of sight: what was picked up meanwhile doesn't count for the drop rates
   for (const sl of Object.values(s.slots)) sl.paused = true;
 }
 function add(s, r) {
@@ -1541,6 +1542,7 @@ function add(s, r) {
     if (e.ok) {
       if (s.lastValidT != null && s.firstKillT != null) { const dt = t - s.lastValidT; if (dt > 0 && dt <= CFG.maxGapMs) s.activeMs += dt; }
       s.lastValidT = t;
+      const started = s.firstKillT;
       // the EXP clock: a kill (a death isn't one) adds the active time since the kill before, when that is 45 seconds or
       // less. A longer stretch is idle and left out whole, and its kill's EXP, like the first kill's, came with no time
       // freeLast is what the latest gain added to that share: when the next reads take a misread back (EXP down, no
@@ -1554,6 +1556,8 @@ function add(s, r) {
           if (gap <= CFG.idleMs) { s.grindMs += gap; creditGrind(s, t, gap); s.freeLast = 0; } else s.expFree += (s.freeLast = Math.max(0, e.dExp));
         }
         s.expTo = s.activeMs; s.lastKillT = t; s.late = []; { const tw = townIn(s); if (tw.open != null) { tw.ms += Math.max(0, s.activeMs - tw.open); tw.trips++; tw.open = null; } } }
+      if (started == null && s.firstKillT != null) s.tally = null;   // the session begins at this kill
+      takeTally(s, t, r, e);
       if (e.dExp) { b.exp += e.dExp; b.pct += e.dPct; b.idle = false; }
       if (e.dExp > 0) { creditMap(s, e.dExp); const h = hereOf(s); if (h !== NO_MAP) b.map = +h; }   // the minute keeps where its EXP came from
       if (e.dExp > 0 && r.here != null && !(s.used || (s.used = [])).includes(String(r.here))) s.used.push(String(r.here));
@@ -1585,6 +1589,79 @@ function add(s, r) {
   s.tLast = Math.max(s.tLast, t);
   keepTrail(s, t);
   return s;
+}
+
+/* ---------- for the shared drop rates (spec 2026-12-18-community-drop-rates-design.md) ----------
+   Kills come from the EXP bar, not the EXP lines: solo, the line reader misses most of those (3 of 34 on a pale map), while the bar
+   takes every kill. A step of the bar is the EXP of the kills in it, so it is split into the map's monsters, and counts only when
+   one mix makes it. r.mobs is [[monster, EXP]...] of the map the minimap shows now, null when nothing may count (Count my loot
+   off, no map read, frames too slow for the lines). s.tally is live only and plain JSON: at is how many of s.pick.ev's lines are
+   settled (a run already going when its tally begins keeps its older lines out, their kills weren't counted), last the latest step (a misread taken back undoes it), and each map keeps its kills and the stretches of lines ([from, to)) */
+const TALLY = { most: 8, alt: 20, kills: 50, maxKills: 20000, items: 60, each: 4, badExp: 0.05, noName: 0.1, ones: 0.05, pairs: 40 };
+const lineCount = s => ((s.pick && s.pick.ev) || []).length;
+// { monster: kills } when one mix alone makes the step, else null. most is the biggest mix believed, alt how big another mix may be and
+// still put it in doubt. Monsters with the same EXP are the first of them
+function splitStep(step, mobs) {
+  const first = new Map();
+  for (const [id, exp] of mobs) if (exp > 0 && !first.has(exp)) first.set(exp, id);
+  const xs = [...first.keys()].sort((a, b) => b - a), c = [], found = [];
+  (function go(i, left, n) {
+    if (found.length > 1) return;
+    if (!left) { found.push(c.slice(0, i)); return; }
+    if (i === xs.length || !n || (i === xs.length - 1 && left % xs[i])) return;
+    for (let k = Math.min(n, Math.floor(left / xs[i])); k >= 0; k--) { c[i] = k; go(i + 1, left - k * xs[i], n - k); }
+  })(0, step, TALLY.alt);
+  if (found.length !== 1 || found[0].reduce((a, k) => a + k, 0) > TALLY.most) return null;
+  const out = {};
+  found[0].forEach((k, i) => { if (k) out[first.get(xs[i])] = k; });
+  return out;
+}
+function takeTally(s, t, r, e) {
+  const T = s.tally || (s.tally = { at: lineCount(s), maps: {}, last: null }), from = T.at, to = T.at = lineCount(s);
+  const party = s.kills && s.kills.lastBonusT != null && t - s.kills.lastBonusT <= KILL.soloMs;
+  if (!r.mobs || !r.mobs.length || r.here == null || r.est || party) { T.last = null; return; }
+  const M = T.maps[r.here] || (T.maps[r.here] = { kills: {}, exp: 0, bad: 0, steps: 0, ones: 0, pairs: 0, lines: [], dead: false });
+  if (linesDead(s)) M.dead = true;
+  const end = M.lines[M.lines.length - 1];
+  if (to > from) { if (end && end[1] === from) end[1] = to; else M.lines.push([from, to]); }
+  if (e.died) T.last = null;
+  if (!e.dExp || e.died) return;
+  // by: 1 counts the step, -1 takes it back
+  const book = (step, by) => {
+    const c = splitStep(step, r.mobs), n = c ? Object.values(c).reduce((a, k) => a + k, 0) : 0;
+    M.exp += by * step;
+    if (!c) { M.bad += by * step; return; }
+    M.steps += by; if (n === 1) M.ones += by;
+    if (by > 0 && (M.pairs = n === 1 ? 0 : M.pairs + 1) >= TALLY.pairs) M.dead = true;   // this long with never one kill alone: double EXP began mid run
+    for (const id in c) M.kills[id] = (M.kills[id] || 0) + by * c[id];
+  };
+  let step = e.dExp;
+  if (step < 0) {
+    if (!T.last || T.last.map !== r.here || T.last.exp + step < 0) { M.bad -= step; T.last = null; return; }
+    book(T.last.exp, -1); step += T.last.exp;
+  }
+  if (step > 0) book(step, 1);
+  T.last = { map: r.here, exp: step };
+}
+// the rows a finished run sends, one a map: { day, map, ver, kills: { monster: kills }, items: { item: pickup lines } }. A map is left out
+// when it can't be trusted: too few kills, EXP that fits no mix, no step of one kill (an event that doubles EXP reads as pairs),
+// lines gone dead or too many without a name, or more than drop-log.sql takes
+function dropRows(s, ver) {
+  const out = [], ev = (s.pick && s.pick.ev) || [], boxed = s.tally ? boxedLines(s) : null;
+  for (const [map, M] of Object.entries((s.tally && s.tally.maps) || {})) {
+    const kills = {}, items = {};
+    let n = 0, lines = 0, named = 0;
+    for (const id in M.kills) if (M.kills[id] > 0) { kills[id] = M.kills[id]; n += M.kills[id]; }
+    for (const [a, b] of M.lines) for (let i = a; i < b; i++) {
+      if (boxed.has(i)) continue;
+      lines++;
+      if (typeof ev[i][1] === 'number') { named++; items[ev[i][1]] = (items[ev[i][1]] || 0) + 1; }
+    }
+    if (n < TALLY.kills || n > TALLY.maxKills || M.dead || M.bad > M.exp * TALLY.badExp || M.ones < M.steps * TALLY.ones) continue;
+    if (lines - named > lines * TALLY.noName || named > n * TALLY.each || Object.keys(items).length > TALLY.items) continue;
+    out.push({ day: new Date(s.t0).toISOString().slice(0, 10), map: +map, ver, kills, items });
+  }
+  return out;
 }
 
 /* ---------- numbers ---------- */
@@ -2294,5 +2371,5 @@ function pqPace(K) {
   return { fins: K.fins, ...avg, perHr: K.paceN && K.finT > K.paceT ? K.paceN / ((K.finT - K.paceT) / 3600000) : null,
     expHr: ms >= 300000 ? exp / (ms / 3600000) : null, expPer: K.fins ? (K.done || K.expAt == null ? exp : K.expAt) / K.fins : null };
 }
-window.GrindSession = { CFG, partyWorth, lootByMap, spotsOf, linesDead, linesQuiet, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
+window.GrindSession = { CFG, splitStep, dropRows, partyWorth, lootByMap, spotsOf, linesDead, linesQuiet, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
 })();

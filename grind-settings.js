@@ -6,7 +6,7 @@
 // window.GrindSettings = { build(o), picture(layout), updateLine(r) } -> build: { el, update({ layout, loot, byPerson, user, see, scale, onTop, pass }) };
 //   picture: the little SVG of a layout (⇆ Layout's row on the panel uses them too)
 //   updateLine: the app's update check in words (the main window's version line)
-//   o = { el, app, layouts, onLayout(l), onLoot(on), onByPerson(on), onSignIn(), onSignOut(), onProfile(), onFull() (the app: its big window),
+//   o = { el, app, layouts, onLayout(l), onLoot(on), onByPerson(on), onShareDrops(on), onRemoveDrops() -> a promise, onSignIn(), onSignOut(), onProfile(), onFull() (the app: its big window),
 //         links: { builds }, onClose(), onReport() or null, onSee(v), onSize(scale), onTop(on), onPass(on), chat }; user { name, avatar }
 //   chat (the app's Maple Chat, else null): { onRemove() -> a promise, credits(el) -> the credits line }, the Remove Chat files row
 //   or null. With o.app (the app's bridge): See-through (25 to 100%), Size (60 to 160% by 10), Always on top of the game
@@ -87,6 +87,12 @@ function build(o) {
   const byPerson = el('button', { type: 'button', id: 'g-set-person', class: 'g-set-sw', 'aria-pressed': 'false', 'aria-label': 'Party by person',
     onclick: () => o.onByPerson(byPerson.getAttribute('aria-pressed') !== 'true') });
 
+  // Share my drops (spec 2026-12-18-community-drop-rates): a finished run's kills and pickups go into everyone's drop rates; Remove mine takes them back out
+  const shareDrops = sw('g-set-drops', 'Share my drops', () => o.onShareDrops(flip(shareDrops)));
+  const dropSay = el('small', {}, 'Your kills and pickups help fill in the drop rates. No names are sent');
+  const dropRm = btn('Remove mine', () => { dropRm.disabled = true; Promise.resolve().then(() => o.onRemoveDrops()).then(() => { dropSay.textContent = 'Removed. New runs still count while this is on'; }, e => { dropSay.textContent = /Sign in/.test(e && e.message) ? 'Sign in first, then press Remove mine' : "Couldn't remove them. Try again"; }).then(() => { dropRm.disabled = false; }); });
+  dropRm.id = 'g-set-dropsrm';
+
   // You: who is signed in (the Discord picture, or the name's first letter), then the way to your record and the other tabs
   const who = el('div', { class: 'g-set-row g-set-who' });
   const open = url => () => window.open(url, '_blank');
@@ -123,7 +129,8 @@ function build(o) {
       section('g-set-ov', 'Overlay', el('div', { class: 'g-set-pics' }, pics), ...appRows),
       section('g-set-tr', 'Tracking',
         el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Count my loot', el('small', {}, 'Counts your drops and mesos as you pick them up')), loot),
-        el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Party by person', el('small', {}, 'Who counts in your EXP split right now')), byPerson)),
+        el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Party by person', el('small', {}, 'Who counts in your EXP split right now')), byPerson),
+        el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Share my drops', dropSay), dropRm, shareDrops)),
       chatRow,
       section('g-set-you', 'You', who,
         el('div', { class: 'g-set-links' }, btn('Open my profile', () => o.onProfile(), 'k'), btn('Builds ↗', open(o.links.builds)),
@@ -137,6 +144,7 @@ function build(o) {
     for (const p of pics) p.setAttribute('aria-pressed', String(p.dataset.l === s.layout));
     loot.setAttribute('aria-pressed', String(!!s.loot));
     byPerson.setAttribute('aria-pressed', String(s.byPerson !== false));
+    shareDrops.setAttribute('aria-pressed', String(s.shareDrops !== false));
     const key = s.user ? s.user.name + '\n' + (s.user.avatar || '') : '';
     if (key !== userKey) { userKey = key; drawYou(s.user); }
     if (app) {

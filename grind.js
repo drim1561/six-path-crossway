@@ -10,6 +10,8 @@
 
 const MS = () => window.MapleScreen, GS = () => window.GrindSession;
 const MAP_SEARCH_MS = 5000;
+// KEY_SHARE: the shared drop rates, '' before the notice has shown, then seen, on or off; KEY_DROPQ the rows on their way, KEY_TOTALS everyone's, KEY_DROPPED the last runs sent
+const KEY_SHARE = 'grind.dropShare', KEY_DROPQ = 'grind.dropQ', KEY_TOTALS = 'grind.dropTotals', KEY_DROPPED = 'grind.dropsSent';
 const KEY_OPEN = 'grind.open', KEY_LAST = 'grind.last', KEY_LOCAL = 'grind.local', KEY_PRICES = 'grind.prices', KEY_HOME = 'grind.mesoHome', KEY_SIZE = 'grind.size';
 // (no window sizes are kept since round 2: the pop-out fits what it shows, so grind.layoutSizes3 is left behind, never read)
 const KEY_LAYOUT = 'grind.layout', KEY_LOOT = 'grind.loot', KEY_CLASS = 'grind.class';
@@ -758,7 +760,7 @@ function mount(root, deps) {
       // one panel step 2 (spec 2026-12-12-one-panel): ▾ opens the section row and the one section picked, Tile only. Run has its sub
       // tabs over it (spec 2026-12-17-run-tab): Now is .g-srun, the other two are renderSecDrops and renderSecLoot. .g-grid is the Bar's open row
       SP.secRow = el('div', { class: 'g-secrow', role: 'group', 'aria-label': 'Sections' }, ...SECS.map(([k, w]) => SP.secB[k] = el('button', { type: 'button', class: 'g-secb', 'aria-pressed': 'false', onclick: () => pickSec(k) }, w))),
-      el('div', { class: 'g-subs', role: 'group', 'aria-label': 'Run' }, ...RUN_SUBS.map(([k, w]) => SP.subB[k] = el('button', { type: 'button', class: 'g-sub', 'aria-pressed': 'false', onclick: () => { setSub(k); store.set(KEY_SUB, k); gotAll = false; goGot(null, null); SP.sec.scrollTop = 0; overlay.fit(); } }, w))),
+      el('div', { class: 'g-subs', role: 'group', 'aria-label': 'Run' }, ...RUN_SUBS.map(([k, w]) => SP.subB[k] = el('button', { type: 'button', class: 'g-sub', 'aria-pressed': 'false', onclick: () => { setSub(k); store.set(KEY_SUB, k); gotAll = false; goGot(null, null); if (k === 'drops') { loadTotals(); drawShareAsk(); } SP.sec.scrollTop = 0; overlay.fit(); } }, w))),
       SP.sec = el('div', { class: 'g-sec' },
         // Now: where the session went, what the profit is made of, then the folded lines: the party, and money in and out at the foot
         SP.spots = el('div', { class: 'g-ssec g-srun g-sspots', hidden: '' }, el('h3', { class: 'g-sh' }, SP.spotsW = el('span', {}), SP.spotsT = el('small', {}), (SP.newRun = newRunCtl()).box), SP.spotsL = el('div', {})),
@@ -1243,13 +1245,14 @@ function mount(root, deps) {
   // (setLoot), and render() hands it the state while it's open, so the two places always agree
   let settings = null, pageSet = null;
   const userNow = () => { const s = deps.session && deps.session(); return s ? { name: s.user_name, avatar: s.avatar || null } : null; };
-  const settingsState = () => ({ layout, loot: lootOn, byPerson, mapId, user: userNow(), see, scale, onTop: prefs.onTop, pass: prefs.pass });
+  let share = store.get(KEY_SHARE) || '';
+  const settingsState = () => ({ layout, loot: lootOn, byPerson, shareDrops: share !== 'off', mapId, user: userNow(), see, scale, onTop: prefs.onTop, pass: prefs.pass });
   // (g-pass on the panel: the app passes clicks through to the game, so ⇆'s row of layouts waits for the mouse on ⇆, and
   // the panel rests see-through even with the mouse on it)
   const syncSettings = () => { strip.classList.toggle('g-pass', !!app && prefs.pass); overlay.solid(); if (settings && overlay.settingsOpen()) settings.update(settingsState()); if (pageSet) pageSet.update(settingsState()); };
   const siteLink = hash => location.origin + location.pathname + hash;
   const buildSettings = extra => window.GrindSettings.build(Object.assign({ el, app, layouts: ORDER,
-    onLayout: l => setLayout(l), onLoot: on => setLoot(on), onByPerson: on => setByPerson(on), onSignIn: () => signIn(), onSignOut: () => signOut(),
+    onLayout: l => setLayout(l), onLoot: on => setLoot(on), onByPerson: on => setByPerson(on), onShareDrops: on => setShare(on ? 'on' : 'off'), onRemoveDrops: () => removeDrops(), onSignIn: () => signIn(), onSignOut: () => signOut(),
     onProfile: () => openProfile(), onFull: app ? () => app.showMain() : null, onReport: deps.report ? () => toggleReport() : null, links: { builds: siteLink('#builds') }, onClose: () => closeSettings(),
     onSee: v => setSee(v), onSize: v => setScale(v), onTop: on => setPref('onTop', 'setOnTop', on), onPass: on => setPref('pass', 'setClickThrough', on),
     chat: chat ? { onRemove: () => chat.removeFiles(), credits: e => chat.credits(e) } : null }, extra));
@@ -1465,10 +1468,11 @@ function mount(root, deps) {
     el('div', { class: 'g-print' }, el('p', { class: 'g-note' }, 'Item and UI pictures are from MapleStory, which belongs to Nexon.'), verLine)), strip);
   // the one window (grind-app-view.js, 2026-11-24; in the browser too since 2026-11-26, where window.BT_ONEWINDOW = false brings the trail back): the same nodes laid out in the trail's
   // place, What it earned and the other stops under its More row. The class picker rides in the Drops here head on the site only
+  const askEls = [0, 1].map(() => el('div', { class: 'dr-ask', hidden: '' }));   // the drop rates' notice, in the panel and on the page (drawShareAsk)
   const appView = oneWindow ? window.GrindAppView.build({ el, K: fmtK, pic: id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null,
     mobPic: id => (mobSprites && mobSprites[id]) || null,
     parts: { onLoot: () => setLoot(true), strip: nowCard.el.querySelector('.g-ground'), where: nowCard.el.querySelector('.g-ghead'), nums: nowCard.el.querySelector('#g-now'), share: shareArea, pop: popBtn, set: setBtn, quit: quitBtn, steps,
-      view: viewBar, lines: [V.problem, V.nudge, V.trade, check], loot: V.resLoot, foot: root.querySelector('.g-print'), cls: app ? null : classPick,
+      view: viewBar, dropAsk: askEls[1], lines: [V.problem, V.nudge, V.trade, check], loot: V.resLoot, foot: root.querySelector('.g-print'), cls: app ? null : classPick,
         chat: chat && { btn: chat.btn, strip: chat.el } },
     more: [{ key: 'summary', label: 'Run summary', el: detail, show: () => setFold('g-detail', true) }, { key: 'earned', label: 'What it earned', el: nowCard.el.querySelector('.g-gres') },
       { key: 'runs', label: 'Your runs', el: runsWin, show: () => setFold('g-runs', true) }, { key: 'record', label: 'Your record', el: record, show: () => setFold('g-record', true) },
@@ -1933,6 +1937,8 @@ function mount(root, deps) {
       if (!session) { session = GS().create({ mapId, t: reading.t, prices, eat: eatCfg() }); session.mode = lootOn ? 'loot' : 'track'; }
       if (!going()) session.fromPq = noMap;
       const drunk = drunkOf(session), levels = session.levels;
+      // for the shared drop rates: the monsters of the map on show, while its kills and pickups can both be counted (GrindSession.splitStep)
+      reading.mobs = PICKUPS && lootOn && !st.pickupSlow && reading.here != null ? mobsOf(+reading.here).map(m => [m.id, m.exp]) : null;
       GS().add(session, reading); st.reads++;
       if (session.levels > levels) found('level', 'Level ' + session.level);
       for (const [name, n] of Object.entries(drunkOf(session))) if (n > (drunk[name] || 0)) found('potion', (/meat/i.test(name) ? 'Ate ' : 'Drank ') + name);
@@ -2113,7 +2119,7 @@ function mount(root, deps) {
   function resend() {
     const u = me();
     if (!u) return;
-    pqSend();
+    pqSend(); sendDrops();
     for (const r of jget(KEY_LOCAL, [])) if (r.owner === u && !waiting.has(r.id) && !(sending && sending.id === r.id)) waiting.set(r.id, r);
     if (!nextT) send();
   }
@@ -2189,11 +2195,14 @@ function mount(root, deps) {
   function closeDue(t) { if (session && GS().expire(session, t)) closeRun(); }
   function closeRun(stay) {
     if (session.drop) return dropRun();
+    // another tab has carried this run on since this one last read it: that tab's is the whole run, so this copy's kills aren't sent
+    const open = jget(KEY_OPEN, null), stale = !!open && open.id === session.id && open.lastKillT > session.lastKillT;
     const row = GS().toRow(session), kept = GS().keeps(session);
     if (kept) {
       save(true);
       row.owner = session.owner || undefined;
       jset(KEY_LAST, row); showLast();
+      if (!stale) keepDrops();
     }
     session = null; store.set(KEY_OPEN, '');
     endAsk = null; freshRun = ''; st.notes = []; st.noted = {}; notesOpen = false; renderNotices();
@@ -3450,15 +3459,100 @@ function mount(root, deps) {
       mobs: mapMobs, mobIds: mapMobs.map(m => m.id), D: drops, sprites: mobSprites, L: lootIdx, cls: classId, level: levelNow(),
       noMap: !mapId, lemon: pictures.Icons[LEMON_IDS[0]] || null });
     const log = PICKUPS && session && !viewing ? GS().logOf(session) : null;
-    renderSecDrops();
-    if (appView) appView.update({ session: going(), sharing: st.sharing, noMap: !mapId, mobs: mapMobs, D: drops, cls: classId, level: levelNow(), lootOn,
+    loadTotals(); drawShareAsk(); renderSecDrops();
+    if (appView) appView.update({ rates: ratesFor(), session: going(), sharing: st.sharing, noMap: !mapId, mobs: mapMobs, D: drops, cls: classId, level: levelNow(), lootOn,
       log, total: session && !viewing ? lootTotal : null,
       ended: viewing ? endedOf(viewing) : null });
+  }
+  /* ----- the shared drop rates (spec 2026-12-18-community-drop-rates-design.md) ----- */
+  // A finished run's kills and pickups (GrindSession.dropRows) go to drop_log for the player it belongs to, and everyone's together come
+  // back as a rate beside each drop (drop-rates.js). Nothing is kept to send before the notice in Drops here has shown once
+  // as the device has it now: Turn off in another tab counts here too
+  const shareNow = () => { const v = store.get(KEY_SHARE); if (v) share = v; return share; };
+  function setShare(v) { share = v; store.set(KEY_SHARE, v); if (v === 'off') jset(KEY_DROPQ, []); render(); syncSettings(); }
+  // the notice: what is sent, with Turn off right there; signed out, what signing in would add. Got it or Turn off puts it away
+  let askKey = null;
+  function drawShareAsk() {
+    shareNow();
+    const on = !!api.saveDrops && share !== 'on' && share !== 'off', inn = signedIn(), key = on + '|' + inn;
+    if (key !== askKey) {
+      askKey = key;
+      for (const box of askEls) {
+        box.hidden = !on;
+        const b = (words, cls, go) => el('button', { type: 'button', class: 'k-btn sm' + cls, onclick: go }, words);
+        box.replaceChildren(...(!on ? [] : [el('p', {}, inn ? 'Your runs help fill in the drop rates. No names are sent.' : 'Sign in and your runs help fill in the drop rates. No names are sent.'),
+          el('div', {}, inn ? b('Got it', ' key k', () => setShare('on')) : b('Sign in', ' key k', () => signIn()), b(inn ? 'Turn off' : 'No thanks', '', () => setShare('off')))]));
+      }
+    }
+    // the app's big window can be hidden and not know it, so there only the panel's counts
+    if (on && inn && !share && ((subOn('drops') && askEls[0].getClientRects().length) || (!app && !document.hidden && appView && appView.dropsShow()))) { share = 'seen'; store.set(KEY_SHARE, share); }
+  }
+  function keepDrops() {
+    const sent = jget(KEY_DROPPED, []);
+    if (!shareNow() || share === 'off' || !session.owner || !api.saveDrops || sent.includes(session.id)) return;
+    jset(KEY_DROPPED, sent.concat(session.id).slice(-50));   // two tabs close the same run: it goes once
+    const ver = ((document.getElementById('credit-ver') || {}).textContent || 'local').slice(0, 20);
+    const rows = GS().dropRows(session, ver).map(r => Object.assign({ id: crypto.randomUUID(), owner: session.owner }, r));
+    if (rows.length) { jset(KEY_DROPQ, jget(KEY_DROPQ, []).concat(rows).slice(-100)); sendDrops(); }
+  }
+  // one row at a time, so one the account refuses doesn't hold up the rest: it goes to the back and the next try is in a minute, then two, up to an hour
+  let dropBusy = false, dropT = null, dropWait = 60000, dropOut = Promise.resolve(), dropGone = 0;
+  function sendDrops() {
+    const uid = me(), row = uid && api.saveDrops && shareNow() !== 'off' && !dropBusy && !dropT ? jget(KEY_DROPQ, []).find(r => r.owner === uid) : null;
+    if (!row) return;
+    const { owner, ...bare } = row, rest = () => jget(KEY_DROPQ, []).filter(r => r.id !== row.id), gone = dropGone;
+    dropBusy = true;
+    dropOut = api.saveDrops(bare).then(() => { dropBusy = false; dropWait = 60000; jset(KEY_DROPQ, rest()); sendDrops(); },
+      () => { dropBusy = false; jset(KEY_DROPQ, shareNow() === 'off' ? [] : gone === dropGone ? rest().concat(row) : rest()); dropT = setTimeout(() => { dropT = null; sendDrops(); }, dropWait); dropWait = Math.min(3600000, dropWait * 2); });
+  }
+  function removeDrops() {
+    if (!signedIn() || !api.removeDrops) return Promise.reject(new Error('Sign in first'));
+    const uid = me();
+    dropGone++; jset(KEY_DROPQ, jget(KEY_DROPQ, []).filter(r => r.owner !== uid));
+    return dropOut.then(() => api.removeDrops());   // one on its way lands first, so it goes too
+  }
+  // everyone's totals, asked once an hour at most while Drops here is on show, and kept on the device unless they're big
+  const TOTALS_MS = 3600000, TOTALS_KEPT = 300000;
+  let totals = jget(KEY_TOTALS, null), totalsT = 0, rateIdx = null, rateOfT = null;
+  function loadTotals() {
+    const now = Date.now();
+    if (!api.dropTotals || now - totalsT < 600000 || (totals && now - totals.t < TOTALS_MS && now >= totals.t)) return;
+    if (!subOn('drops') && !(appView && appView.dropsShow())) return;
+    totalsT = now;
+    api.dropTotals().then(T => { totals = { t: Date.now(), T }; rateIdx = null; if (JSON.stringify(T).length < TOTALS_KEPT) jset(KEY_TOTALS, totals); render(); }, () => { /* the column stays on dots, asked again in 10 minutes */ });
+  }
+  // what Drops here needs of it: key changes when the numbers do, cell the words for a row, extra the new drops as rows, foot the small line, view an item opened
+  // a drop the pickup lines can't tell: no name on file, or a name two drops share (Lemon), so the count could be the other one's
+  let twins = null;
+  function untold(id) {
+    if (!lootIdx) return false;
+    if (!twins) { const n = {}; for (const i in drops.items) { const x = lootIdx.items[i]; if (x) (n[x[0] + x[1]] = n[x[0] + x[1]] || []).push(+i); } twins = new Set(Object.values(n).filter(l => l.length > 1).flat()); }
+    return !lootIdx.items[id] || twins.has(+id);
+  }
+  const NO_RATE = { d: 0, k: 0, players: 0, killers: 0, maps: [], words: '', either: null, untold: true };
+  function ratesFor() {
+    if (!drops || !window.DropRates) return null;
+    if (!rateIdx || rateOfT !== drops) { rateIdx = window.DropRates.index(totals && totals.T, data.maps, data.mobs, drops.mobs); rateOfT = drops; }
+    const X = rateIdx, of = (mob, id) => untold(id) ? NO_RATE : X.item(mob, id);
+    return { key: (totals ? totals.t : 0) + (lootIdx ? 'i' : ''),
+      cell: (mob, id) => { const r = of(mob, id); return { text: r.either ? 'either' : r.words || '·', dim: !!r.either || r.d < 3 }; },
+      extra: (mob, caught) => X.fresh(mob).map(id => { const w = lootEach(id); return { id, short: lootName(id), n: (caught && caught.get(id)) || 0, npcEach: lootIdx && lootIdx.items[id] ? lootIdx.items[id][2] : 0, price: w.src === 'fm' ? w.each : null, cozy: null, fm: w.src === 'fm', fresh: true }; }),
+      foot: mob => { const k = X.kills(mob), p = X.players(mob); return k ? fmt(k) + ' kills by ' + fmt(p) + (p === 1 ? ' player' : ' players') + '. What was picked up, so the real rate is a bit higher' : 'Rates fill in as people grind here'; },
+      view: (mob, id, back) => {
+        const r = of(mob, id), at = drops.items[id] || {}, w = at.p ? { each: at.p, src: 'fm' } : lootEach(id), src = lootPic(id), name = b => (data.mobs[b] || [''])[0];
+        const row = m => el('div', { class: 'dr-row' }, el('span', {}, panelMap(m.map), el('small', {}, fmt(m.d) + ' in ' + fmt(m.k) + ' kills')), el('b', {}, window.DropRates.words(m.d, m.k, r.players, r.killers) || '·'));
+        return el('div', { class: 'dr-view' }, el('button', { type: 'button', class: 'dr-back', onclick: back }, 'Back'),
+          el('div', { class: 'dr-head' }, src ? el('img', { src, alt: '' }) : null, el('b', {}, lootName(id)), el('span', {}, w.each ? (w.src === 'fm' ? '' : 'NPC ') + fmtK(w.each) : 'no price yet')),
+          el('b', { class: 'dr-big' }, r.words || '·'),
+          el('p', {}, r.either ? 'From ' + r.either.map(name).join(' or ') + '. They all drop it, so it can\'t be told which one did. ' + fmt(r.d) + ' picked up in ' + fmt(r.k) + ' kills of them together.'
+            : r.k ? fmt(r.d) + ' picked up in ' + fmt(r.k) + ' ' + name(mob) + ' kills, all maps.' : r.untold ? "The pickup lines can't tell this one apart, so it has no rate." : 'Nobody has counted a kill for it yet.'),
+          r.maps.length ? el('h3', {}, 'By map') : null, ...r.maps.slice(0, 12).map(row));
+      } };
   }
   // Drops here in the panel's Run (one panel step 2): the page's Drops here at panel width with the NPC column left out. Monster chips when
   // more than one lives here, then Item, Got and FM for the one picked; five rows, then Show more and Show less (the part scrolls past 20em)
   // The map is the one picked or read, also under Last session. A saved run on show has its own. Got is the run's the panel shows
-  let sDropsKey = null, sMob = null, sMore = false;
+  let sDropsKey = null, sMob = null, sMore = false, sItem = null;
   const pickedOf = s => s.savedCard ? s.savedCard.log || [] : PICKUPS ? GS().logOf(s).rows : [];
   function renderSecDrops() {
     const run = stripSession(), own = run && run !== ended ? mapOfNow(run) : mapId;
@@ -3466,18 +3560,22 @@ function mount(root, deps) {
     const caught = PICKUPS && run && mapOfNow(run) === own ? new Map(pickedOf(run).map(r => [r.id, r.count])) : null;
     const L = drops && mobs.length ? N.dropList(mobs.map(m => m.id), drops, classId, levelNow(), caught) : null;
     if (!mobs.some(m => m.id === sMob)) { sMob = mobs.length ? mobs[0].id : null; sMore = false; }
-    const i = mobs.findIndex(m => m.id === sMob), rows = L && i >= 0 ? L.groups[i].rows : [], mob = mobs[i];
-    const key = JSON.stringify([sMob, sMore, mobs.map(m => m.id), rows.map(r => [r.id, r.n, r.price, r.you]), !!drops, !!lootIdx, !!caught]);
+    const X = ratesFor(), i = mobs.findIndex(m => m.id === sMob), mob = mobs[i], rows = L && i >= 0 ? L.groups[i].rows.concat(X ? X.extra(sMob, caught) : []) : [];
+    if (sItem && (sItem.mob !== sMob || !rows.some(r => r.id === sItem.id))) sItem = null;
+    const key = JSON.stringify([sItem, X && X.key, sMob, sMore, mobs.map(m => m.id), rows.map(r => [r.id, r.n, r.price, r.you]), !!drops, !!lootIdx, !!caught]);
     if (key === sDropsKey) return;
     sDropsKey = key;
     const pic = id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null;
-    SP.sDrops.replaceChildren(...[
+    const go = (item, to) => { sItem = item; SP.sec.scrollTop = 0; renderSecDrops(); const b = SP.sDrops.querySelector(to); if (b) b.focus({ preventScroll: true }); };
+    if (sItem) { const id = sItem.id; SP.sDrops.replaceChildren(X.view(sMob, id, () => go(null, '[data-item="' + id + '"] button'))); if (subOn('drops')) overlay.fit(); return; }
+    SP.sDrops.replaceChildren(...[ askEls[0],
       el('h3', { class: 'g-sh' }, el('span', {}, 'Drops here'), mob && rows.length ? el('small', {}, mob.name + ' · ' + (caught ? rows.filter(r => r.n > 0).length + ' of ' + rows.length + ' seen' : rows.length + ' drops')) : null),
       mobs.length > 1 ? el('div', { class: 'g-mobrow' }, ...mobs.map(m => el('button', { type: 'button', class: 'g-mchip', 'aria-pressed': String(m.id === sMob), onclick: () => { sMob = m.id; sMore = false; SP.sec.scrollTop = 0; renderSecDrops(); } }, m.name))) : null,
       !mobs.length ? el('p', { class: 'g-snote' }, 'Pick your map to see what drops here.')
         : !rows.length ? el('p', { class: 'g-snote' }, drops ? 'No drops logged for this one yet.' : '·')
-        : window.GrindNow.table({ el, fmtK }, ['Got', 'FM'], (sMore ? rows : rows.slice(0, 5)).map(r => ({ id: r.id, src: pic(r.id), name: r.short, got: r.n,
-          fm: r.cozy ? r.price : null, cozy: r.cozy, tag: r.you ? el('span', { class: 'k-tag y' }, 'For you') : null }))),
+        : window.GrindNow.table({ el, fmtK }, ['Got', 'Rate', 'FM'], (sMore ? rows : rows.slice(0, 5)).map(r => ({ id: r.id, src: pic(r.id), name: r.short, got: r.n, rate: X && X.cell(sMob, r.id), open: () => go({ mob: sMob, id: r.id }, '.dr-back'),
+          fm: r.cozy || r.fm ? r.price : null, cozy: r.cozy, tag: r.fresh ? el('span', { class: 'k-tag dr-new' }, 'new') : r.you ? el('span', { class: 'k-tag y' }, 'For you') : null }))),
+      X && rows.length ? el('p', { class: 'g-snote dr-foot' }, X.foot(sMob)) : null,
       rows.length > 5 ? el('div', { class: 'g-sfoot' }, el('span', {}, (sMore ? 'All ' : '5 of ') + rows.length), el('button', { type: 'button', class: 'g-smore', onclick: () => { sMore = !sMore; if (!sMore) SP.sec.scrollTop = 0; renderSecDrops(); } }, sMore ? 'Show less' : 'Show more')) : null].filter(Boolean));
     if (subOn('drops')) overlay.fit();
   }
