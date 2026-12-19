@@ -12,6 +12,7 @@ const tierText = t => TIER_PCT[t] || t;
 
 const isGear = it => it.lv !== undefined;
 const isScroll = it => it.fam !== undefined;
+const shortFam = f => window.ItemNames ? window.ItemNames.shortFam(f) : f;   // pixel-icons.js: Overall, 1H, 2H, Blunt
 
 const uniq = list => { const out = []; for (const x of list) if (!out.includes(x)) out.push(x); return out; };
 // English list join, Oxford-comma-less: a; a and b; a, b and c; ...
@@ -79,7 +80,7 @@ function singleRight(it) {
   return { right: money(t.price) + ', few sales', gearPriced: false };
 }
 
-function nameOf(it) { return isGear(it) ? it.n : isScroll(it) ? it.fam + ' ' + tierText(it.tier) : it.n; }
+function nameOf(it) { return isGear(it) ? it.n : isScroll(it) ? shortFam(it.fam) + ' ' + tierText(it.tier) : it.n; }
 
 function titleRight(step, items) {
   if (items.length === 1) { const { right, gearPriced } = singleRight(items[0]); return { title: nameOf(items[0]), right, gearPriced }; }
@@ -106,7 +107,7 @@ function titleRight(step, items) {
     const stems = uniq(items.map(it => it.stem)), stats = uniq(items.map(it => it.stat)), tiers = uniq(items.map(it => it.tier));
     const weaponLike = stems.every(s => WEAPON_STEMS.has(s));
     if (stems.length === 1) {
-      const stem = stems[0];
+      const stem = shortFam(stems[0]);
       if (stats.length === 1) { core = stem + ' ' + stats[0] + ' ' + joinWord(tiers.map(tierText), 'or'); }
       else if (stats.length === 2) {
         core = tiers.length === 1
@@ -114,7 +115,7 @@ function titleRight(step, items) {
           : stem + ' ' + stats[0] + ' or ' + stats[1] + ', ' + joinWord(tiers.map(tierText), 'or');
       } else { core = items.length + ' ' + stem.toLowerCase() + ' ' + tierText(tiers[0]) + 's'; isCountForm = true; }
     } else if (weaponLike && items.length === 2 && stats.length === 1 && tiers.length === 1) {
-      core = stems[0] + ' or ' + stems[1] + ' ' + tierText(tiers[0]);
+      core = shortFam(stems[0]) + ' or ' + shortFam(stems[1]) + ' ' + tierText(tiers[0]);
     } else if (weaponLike && items.length >= 3 && tiers.length === 1) {
       core = items.length + ' weapon ' + tierText(tiers[0]) + 's'; isCountForm = true;
     } else { core = items.length + ' scrolls'; isCountForm = true; }

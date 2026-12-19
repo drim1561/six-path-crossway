@@ -122,7 +122,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
   // this run (lime once picked up, a dim 0 before), and NPC and FM for one (FM links to Cozy)
   let dropOpen = null;   // an item opened to its rate map by map: { mob, id }
   const goDrop = (item, to) => { dropOpen = item; if (last) drawDrops(last); drops.body.scrollTop = 0; const b = drops.body.querySelector(to); if (b) b.focus({ preventScroll: true }); };
-  const dropTable = (mob, rows, X) => N.table({ el, fmtK: K }, X ? ['Got', 'Rate', 'NPC', 'FM'] : ['Got', 'NPC', 'FM'], rows.map(r => ({ id: r.id, src: pic(r.id), name: r.short, got: r.n, npc: r.npcEach,
+  const dropTable = (mob, rows, X) => N.table({ el, fmtK: K }, X ? ['Got', 'Rate', 'NPC', 'FM'] : ['Got', 'NPC', 'FM'], rows.map(r => ({ id: r.id, src: pic(r.id), name: r.name, got: r.n, npc: r.npcEach,
     rate: X && X.cell(mob, r.id), open: X ? () => goDrop({ mob, id: r.id }, '.dr-back') : null,
     fm: r.cozy || r.fm ? r.price : null, cozy: r.cozy, tag: r.fresh ? el('span', { class: 'k-tag dr-new' }, 'new') : r.you ? el('span', { class: 'k-tag y' }, 'For you') : null, sub: r.about })));
   // a monster's picture: the first frame of its walking sheet, shrunk to fit its box

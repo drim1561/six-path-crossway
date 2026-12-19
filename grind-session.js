@@ -119,6 +119,13 @@ function expFromPct(s, pct, level) {
   if (last && last.pct === pct) return last.exp;   // nothing moved that can be seen
   return last && pct > last.pct ? Math.max(n, last.exp) : n;
 }
+// was and now, two EXP reads with the Overlay closed in between, are one character: the same EXP, or up to jumpFrac of a level more (a kill
+// while it reopened). A level up or a death in between reads as another character
+function sameSpot(was, now) {
+  if (!was || !(was.exp >= 0)) return false;
+  const d = now.exp - was.exp;
+  return d === 0 || (d > 0 && was.pct != null && d <= was.exp / Math.max(was.pct, 0.5) * 100 * CFG.jumpFrac);
+}
 // returns { ok, dExp, dPct }, or { ok: false, cut: true } for a covered number, refused before anything learns from it
 function takeExp(s, t, exp, pct) {
   if (cutNumber(exp, pct)) return { ok: false, cut: true };
@@ -2406,15 +2413,19 @@ function pqMerge(L, rows, uid, keep) {
   return L;
 }
 // what the PQ tab shows of the log (pqMine's): PQs run and today, boxes opened (only ones seen opening: a box can wait in the bag,
-// Rimmah 2026-12-19), unseen (finishes without one, a party quest at a time) and not read, the bonus stages (their percents added up, the average, newest first), and what they gave, one row an item, the most worth in all first. pqs: grind.json's; worth(item): { each, src } or null
+// Rimmah 2026-12-19), unseen (finishes without one, a party quest at a time) and not read, the bonus stages (their percents added up, the average, newest first), and what they gave, one row an item, the most worth in all first, all together (total) and in groups. pqs: grind.json's; worth(item): { each, src } or null
+const part = id => Math.floor(id / 1e4), scroll = id => part(id) === 204, potion = id => part(id) >= 200 && part(id) <= 202, equip = id => part(id) >= 100 && part(id) < 200, use = id => part(id) >= 200 && part(id) < 300;
+const PQ_GROUPS = [['Scrolls', scroll], ['Equips', equip], ['Potions', potion], ['Use', id => use(id) && !scroll(id) && !potion(id)], ['Etc', id => !equip(id) && !use(id)]];
 function pqTotals(L, pqs, now, worth) {
   const day = new Date(now).toDateString(), by = new Map();
   for (const b of L.box) for (const x of b.items || []) { const k = x.id || x.name, r = by.get(k); if (r) r.qty += x.qty; else by.set(k, { id: x.id, name: x.name, qty: x.qty }); }
   const unseen = pqs.reduce((n, q) => n + Math.max(0, L.fin.filter(f => f.pq === q.name).length - L.box.filter(b => b.box === q.box).length), 0);
+  const items = [...by.values()].map(x => { const w = worth && worth(x); return worth ? { ...x, each: w ? w.each : null, src: w ? w.src : null, worth: w ? w.each * x.qty : 0 } : x; })
+    .sort((a, b) => (b.worth || 0) - (a.worth || 0) || b.qty - a.qty), sum = xs => xs.reduce((a, x) => a + (x.worth || 0), 0);
+  const groups = PQ_GROUPS.map(([name, has]) => ({ name, items: items.filter(x => has(x.id || 0)) })).filter(g => g.items.length).map(g => ({ ...g, worth: sum(g.items) }));
   const list = (L.bonus || []).slice().sort((a, b) => b.t - a.t), pct = list.reduce((a, x) => a + x.pct, 0);
   return { runs: L.fin.length, today: L.fin.filter(f => new Date(f.t).toDateString() === day).length, opened: L.box.length, unseen,
-    unread: L.box.filter(b => !b.read).length, bonus: { n: list.length, pct, avg: list.length ? pct / list.length : null, list }, items: [...by.values()].map(x => { const w = worth && worth(x); return worth ? { ...x, each: w ? w.each : null, src: w ? w.src : null, worth: w ? w.each * x.qty : 0 } : x; })
-      .sort((a, b) => (b.worth || 0) - (a.worth || 0) || b.qty - a.qty) };
+    unread: L.box.filter(b => !b.read).length, bonus: { n: list.length, pct, avg: list.length ? pct / list.length : null, list }, total: sum(items), groups, items };
 }
 // ---- the pace of party quests back to back (spec 2026-12-15) ----
 // pqStreak(K, r, P): one read into the streak, r as add takes it with here, P the party quest (grind.json pq) r.here is a map of, or
@@ -2508,5 +2519,5 @@ function pqPace(K) {
   return { fins: K.fins, ...avg, perHr: K.paceN && K.finT > K.paceT ? K.paceN / ((K.finT - K.paceT) / 3600000) : null,
     expHr: ms >= 300000 ? exp / (ms / 3600000) : null, expPer: K.fins ? (K.done || K.expAt == null ? exp : K.expAt) / K.fins : null };
 }
-window.GrindSession = { CFG, expPerKill, splitStep, dropRows, partyWorth, partyVs, partyWhy, partyCurve, lootByMap, spotsOf, linesDead, linesQuiet, prizeWorth, pqTotals, pqStreak, pqBonus, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
+window.GrindSession = { CFG, sameSpot, cutNumber, expPerKill, splitStep, dropRows, partyWorth, partyVs, partyWhy, partyCurve, lootByMap, spotsOf, linesDead, linesQuiet, prizeWorth, pqTotals, pqStreak, pqBonus, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
 })();

@@ -2332,6 +2332,10 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-mfold:hover .g-kl { color: var(--ink); }
 .g-strip .g-mfold svg { width: .9em; height: .9em; margin-left: .35em; vertical-align: -.1em; }
 .g-strip .g-mfold[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* what the boxes gave, in groups (PQ, Boxes): Run's folds with a line between them */
+.g-strip .g-pqg { border-top: 1px solid var(--g-line); }
+.g-strip .g-pqg .g-mfold .g-kl { color: var(--ink); } .g-strip .g-pqg .g-mfold small { font-size: 1em; color: var(--muted); }
+.g-strip .g-pqg .bx-sr { font-weight: 400; } .g-strip .g-pqg .g-mfold + .bx-sr { border-top: 0; }
 .g-strip .g-mfold .g-kn { font-size: 1.125em; line-height: 1.2; white-space: nowrap; }
 .g-strip .g-smoney .g-smore { font-size: .8125em; }
 .g-strip .g-smoney .g-kn.pos { color: var(--good); } .g-strip .g-smoney .g-kn.neg { color: var(--bad); }
@@ -3787,7 +3791,7 @@ const CONFIG = {
   fmUrl: 'https://sixpathcrossway.pages.dev/api/fm',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-19b',
+  version: '2026-12-19c',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

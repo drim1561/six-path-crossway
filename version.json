@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-19b",
-  "note": "PQ tab follows the bonus stage, and the new Party tab shows how your party is doing",
+  "version": "2026-12-19c",
+  "note": "The PQ tab groups what your boxes gave, and the Overlay opens with fresh numbers",
   "past": [
+    {
+      "version": "2026-12-19b",
+      "note": "PQ tab follows the bonus stage, and the new Party tab shows how your party is doing"
+    },
     {
       "version": "2026-12-19a",
       "note": "Better party numbers on Grind, and the new party quest maps read again"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-18d",
       "note": "Price lookups work again when you're signed in"
-    },
-    {
-      "version": "2026-12-18c",
-      "note": "The Party tab now sits beside Now in Run, shows your part of the kills sooner and tells you if solo would be faster"
     }
   ]
 }

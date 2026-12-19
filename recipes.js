@@ -82,6 +82,10 @@
   }
 
   // ---------- words ----------
+  // an item's name as it's drawn, the game's own in the hover (window.ItemNames, pixel-icons.js), and both lowercased for the searches
+  function short(n) { return window.ItemNames ? window.ItemNames.shortName(n) : n; }
+  function say(n) { var s = short(n); return s === n.trim() ? esc(n) : '<span title="' + esc(n) + '">' + esc(s) + '</span>'; }
+  function both(n) { return (n + ' | ' + short(n)).toLowerCase(); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function num(n) { return Number(n).toLocaleString('en-US'); }
   // mesos: full under 10K, then 12.5K, 250K, 1.25M
@@ -117,7 +121,7 @@
     var cards = d.recipes.map(function (r, i) {
       var kind = (d.kinds || {})[r.out] || '', jobs = (d.jobs || {})[r.out] || [];
       var cost = costOf(d, r), fm = buy(d, r.out), n = sold(d, r.out);
-      var text = [name(r.out), kind, jobs.join(' '), d.tabs[r.tab]].concat(r.ing.map(function (g) { return name(g[0]); }), r.cat ? [name(r.cat)] : []).join(' | ').toLowerCase();
+      var text = [both(name(r.out)), kind, jobs.join(' '), d.tabs[r.tab]].concat(r.ing.map(function (g) { return both(name(g[0])); }), r.cat ? [both(name(r.cat))] : []).join(' | ').toLowerCase();
       return { r: r, i: i, kind: kind, jobs: jobs, cost: cost, fm: fm, sold: n, profit: cost != null && fm != null ? fm * r.qty - cost : null, text: text };
     });
     var byI = {}; cards.forEach(function (c) { byI[c.i] = c; });
@@ -126,7 +130,7 @@
     cards.forEach(function (c) { if (levels.indexOf(c.r.lv) < 0) levels.push(c.r.lv); });
     levels.sort(function (a, b) { return a - b; });
     var things = Object.keys(d.items).filter(function (id) { return byOut[id] || usedIn(d, id); })
-      .map(function (id) { return { id: +id, n: name(id), low: name(id).toLowerCase() }; });
+      .map(function (id) { return { id: +id, n: name(id), low: both(name(id)) }; });
     var known = {}; things.forEach(function (t) { known[t.id] = 1; });
 
     // what the device keeps: look, view, craft and level; anything odd falls back to the defaults
@@ -180,7 +184,7 @@
     function matsLine(c) {
       return c.r.ing.map(function (g) {
         var b = best(d, g[0]);
-        return '<span class="m">' + pic(g[0], 1) + '<span>' + num(g[1]) + ' ' + esc(name(g[0])) + '</span> <i>' + (b ? mes(b.p) + (b.made ? ' made' : '') : 'no price') + '</i></span>';
+        return '<span class="m">' + pic(g[0], 1) + '<span>' + num(g[1]) + ' ' + say(name(g[0])) + '</span> <i>' + (b ? mes(b.p) + (b.made ? ' made' : '') : 'no price') + '</i></span>';
       }).join('');
     }
     function pfCell(c) { return c.profit == null ? '<span class="pf none"></span>' : '<span class="pf ' + (c.profit >= 0 ? 'up' : 'down') + '">' + signed(c.profit) + '</span>'; }
@@ -188,7 +192,7 @@
       var open = state.open === c.i;
       return '<div class="rc-row" data-i="' + c.i + '">' +
         '<span class="ic">' + pic(c.r.out, 1) + '</span>' +
-        '<span class="nm"><button type="button" class="rc-open" aria-expanded="' + open + '"><b>' + esc(name(c.r.out)) + '</b></button><small>' + esc(c.kind || d.tabs[c.r.tab]) + (c.r.qty > 1 ? ' · makes ' + num(c.r.qty) : '') + '</small></span>' +
+        '<span class="nm"><button type="button" class="rc-open" aria-expanded="' + open + '"><b>' + say(name(c.r.out)) + '</b></button><small>' + esc(c.kind || d.tabs[c.r.tab]) + (c.r.qty > 1 ? ' · makes ' + num(c.r.qty) : '') + '</small></span>' +
         '<span class="ms">' + matsLine(c) + '</span>' +
         '<span class="n cost">' + (c.cost != null ? mes(c.cost) : '<small>no price</small>') + '</span>' +
         '<span class="n sellc">' + (c.fm != null ? cozyA(c.r.out, mes(c.fm * c.r.qty)) + '<small>' + num(c.sold) + ' sold this week</small>' : '<small>no price</small>') + '</span>' +
@@ -198,7 +202,7 @@
     var HEAD = '<div class="rc-hd"><span></span><span>Recipe</span><span>Materials</span><span>Costs</span><span>Sells for</span><span>Profit</span></div>';
     function tile(c) {
       return '<button type="button" class="rc-tile" data-i="' + c.i + '" aria-pressed="' + (state.open === c.i) + '">' +
-        '<span class="ic">' + pic(c.r.out, 1.35) + '</span><span class="tn">' + esc(name(c.r.out)) + '</span>' +
+        '<span class="ic">' + pic(c.r.out, 1.35) + '</span><span class="tn">' + say(name(c.r.out)) + '</span>' +
         (c.profit == null ? '<b class="none">no price</b>' : '<b class="' + (c.profit >= 0 ? 'up' : 'down') + '">' + signed(c.profit) + '</b>') + '</button>';
     }
     function panel(c) {
@@ -209,7 +213,7 @@
       if (base.req !== undefined) meta.push(c.jobs.length ? esc(c.jobs.join(', ')) : 'Any job');
       if (base.req) meta.push('Lv ' + base.req);
       meta.push(esc(d.tabs[r.tab]) + ' level ' + r.lv);
-      var lacks = r.ing.filter(function (g) { return !best(d, g[0]); }).map(function (g) { return name(g[0]); });
+      var lacks = r.ing.filter(function (g) { return !best(d, g[0]); }).map(function (g) { return short(name(g[0])); });
       var words = c.profit == null ? (lacks.length ? 'no FM price for ' + esc(lacks.join(', ')) : 'nobody is selling it on the FM yet')
         : c.profit >= 0 ? (isMat ? 'a craft, cheaper to make than buy' : 'profit a craft') : (isMat ? 'a craft, cheaper to buy' : 'loss a craft');
       if (c.profit != null && c.sold < THIN) words += ' · only ' + num(c.sold) + ' sold, so the price is a guess';
@@ -217,16 +221,16 @@
       if (base.slots) st.push('<b>' + base.slots + '</b> slots');
       var mats = r.ing.map(function (g) {
         var b = best(d, g[0]);
-        return '<div class="rc-mat"><span class="ic">' + pic(g[0], 1) + '</span><button type="button" data-id="' + g[0] + '">' + num(g[1]) + ' ' + esc(name(g[0])) + '</button>' +
+        return '<div class="rc-mat"><span class="ic">' + pic(g[0], 1) + '</span><button type="button" data-id="' + g[0] + '">' + num(g[1]) + ' ' + say(name(g[0])) + '</button>' +
           '<span class="v">' + (b ? cozyA(g[0], mes(b.p * g[1])) + (b.made ? '<small>made</small>' : '') : '<small>no price</small>') + '</span></div>';
       }).join('');
       var cz = cozyUrl(r.out);
       return '<div class="rc-panel" aria-label="' + esc(name(r.out)) + '">' +
-        '<div class="ph"><span class="well">' + pic(r.out, 2) + '</span><div><h4>' + esc(name(r.out)) + '</h4><p class="meta">' + meta.join(' · ') + (r.qty > 1 ? ' · makes ' + num(r.qty) : '') + '</p></div></div>' +
+        '<div class="ph"><span class="well">' + pic(r.out, 2) + '</span><div><h4>' + say(name(r.out)) + '</h4><p class="meta">' + meta.join(' · ') + (r.qty > 1 ? ' · makes ' + num(r.qty) : '') + '</p></div></div>' +
         '<p class="big">' + (c.profit == null ? '' : '<b class="' + (c.profit >= 0 ? 'up' : 'down') + '">' + signed(c.profit) + '</b> ') + '<span>' + words + '</span></p>' +
         (st.length ? '<p class="stats">' + st.join(' · ') + '</p>' : '') +
         '<div class="rows">' + mats +
-          (r.cat ? '<div class="rc-mat cat"><span class="ic">' + pic(r.cat, 1) + '</span><button type="button" data-id="' + r.cat + '">Optional catalyst: ' + esc(name(r.cat)) + '</button><span class="v"><small>not counted</small></span></div>' : '') +
+          (r.cat ? '<div class="rc-mat cat"><span class="ic">' + pic(r.cat, 1) + '</span><button type="button" data-id="' + r.cat + '">Optional catalyst: ' + say(name(r.cat)) + '</button><span class="v"><small>not counted</small></span></div>' : '') +
           '<div class="line"><span></span><span>Fee</span><span class="v">' + (r.fee ? num(r.fee) : 'none') + '</span></div>' +
           '<div class="line sum"><span></span><span>Costs to make</span><span class="v">' + (c.cost != null ? mes(c.cost) : '<small>no price</small>') + '</span></div>' +
           '<div class="line sum"><span></span><span>Sells for' + (c.fm != null ? '<small>' + num(c.sold) + ' sold this week' + (r.qty > 1 ? ', ' + mes(c.fm) + ' each' : '') + '</small>' : '') + '</span><span class="v">' + (c.fm != null ? mes(c.fm * r.qty) : '<small>no price</small>') + '</span></div>' +
@@ -257,9 +261,9 @@
           if (!x.a) { rows += '<div class="rc-lr">' + lab + '<span class="ic"></span><div class="lr-m"><small>No recipe at this level has every price yet</small></div><span class="lr-n"></span></div>'; return; }
           var a = x.a, b = x.b, net = x.net;
           rows += '<div class="rc-lr">' + lab + '<span class="ic">' + pic(a.r.out, 1) + '</span><div class="lr-m">' +
-            '<span><button type="button" data-id="' + a.r.out + '">' + esc(name(a.r.out)) + '</button> <b>×' + num(a.times) + '</b></span>' +
+            '<span><button type="button" data-id="' + a.r.out + '">' + say(name(a.r.out)) + '</button> <b>×' + num(a.times) + '</b></span>' +
             '<small>' + num(NEED[x.lv - 1]) + ' EXP, ' + num(a.r.exp) + ' a craft · spend ' + mes(a.spend) + ', get back ' + mes(a.back) + '</small>' +
-            (b ? '<small>Next best: ' + esc(name(b.r.out)) + ' ×' + num(b.times) + ' (' + (b.spend - b.back > 0 ? 'costs ' + mes(b.spend - b.back) : 'makes ' + mes(b.back - b.spend)) + ')</small>' : '') +
+            (b ? '<small>Next best: ' + say(name(b.r.out)) + ' ×' + num(b.times) + ' (' + (b.spend - b.back > 0 ? 'costs ' + mes(b.spend - b.back) : 'makes ' + mes(b.back - b.spend)) + ')</small>' : '') +
             '</div><span class="lr-n ' + (net < -0.5 ? 'up' : '') + '">' + (net < -0.5 ? '+' + mes(-net) : mes(Math.max(0, net))) + '<small>' + (net < -0.5 ? 'profit' : net < 0.5 ? 'even' : 'cost') + '</small></span></div>';
         });
         out += '<section class="rc-lu" aria-label="' + esc(tn) + '"><div class="rc-luh"><h3>' + esc(tn) + '</h3><span class="n">1 to ' + TOP + ' ' +
@@ -291,11 +295,11 @@
       }
       if (it != null) {
         var mk = shown.filter(function (c) { return +c.r.out === it; }), us = shown.filter(function (c) { return +c.r.out !== it; }), groups = [];
-        if (mk.length) groups.push({ head: grouphead('<h3>How to make ' + esc(name(it)) + '</h3>', '', mk.length), cards: mk });
-        if (us.length) groups.push({ head: grouphead('<h3>Made with ' + esc(name(it)) + '</h3>', '', us.length), cards: us });
-        list.innerHTML = groups.length ? drawGroups(groups, state.look) : '<p class="rc-empty">No recipe here makes or uses ' + esc(name(it)) + '.</p>';
+        if (mk.length) groups.push({ head: grouphead('<h3>How to make ' + say(name(it)) + '</h3>', '', mk.length), cards: mk });
+        if (us.length) groups.push({ head: grouphead('<h3>Made with ' + say(name(it)) + '</h3>', '', us.length), cards: us });
+        list.innerHTML = groups.length ? drawGroups(groups, state.look) : '<p class="rc-empty">No recipe here makes or uses ' + say(name(it)) + '.</p>';
         var bp = buy(d, it), cz = cozyUrl(it);
-        $('rc-count').innerHTML = '<b>' + esc(name(it)) + '</b>' + (bp != null ? ' goes for <b>' + mes(bp) + '</b> on the FM' : '') + '. ' + (cz ? '<a href="' + cz + '" target="_blank" rel="noopener">See it on Cozy Markets</a>. ' : '') +
+        $('rc-count').innerHTML = '<b>' + say(name(it)) + '</b>' + (bp != null ? ' goes for <b>' + mes(bp) + '</b> on the FM' : '') + '. ' + (cz ? '<a href="' + cz + '" target="_blank" rel="noopener">See it on Cozy Markets</a>. ' : '') +
           (mk.length ? (mk.length === 1 ? 'One recipe makes it' : mk.length + ' recipes make it') : 'Nothing makes it, so it drops or is bought') + (us.length ? ', and ' + us.length + (us.length === 1 ? ' recipe uses it.' : ' recipes use it.') : '.');
         return;
       }
@@ -325,7 +329,7 @@
       q.setAttribute('aria-expanded', String(!!sugList.length));
       sug.innerHTML = sugList.map(function (t, i) {
         var bits = []; if (byOut[t.id]) bits.push('has a recipe'); if (usedIn(d, t.id)) bits.push('used in ' + usedIn(d, t.id));
-        return '<li role="option" id="rc-sug' + i + '" data-i="' + i + '" aria-selected="' + (i === sugAt) + '"><span class="ic">' + pic(t.id, 1) + '</span><span class="sn">' + esc(t.n) + '</span><small>' + bits.join(' · ') + '</small></li>';
+        return '<li role="option" id="rc-sug' + i + '" data-i="' + i + '" aria-selected="' + (i === sugAt) + '"><span class="ic">' + pic(t.id, 1) + '</span><span class="sn">' + say(t.n) + '</span><small>' + bits.join(' · ') + '</small></li>';
       }).join('');
       if (sugAt >= 0) q.setAttribute('aria-activedescendant', 'rc-sug' + sugAt); else q.removeAttribute('aria-activedescendant');
     }
@@ -405,15 +409,15 @@
     function pic(id) { var ic = ICONS[id]; return ic ? '<img src="' + ic[0] + '" alt="">' : '<i></i>'; }
     function signed(n) { return (n >= 0 ? '+' : '') + mes(n); }
     function pf(c, tag) { return c.profit == null ? '<' + tag + ' class="num"></' + tag + '>' : '<' + tag + ' class="num ' + (c.profit >= 0 ? 'rc-up' : 'rc-down') + '">' + signed(c.profit) + '</' + tag + '>'; }
-    function row(id, nm, right, small, attr) {
+    function row(id, nm, right, small, attr) {   // nm: html
       var t = attr ? 'button' : 'div';
-      return '<' + t + (attr ? ' type="button" class="bx-sr pick" ' + attr : ' class="bx-sr"') + '>' + pic(id) + '<span class="nm">' + esc(nm) + '</span>' + right +
+      return '<' + t + (attr ? ' type="button" class="bx-sr pick" ' + attr : ' class="bx-sr"') + '>' + pic(id) + '<span class="nm">' + nm + '</span>' + right +
         (small ? '<small>' + esc(small) + '</small>' : '') + '</' + t + '>';
     }
     d.recipes.forEach(function (r) { outs[r.out] = (outs[r.out] || 0) + 1; });
     var cards = d.recipes.map(function (r, i) {
       var cost = costOf(d, r), fm = buy(d, r.out), n = sold(d, r.out);
-      return { r: r, i: i, cost: cost, fm: fm, sold: n, profit: cost != null && fm != null ? fm * r.qty - cost : null, low: name(r.out).toLowerCase() };
+      return { r: r, i: i, cost: cost, fm: fm, sold: n, profit: cost != null && fm != null ? fm * r.qty - cost : null, low: both(name(r.out)) };
     });
     var top = cards.filter(function (c) { return c.r.lv <= OPEN && c.profit != null && c.sold >= THIN; }).sort(function (a, b) { return b.profit - a.profit; });
     // "make 12K, sells 30K", the page's mark when under THIN sold
@@ -426,17 +430,17 @@
       var c = st.one != null ? cards[st.one] : null;
       if (c) {
         var r = c.r;
-        return '<h3 class="g-sh"><span class="rc-sn">' + esc(name(r.out)) + '</span><button type="button" class="g-smore" data-back>Back</button></h3>' +
+        return '<h3 class="g-sh"><span class="rc-sn">' + say(name(r.out)) + '</span><button type="button" class="g-smore" data-back>Back</button></h3>' +
           r.ing.map(function (g) {
             var b = best(d, g[0]), u = CZ[g[0]] ? 'https://cozy.markets/items/' + CZ[g[0]] : '', p = b ? mes(b.p * g[1]) : 'no price';
-            return row(g[0], name(g[0]) + ' ×' + num(g[1]), u && b ? '<a class="num" href="' + u + '" target="_blank" rel="noopener" title="Open on Cozy Market">' + p + '</a>' : '<span class="num">' + p + '</span>', b && b.made ? 'made, cheaper than buying' : '');
+            return row(g[0], say(name(g[0])) + ' ×' + num(g[1]), u && b ? '<a class="num" href="' + u + '" target="_blank" rel="noopener" title="Open on Cozy Market">' + p + '</a>' : '<span class="num">' + p + '</span>', b && b.made ? 'made, cheaper than buying' : '');
           }).join('') + (r.fee ? row(null, 'Fee', '<span class="num">' + num(r.fee) + '</span>') : '') +
           '<div class="g-sfoot"><span>' + esc(sums(c)) + '</span>' + pf(c, 'b') + '</div>';
       }
       var q = st.q.trim().toLowerCase(), list = q ? cards.filter(function (x) { return x.low.indexOf(q) >= 0; })
         .sort(function (a, b) { return (b.profit == null ? -Infinity : b.profit) - (a.profit == null ? -Infinity : a.profit); }) : top;
       return '<h3 class="g-sh"><span>' + (q ? 'Found ' + list.length : 'Most profit') + '</span></h3>' + (list.length
-        ? (st.all ? list : list.slice(0, 5)).map(function (x) { return row(x.r.out, name(x.r.out), pf(x, 'span'), sums(x), 'data-r="' + x.i + '"'); }).join('') +
+        ? (st.all ? list : list.slice(0, 5)).map(function (x) { return row(x.r.out, say(name(x.r.out)), pf(x, 'span'), sums(x), 'data-r="' + x.i + '"'); }).join('') +
           (list.length > 5 && !st.all ? '<div class="g-sfoot"><span>5 of ' + list.length + '</span><button type="button" class="g-smore" data-all>Show more</button></div>' : '')
         : '<p class="g-snote">' + (q ? 'No recipe by that name.' : 'Nothing has both a material price and a selling price yet.') + '</p>');
     }

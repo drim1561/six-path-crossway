@@ -1,5 +1,6 @@
 // Pixel icons (the Trail Signs look), shared by the page (the theme button) and the Grind panel (grind.js): a bitmap of # marks, one
 // SVG square per mark, crisp, taking the text color, drawn at 2 CSS pixels to the art pixel. Loaded by index.html in its head.
+// The short item names live here too (window.ItemNames, at the end), since every page script can use them.
 // window.PixelIcons = { pixelSvg, RAIL_ICONS, railIcon(name), arrowed(el, text), LINE_ICONS, lineIcon(name) }
 (function () {
 'use strict';
@@ -73,5 +74,15 @@ function lineIcon(name) {
   if (d) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.appendChild(p); }
   return s;
 }
-if (typeof window !== 'undefined') window.PixelIcons = { pixelSvg, RAIL_ICONS, railIcon, arrowed, LINE_ICONS, lineIcon };
+// Item names as they are drawn, everywhere (spec 2026-12-19 pq-tab-fresh-numbers). Only drawn: the readers, saved runs, shared drops and prices keep
+// the game's name, which is in the hover. "Overall Armor DEX Scroll: Intermediate" -> "Overall DEX 60%"; Chaos (10% too, and it can destroy the
+// item) and gear keep their words. window.ItemNames = { shortName, shortFam (a scroll's kind alone, "Overall DEX"), tip ({ title } or nothing) }
+const ODDS = { Lesser: 100, Intermediate: 60, Greater: 10 };
+const shortFam = f => f.replace(/^Overall Armor\b/, 'Overall').replace(/^One-Handed\b/i, '1H').replace(/^Two-Handed\b/i, '2H').replace(/\bBlunt Weapon\b/, 'Blunt');
+function shortName(name) {
+  const n = String(name || '').trim(), m = /^(.*) Scroll: (\w+)$/.exec(n);   // (three of the client's names end in a space)
+  return m ? shortFam(m[1]) + ' ' + (ODDS[m[2]] ? ODDS[m[2]] + '%' : m[2]) : n;
+}
+const tip = name => { const n = String(name || '').trim(); return shortName(n) === n ? {} : { title: n }; };
+if (typeof window !== 'undefined') { window.PixelIcons = { pixelSvg, RAIL_ICONS, railIcon, arrowed, LINE_ICONS, lineIcon }; window.ItemNames = { shortName, shortFam, tip }; }
 })();

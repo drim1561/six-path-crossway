@@ -8,11 +8,12 @@
 (function () {
 'use strict';
 
+const { shortName, tip: nameTip } = window.ItemNames;   // pixel-icons.js: every item name is drawn short, the game's own in the hover
 const MS = () => window.MapleScreen, GS = () => window.GrindSession;
 const MAP_SEARCH_MS = 5000;
 // KEY_SHARE: the shared drop rates, '' before the notice has shown, then seen, on or off; KEY_DROPQ the rows on their way, KEY_TOTALS everyone's, KEY_DROPPED the last runs sent
 const KEY_SHARE = 'grind.dropShare', KEY_DROPQ = 'grind.dropQ', KEY_TOTALS = 'grind.dropTotals', KEY_DROPPED = 'grind.dropsSent';
-const KEY_OPEN = 'grind.open', KEY_LAST = 'grind.last', KEY_LOCAL = 'grind.local', KEY_PRICES = 'grind.prices', KEY_HOME = 'grind.mesoHome', KEY_SIZE = 'grind.size';
+const KEY_OPEN = 'grind.open', KEY_LAST = 'grind.last', KEY_LOCAL = 'grind.local', KEY_SEEN = 'grind.seen', KEY_PRICES = 'grind.prices', KEY_HOME = 'grind.mesoHome', KEY_SIZE = 'grind.size';
 // (no window sizes are kept since round 2: the pop-out fits what it shows, so grind.layoutSizes3 is left behind, never read)
 const KEY_LAYOUT = 'grind.layout', KEY_LOOT = 'grind.loot', KEY_CLASS = 'grind.class';
 // the app's overlay: See-through (25 to 100%, in fives) and Size (60 to 160%, in tens), kept on this device
@@ -98,8 +99,8 @@ const plural = name => /s$|^meat$/i.test(name) ? name : name + 's';
 // current run of misses began (null while it works). meso: { at, unclear }: the last inventory look.
 // Returns four checks (ok green, wait amber, bad red), the one thing to do (most important first), stuck, which lights
 // up Find my game again, and the pop out's asks and steady words (see there). Red is kept for what breaks the core numbers; mesos only ever ask.
-const PQ_SAYS = { run: ['In a PQ', 'In a party quest, counting its time and EXP'], bonus: ['In the bonus stage', 'In the bonus stage, counting its EXP'],
-  chat: ['Reading the chat', 'Reading the box lines in the chat window'], wait: ['Watching for a PQ', 'Watching the minimap and the chat for a party quest'] };
+const PQ_SAYS = { run: ['In a PQ', 'In a party quest, counting its time and EXP'], bonus: ['Bonus stage', 'In the bonus stage, counting its EXP'],
+  chat: ['Reading chat', 'Reading the box lines in the chat window'], wait: ['Between PQs', 'Watching the minimap and the chat for a party quest'] };
 const STUCK_MS = 30000, STALE_MS = 15 * 60000, NO_GAME_TICKS = 20;
 // which tab the panel is on next (home first, 2026-12-15): the one it's on, unless something started and the panel isn't being used.
 // f: tab, now, kills (when the run's latest three were), pq (in a party quest map), using (the mouse or keyboard is on the panel), clickT (the
@@ -221,7 +222,7 @@ function foundNext(w, finds, now) {
 // the pickup lines just counted, as finds: one item (one with a name first) and the mesos together
 function pickupWords(p) {
   const it = p.items.find(x => x.name) || p.items[0], mesos = p.mesos.reduce((a, m) => a + (m || 0), 0);
-  return [it && ['item', it.name ? it.name + (it.qty > 1 ? ' x' + it.qty : '') : 'Item, no name'], mesos && ['mesos', '+' + fmt(mesos) + ' mesos']].filter(Boolean);
+  return [it && ['item', it.name ? shortName(it.name) + (it.qty > 1 ? ' x' + it.qty : '') : 'Item, no name'], mesos && ['mesos', '+' + fmt(mesos) + ' mesos']].filter(Boolean);
 }
 
 // the panel's potion tiles. slots: Object.values(s.slots).concat(s.retired || []), where a retired slot is flagged
@@ -480,6 +481,20 @@ function mount(root, deps) {
   const going = () => !!session && session.firstKillT != null;
   // carry on after a reload or a dropped share. One whose 30 minutes ran out meanwhile is closed as it should be once the page is up (closeDue)
   if (open && open.tLast && (open.firstKillT != null || Date.now() - open.tLast < RESUME_MS)) { session = open; if (!GS().expire(open, Date.now())) mapId = open.mapId || null; }
+  // The app opened anew starts empty (spec 2026-12-19 pq-tab-fresh-numbers). sessionStorage outlives a Reload and ends with the app, so a Reload
+  // carries on. The run and the party quest pace are held, not shown: closed under 5 minutes after its last EXP read (KEY_SEEN), the first
+  // EXP read that fits brings them back (heldRead). Else they go (putAway)
+  const FRESH_MS = 5 * 60000, SEEN_EVERY = 10000;
+  let held = null, lastSeen = null, seenSaved = 0;
+  if (app) {
+    let anew = false;
+    try { anew = !sessionStorage.getItem('grind.opened'); sessionStorage.setItem('grind.opened', '1'); } catch (e) { /* storage blocked: it carries on */ }
+    if (anew) {
+      const seen = jget(KEY_SEEN, null);
+      held = { run: session, pace: jget('grind.pqStreak', null), seen, quick: !!seen && Date.now() - seen.t < FRESH_MS, bad: 0, cut: 0 };
+      session = null; mapId = null; store.set(KEY_LAST, '');
+    }
+  }
   // per share: where the EXP line is, the measured stretch, and what each reader last saw
   const st = { line: null, m: null, fw: 0, fh: 0, reads: 0, ticks: 0, expMiss: 0, measureAt: 0, levelAt: 0, level: null, party: null, slots: {}, lastSave: 0,
     sharing: false, stopped: false, potNone: false, potCount: 0, h: null, recent: [] };
@@ -1617,7 +1632,7 @@ function mount(root, deps) {
   let chatT = null, chatTKey = '', chatCv = null, itemByKey = null;
   // the pace of party quests back to back (GrindSession.pqStreak), on this device only, so a reload doesn't lose it
   const KEY_STREAK = 'grind.pqStreak';
-  let streak = jget(KEY_STREAK, null), streakSaved = 0;
+  let streak = held ? null : jget(KEY_STREAK, null), streakSaved = 0;
   function saveStreak(now) { if (streak) { streakSaved = now; jset(KEY_STREAK, streak); } }
   function pqRaw() { const L = jget(KEY_PQ, null); return L && Array.isArray(L.fin) && Array.isArray(L.box) ? { ...L, bonus: L.bonus || [] } : { fin: [], box: [], bonus: [] }; }
   // a bonus stage over (GrindSession.pqStreak's put): one entry each, written again under its id when you walked back in
@@ -1701,7 +1716,7 @@ function mount(root, deps) {
     pqBusy = true;
     (pqDown === uid || !api.listPq ? Promise.resolve(null) : api.listPq()).then(rows => {
       if (rows) { jset(KEY_PQ, GS().pqMerge(pqRaw(), rows, uid, PQ_KEEP)); pqDown = uid; }
-      const out = GS().pqToSend(pqRaw(), uid, 200, streak && streak.b && streak.b.id);
+      const K = streak || (held && held.pace), out = GS().pqToSend(pqRaw(), uid, 200, K && K.b && K.b.id);
       return out.length && api.savePq(out).then(() => { jset(KEY_PQ, GS().pqSent(pqRaw(), out.map(r => r.id), uid)); return true; });
     }).then(more => { pqBusy = false; render(); if (more) pqSend(); },
       () => { pqBusy = false; pqT = setTimeout(() => { pqT = null; pqSend(); }, 60000); });
@@ -1710,7 +1725,19 @@ function mount(root, deps) {
   // shows once there is a finish or a box, or while you're in a party quest
   // Two parts behind chips, Runs and Boxes (Rimmah, 2026-12-16: what the boxes gave made one long list)
   // and Bonus once there has been a bonus stage. While you're in one (bonusTop) the tab is about it: the members with their cut
-  let sPqKey = null, pqPart = 'runs', pqMore = false;
+  // Boxes is what they gave in groups, one open at a time: pqOpen its name, null all closed, undefined none pressed yet (the one worth the most)
+  let sPqKey = null, pqPart = 'runs', pqMore = false, pqOpen;
+  function boxGroups(T) {
+    const open = pqOpen === undefined ? T.groups.reduce((a, b) => !a || b.worth > a.worth ? b : a, null).name : pqOpen;
+    const row = x => {
+      const src = lootIdx && lootIdx.items[x.id] ? cellPic(lootIdx.items[x.id][3]) : null, worth = x.each ? (x.src === 'npc' ? 'NPC ' : '') + fmtK(x.each) + ' each, ' + fmtK(x.worth) + ' in all' : 'no price yet';
+      const kids = [src ? el('img', { src, alt: '' }) : el('i'), el('span', { class: 'nm' }, shortName(x.name)), el('span', { class: 'num' }, '×' + fmt(x.qty))], title = [nameTip(x.name).title, worth].filter(Boolean).join(' · ');
+      return x.id ? el('button', { type: 'button', class: 'bx-sr pick', 'data-k': 'item' + x.id, title, onclick: () => { pqOpen = open; seeShops(x.name.trim()); } }, kids) : el('div', { class: 'bx-sr', title }, kids);
+    };
+    return [foldRow(['If you sold it all', 'from ' + fmt(T.opened) + (T.opened === 1 ? ' box' : ' boxes'), fmtK(T.total), 'gold']),
+      ...T.groups.map(G => el('div', { class: 'g-pqg' }, el('button', { type: 'button', class: 'g-mfold', 'data-k': G.name, 'aria-expanded': String(G.name === open), onclick: () => { pqOpen = G.name === open ? null : G.name; renderSecPq(); } },
+        el('span', { class: 'g-kl' }, G.name + ' ', el('small', {}, fmt(G.items.length)), lineIcon('down')), el('b', { class: 'g-kn' }, fmtK(G.worth))), ...(G.name === open ? G.items.map(row) : [])))];
+  }
   function renderSecPq() {
     const L = pqLog(), off = !pqHere() && !L.fin.length && !L.box.length && !L.bonus.length;
     if (SP.secB.pq.hidden !== off) { SP.secB.pq.hidden = off; syncSec(); overlay.fit(); }
@@ -1731,20 +1758,22 @@ function mount(root, deps) {
     const Bo = T.bonus, up = v => '+' + (v < 0.1 ? v.toFixed(2) : v.toFixed(1)) + '%';
     if (Bo.n) rows.push(['Bonus stages', 'Last one ' + up(Bo.list[0].pct), up(Bo.pct), 'gold']);
     else if (pqPart === 'bonus') pqPart = 'runs';
-    const key = JSON.stringify([rows, T.items, T.unread, pqPart, pqMore, Bo.n, new Date().toDateString(), !!lootIdx]);
+    const key = JSON.stringify([rows, T.items, T.unread, pqPart, pqMore, pqOpen, Bo.n, new Date().toDateString(), !!lootIdx]);
     if (key === sPqKey) return;
     sPqKey = key;
-    const pic = id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null, boxes = pqPart === 'boxes', bonus = pqPart === 'bonus';
+    const boxes = pqPart === 'boxes', bonus = pqPart === 'bonus', at = SP.sPq.ownerDocument.activeElement, held = SP.sPq.contains(at) ? at.dataset.k : null;
     const day = t => { const d = new Date(t).toDateString(); return (d === new Date().toDateString() ? 'Today' : d === new Date(Date.now() - 86400000).toDateString() ? 'Yesterday' : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + ', ' + timeOfDay(t); };
     const cell = (v, w, c) => el('div', { class: 'g-cell' }, el('div', {}, el('b', { class: c || '' }, v), el('small', {}, w)));
-    const chip = (k, w) => el('button', { type: 'button', class: 'g-mchip', 'aria-pressed': String(k === pqPart), onclick: () => { pqPart = k; pqMore = false; SP.sec.scrollTop = 0; renderSecPq(); } }, w);
+    const chip = (k, w) => el('button', { type: 'button', class: 'g-mchip', 'data-k': k, 'aria-pressed': String(k === pqPart), onclick: () => { pqPart = k; pqMore = false; SP.sec.scrollTop = 0; renderSecPq(); } }, w);
     SP.sPq.replaceChildren(...[el('h3', { class: 'g-sh' }, el('span', {}, 'Party quests')), el('div', { class: 'g-mobrow' }, chip('runs', 'Runs'), chip('boxes', 'Boxes'), Bo.n ? chip('bonus', 'Bonus') : null),
       bonus ? el('div', { class: 'g-cells two' }, cell(up(Bo.pct), Bo.n + (Bo.n === 1 ? ' bonus' : ' bonuses'), 'gold'), cell(up(Bo.avg), 'A bonus')) : null,
       ...(boxes ? [] : bonus ? Bo.list.slice(0, pqMore ? Infinity : 5).map(x => [day(x.t), fmtDur(Math.max(1, x.ms / 60000)) + ' · ' + fmtK(x.exp), up(x.pct), 'gold']) : rows).map(foldRow),
-      bonus && Bo.n > 5 ? el('div', { class: 'g-sfoot' }, el('span', {}, (pqMore ? 'All ' : '5 of ') + Bo.n), el('button', { type: 'button', class: 'g-smore', onclick: () => { pqMore = !pqMore; renderSecPq(); } }, pqMore ? 'Show less' : 'Show more')) : null,
+      bonus && Bo.n > 5 ? el('div', { class: 'g-sfoot' }, el('span', {}, (pqMore ? 'All ' : '5 of ') + Bo.n), el('button', { type: 'button', class: 'g-smore', 'data-k': 'more', onclick: () => { pqMore = !pqMore; renderSecPq(); } }, pqMore ? 'Show less' : 'Show more')) : null,
       boxes && !T.items.length ? el('p', { class: 'g-snote' }, 'What your boxes give shows here.') : null,
-      boxes && T.items.length ? window.GrindNow.table({ el, fmtK }, ['Got', 'Worth'], T.items.map(x => ({ id: x.id, src: pic(x.id), name: x.name, sub: x.each ? (x.src === 'npc' ? 'NPC ' : '') + fmtK(x.each) + ' each' : '', got: x.qty, worth: x.worth }))) : null,
+      ...(boxes && T.items.length ? boxGroups(T) : []),
       boxes && T.unread ? el('div', { class: 'g-sfoot' }, el('span', {}, fmt(T.unread) + ' not read')) : null].filter(Boolean));
+    const again = held && SP.sPq.querySelector('[data-k="' + held + '"]');   // redrawn under the keyboard: it stays where it was
+    if (again) again.focus({ preventScroll: true });
     if (popOpenNow && strip.dataset.sec === 'pq') overlay.fit();
   }
 
@@ -1942,8 +1971,36 @@ function mount(root, deps) {
   }
   // how many of each potion the run has drunk, by name
   function drunkOf(s) { const by = {}; for (const x of Object.values(s.slots).concat(s.retired || [])) if (x.name && x.used) by[x.name] = (by[x.name] || 0) + x.used; return by; }
+  // a read while the last opening's numbers are held: true when it's skipped. One that doesn't fit may be a misread, so it takes two in a row
+  function heldRead(r) {
+    if (r.exp == null) return true;   // a potion read would start a new run over the kept one
+    if (GS().cutNumber(r.exp, r.pct)) { held.cut++; return true; }   // part of it is covered: it says nothing about who this is
+    held.cut = 0;
+    if (GS().sameSpot(held.seen, r)) {
+      const { run, pace } = held;
+      held = null; session = run; streak = pace;
+      if (run && mapId == null && run.mapId) { mapId = run.mapId; mapSel.value = String(mapId); mapPick.sync(); showMap(); }
+      return false;
+    }
+    if (++held.bad < 2) return true;
+    putAway();
+    return false;
+  }
+  // the held numbers go: the run into the history, closed as New run does, and the pace. A bonus stage in it is written down first
+  function putAway() {
+    const { run, pace } = held;
+    held = null;
+    if (pace && (pace.b || pace.put)) { streak = GS().pqStreak({ b: pace.b, put: pace.put }, { t: Infinity }, null); if (streak.put) { keepBonus(); pqSend(); } }
+    streak = null; store.set(KEY_STREAK, '');
+    if (run && run.firstKillT != null) { session = run; GS().expire(session, Infinity); closeRun(true); }
+    else store.set(KEY_OPEN, '');
+    store.set(KEY_LAST, ''); ended = null;
+  }
+  const saveSeen = () => { if (lastSeen) { seenSaved = lastSeen.t; jset(KEY_SEEN, lastSeen); } };
   // one reading into the run: its first kill starts it, and 30 minutes without one closes it (GrindSession)
   function takeReading(reading, mesos) {
+    if (held && heldRead(reading)) { render(); return; }
+    if (app && reading.exp != null && !GS().cutNumber(reading.exp, reading.pct)) { lastSeen = { t: reading.t, exp: reading.exp, pct: reading.pct }; if (!(reading.t - seenSaved < SEEN_EVERY)) saveSeen(); }
     // a party quest (grind.json pq): no grind run in any of its maps, bonus stage and exit included. A map that
     // doesn't read (the stage still loading, a covered minimap) keeps the last one for 2 minutes, or 10 (as the streak) when the stage
     // after the last one read has no minimap picture (KPQ 2 to 4) and there's no finish yet
@@ -2175,7 +2232,7 @@ function mount(root, deps) {
   // the account, or after LET_GO_MS; anything still on its way by then is kept on this device, so it isn't lost
   const nothingWaiting = () => !busy && !nextT && !waiting.size;
   function letGo() {
-    capture.stop();
+    capture.stop(); saveSeen();
     return new Promise(res => {
       const done = () => {
         clearTimeout(timer); settled = null;
@@ -2507,7 +2564,7 @@ function mount(root, deps) {
     const bagNow = opening && !(opening.countedT != null && Date.now() - opening.countedT >= BAG_COUNTED_MS) ? opening : null;
     const pq = pqHere() || pqTop() ? pqDoing() : null;
     const h = lastHealth = health({ t: Date.now(), pq, app: !!app, waiting: !!st.waiting, sharing: st.sharing, stopped: !!st.stopped, hasSession: going(), noGame: !st.reads && (st.noLine || 0) >= NO_GAME_TICKS, exp: st.h.exp, level: st.h.level, levelNow: st.level,
-      size: st.h.size, counts: st.h.counts, potNone: st.potNone, potCount: st.potCount, slotsHidden: !!st.slotsHidden, killed: !!s && (s.gainExp > 0 || s.gainPct > 0), idle: !!s && GS().idleNow(s), timing: !!s && !GS().settled(s), cut: !!(s && s.cut && s.cut.n >= 3), jump: s && s.meso && s.meso.jump && !linesLead() && !pq ? s.meso.jump : null,
+      size: st.h.size, counts: st.h.counts, potNone: st.potNone, potCount: st.potCount, slotsHidden: !!st.slotsHidden, killed: !!s && (s.gainExp > 0 || s.gainPct > 0), idle: !!s && GS().idleNow(s), timing: !!s && !GS().settled(s), cut: !!(s && s.cut && s.cut.n >= 3) || !!(held && held.cut >= 3), jump: s && s.meso && s.meso.jump && !linesLead() && !pq ? s.meso.jump : null,
       meso: { at: s && s.meso && s.meso.last ? s.meso.last.t : null, unclear: !!(st.mesoOpen && st.mesoUnclear && !st.mesoGot) },
       loot: { on: lootOn, pictures: lootReady, started: !!(s && s.bag && s.bag.startT), lead: linesLead(), quiet: GS().linesQuiet(s), bagOpen: !!bagNow } });
     // the pill over the buttons goes by what the core numbers need (mesos only ever ask)
@@ -2940,7 +2997,7 @@ function mount(root, deps) {
     const L = R.loot, items = L && L.items && L.items.length ? window.GrindNow.pickedRows(L, [], lootIdx || { cells: {} }, PICKED_SHOWN, drops).rows : [];
     E.loot.replaceChildren(...(items.length ? [el('h3', { class: 'g-endh' }, 'What you looted'), el('div', { class: 'k-rows' }, ...items.map(it => el('div', { class: 'k-row' },
       el('span', { class: 'k-ring' }, cellPic(it.cell) ? el('img', { src: cellPic(it.cell), alt: '' }) : null),
-      el('span', { class: 'g-nnm' }, el('span', { class: 'g-nn' }, it.name), it.n > 1 ? el('b', { class: 'g-endn' }, fmt(it.n)) : null),
+      el('span', { class: 'g-nnm' }, el('span', { class: 'g-nn', ...nameTip(it.name) }, shortName(it.name)), it.n > 1 ? el('b', { class: 'g-endn' }, fmt(it.n)) : null),
       el('span', { class: 'g-nv' + (L.best && it.key === L.best.key ? ' gold' : '') }, K(it.fm ? it.fm : it.value)))))] : []));
     E.credit.replaceChildren(creditOf(drops && drops.date));
   }
@@ -3609,13 +3666,13 @@ function mount(root, deps) {
     const X = rateIdx, of = (mob, id) => untold(id) ? NO_RATE : X.item(mob, id);
     return { key: (totals ? totals.t : 0) + (lootIdx ? 'i' : ''),
       cell: (mob, id) => { const r = of(mob, id); return { text: r.either ? 'either' : r.words || '·', dim: !!r.either || r.d < 3 }; },
-      extra: (mob, caught) => X.fresh(mob).map(id => { const w = lootEach(id); return { id, short: lootName(id), n: (caught && caught.get(id)) || 0, npcEach: lootIdx && lootIdx.items[id] ? lootIdx.items[id][2] : 0, price: w.src === 'fm' ? w.each : null, cozy: null, fm: w.src === 'fm', fresh: true }; }),
+      extra: (mob, caught) => X.fresh(mob).map(id => { const w = lootEach(id); return { id, name: lootName(id), n: (caught && caught.get(id)) || 0, npcEach: lootIdx && lootIdx.items[id] ? lootIdx.items[id][2] : 0, price: w.src === 'fm' ? w.each : null, cozy: null, fm: w.src === 'fm', fresh: true }; }),
       foot: mob => { const k = X.kills(mob), p = X.players(mob); return k ? fmt(k) + ' kills by ' + fmt(p) + (p === 1 ? ' player' : ' players') + '. What was picked up, so the real rate is a bit higher' : 'Rates fill in as people grind here'; },
       view: (mob, id, back) => {
         const r = of(mob, id), at = drops.items[id] || {}, w = at.p ? { each: at.p, src: 'fm' } : lootEach(id), src = lootPic(id), name = b => (data.mobs[b] || [''])[0];
         const row = m => el('div', { class: 'dr-row' }, el('span', {}, panelMap(m.map), el('small', {}, fmt(m.d) + ' in ' + fmt(m.k) + ' kills')), el('b', {}, window.DropRates.words(m.d, m.k, r.players, r.killers) || '·'));
         return el('div', { class: 'dr-view' }, el('button', { type: 'button', class: 'dr-back', onclick: back }, 'Back'),
-          el('div', { class: 'dr-head' }, src ? el('img', { src, alt: '' }) : null, el('b', {}, lootName(id)), el('span', {}, w.each ? (w.src === 'fm' ? '' : 'NPC ') + fmtK(w.each) : 'no price yet')),
+          el('div', { class: 'dr-head' }, src ? el('img', { src, alt: '' }) : null, el('b', nameTip(lootName(id)), shortName(lootName(id))), el('span', {}, w.each ? (w.src === 'fm' ? '' : 'NPC ') + fmtK(w.each) : 'no price yet')),
           el('b', { class: 'dr-big' }, r.words || '·'),
           el('p', {}, r.either ? 'From ' + r.either.map(name).join(' or ') + '. They all drop it, so it can\'t be told which one did. ' + fmt(r.d) + ' picked up in ' + fmt(r.k) + ' kills of them together.'
             : r.k ? fmt(r.d) + ' picked up in ' + fmt(r.k) + ' ' + name(mob) + ' kills, all maps.' : r.untold ? "The pickup lines can't tell this one apart, so it has no rate." : 'Nobody has counted a kill for it yet.'),
@@ -3646,7 +3703,7 @@ function mount(root, deps) {
       mobs.length > 1 ? el('div', { class: 'g-mobrow' }, ...mobs.map(m => el('button', { type: 'button', class: 'g-mchip', 'aria-pressed': String(m.id === sMob), onclick: () => { sMob = m.id; sMore = false; SP.sec.scrollTop = 0; renderSecDrops(); } }, m.name))) : null,
       !mobs.length ? el('p', { class: 'g-snote' }, 'Pick your map to see what drops here.')
         : !rows.length ? el('p', { class: 'g-snote' }, drops ? 'No drops logged for this one yet.' : '·')
-        : window.GrindNow.table({ el, fmtK }, ['Got', 'Rate', 'FM'], (sMore ? rows : rows.slice(0, 5)).map(r => ({ id: r.id, src: pic(r.id), name: r.short, got: r.n, rate: X && X.cell(sMob, r.id), open: () => go({ mob: sMob, id: r.id }, '.dr-back'),
+        : window.GrindNow.table({ el, fmtK }, ['Got', 'Rate', 'FM'], (sMore ? rows : rows.slice(0, 5)).map(r => ({ id: r.id, src: pic(r.id), name: r.name, got: r.n, rate: X && X.cell(sMob, r.id), open: () => go({ mob: sMob, id: r.id }, '.dr-back'),
           fm: r.cozy || r.fm ? r.price : null, cozy: r.cozy, tag: r.fresh ? el('span', { class: 'k-tag dr-new' }, 'new') : r.you ? el('span', { class: 'k-tag y' }, 'For you') : null }))),
       X && rows.length ? el('p', { class: 'g-snote dr-foot' }, X.foot(sMob)) : null,
       rows.length > 5 ? el('div', { class: 'g-sfoot' }, el('span', {}, (sMore ? 'All ' : '5 of ') + rows.length), el('button', { type: 'button', class: 'g-smore', onclick: () => { sMore = !sMore; if (!sMore) SP.sec.scrollTop = 0; renderSecDrops(); } }, sMore ? 'Show less' : 'Show more')) : null].filter(Boolean));
@@ -3835,7 +3892,7 @@ function mount(root, deps) {
     if (!hits.length) return [el('p', { class: 'g-snote' }, 'No item by that name. Try one word of it.')];
     const shown = hits.slice(0, B.more ? FOUND_MORE : FOUND), n = hits.length;
     return [...shown.map(it => el('button', { type: 'button', class: 'bx-sr pick g-hres', onclick: () => openIn(B, it.name) }, itemPic(it),
-      el('span', { class: 'nm' }, it.name), el('span', { class: it.price ? 'num' : 'g-hno' }, it.price ? fmtK(it.price) : it.npc ? 'NPC ' + fmtK(it.npc) : 'no price yet'),
+      el('span', { class: 'nm', ...nameTip(it.name) }, shortName(it.name)), el('span', { class: it.price ? 'num' : 'g-hno' }, it.price ? fmtK(it.price) : it.npc ? 'NPC ' + fmtK(it.npc) : 'no price yet'),
       el('small', {}, !it.mobs.length ? 'No monster on our drop list' : it.mobs.length === 1 ? data.mobs[it.mobs[0]][0] : it.mobs.length + ' monsters'))),
     n > shown.length ? moreRow(B, shown.length + ' of ' + n + (B.more ? '. Type more of the name.' : ''), !B.more) : null].filter(Boolean);
   }
@@ -3849,7 +3906,7 @@ function mount(root, deps) {
   const outLink = (href, o, ...kids) => el('a', Object.assign({ href, target: '_blank', rel: 'noopener', onclick: e => { if (app) { e.preventDefault(); window.open(href, '_blank'); } } }, o), ...kids);
   const backBtn = B => el('button', { type: 'button', class: 'g-smore g-hback', onclick: () => findNew(B) }, 'Back to results');
   // an item's picture, name and price, small the words under the price
-  const itemHead = (pic, name, price, small) => el('div', { class: 'g-item' }, pic, el('b', { class: 'g-me-nm' }, name), el('div', {}, price, el('small', {}, small)));
+  const itemHead = (pic, name, price, small) => el('div', { class: 'g-item' }, pic, el('b', { class: 'g-me-nm', ...nameTip(name) }, shortName(name)), el('div', {}, price, el('small', {}, small)));
   const cozyHead = (it, pic) => itemHead(pic, it.name, !it.price ? el('b', { class: 'g-kn' }, it.npc ? fmtK(it.npc) : '·') : outLink('https://cozy.markets/items/' + it.cozy, { class: 'g-kn', title: 'Open on Cozy Markets' }, fmtK(it.price)),
     it.price ? (it.sold ? 'FM price' : 'asking price, few sales') : it.npc ? 'what an NPC pays' : 'no price yet');
   const cozySays = () => el('p', { class: 'g-snote' }, 'Prices from Cozy Markets, ' + itemsDay);
@@ -3876,8 +3933,8 @@ function mount(root, deps) {
   function newPrice() { PR.n++; clearTimeout(PR.t); Object.assign(PR, { it: null, id: null, stats: [], more: false, tab: 'shops', ans: null, err: '', fav: null }); priceTab('look'); }
   function seeShops(name) {
     const B = finders.prices;
-    B.q.value = name; openIn(B, name); pickSec('prices');
-    B.F.querySelector('.g-hback').focus({ preventScroll: true });
+    loadItems(); B.q.value = name; openIn(B, name); pickSec('prices');
+    (B.F.querySelector('.g-hback') || B.q).focus({ preventScroll: true });
   }
   function askPrices(wait) {
     const n = ++PR.n; clearTimeout(PR.t);
@@ -3975,7 +4032,7 @@ function mount(root, deps) {
       lightStar(star, true);
       // (the row takes the click, the name is the button the keyboard opens it with)
       return el('tr', { onclick: () => openFav(f) }, el('td', {}, star), el('td', {}, el('button', { type: 'button', class: 'g-fname' }, src ? el('img', { src, alt: '' }) : el('i'),
-        el('span', {}, f.name, has.length ? el('small', {}, has.join(', ') + ' or more') : itemsAll && isGear(f.id) ? el('small', {}, 'any stats') : null))), ...FAV_NUMS.map(k => num(f, k)));
+        el('span', nameTip(f.name), shortName(f.name), has.length ? el('small', {}, has.join(', ') + ' or more') : itemsAll && isGear(f.id) ? el('small', {}, 'any stats') : null))), ...FAV_NUMS.map(k => num(f, k)));
     };
     const th = (w, o) => el('th', Object.assign({ scope: 'col' }, o), w);
     FV.box.replaceChildren(...(L.length ? [el('table', {}, el('thead', {}, el('tr', {}, th('', { 'aria-label': 'Favorite' }), th('Item'), th('Cheapest', { class: 'num' }), th('Usual', { class: 'num' }), th('Shops, 30 min', { class: 'num' }))), el('tbody', {}, L.map(row)))] : []));
@@ -4201,6 +4258,7 @@ function mount(root, deps) {
     homeL = L; renderSecHome();
   }
 
+  if (held && !held.quick) putAway();
   showLast(); closeDue(Date.now());
   showMap(); renderNotices(); render(); resend(); const firstList = listSessions();
   // what the card needs comes after the page is up, each on its own: one that fails leaves the card as it was

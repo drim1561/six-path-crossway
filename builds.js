@@ -1592,14 +1592,15 @@ function dropGroups(mobId, clsId, lv, data) {
   return out;
 }
 // Lowercase letters, digits and single spaces, so "cats eye" finds Cat's Eye and "(" finds nothing.
+const shortItem = n => window.ItemNames ? window.ItemNames.shortName(n) : n, shortFam = f => window.ItemNames ? window.ItemNames.shortFam(f) : f, nameTip = n => window.ItemNames ? window.ItemNames.tip(n) : {};   // pixel-icons.js
 const normName = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
 // Items on the drop list whose name holds the query: names that start with it first, then shorter, then A to Z. One entry
 // per item id, so the few names two items share (Lemon, Blue Moon) show twice.
 function findItems(query, data) {
   const q = normName(query);
   if (!q || !data.drops) return [];
-  return Object.entries(data.drops.names).map(([id, name]) => ({ id: +id, name, n: normName(name) })).filter(x => x.n.includes(q))
-    .sort((a, b) => b.n.startsWith(q) - a.n.startsWith(q) || a.name.length - b.name.length || (a.n < b.n ? -1 : a.n > b.n ? 1 : a.id - b.id))
+  return Object.entries(data.drops.names).map(([id, name]) => ({ id: +id, name, n: normName(name), short: normName(shortItem(name)) })).filter(x => x.n.includes(q) || x.short.includes(q))
+    .sort((a, b) => (b.n.startsWith(q) || b.short.startsWith(q)) - (a.n.startsWith(q) || a.short.startsWith(q)) || a.name.length - b.name.length || (a.n < b.n ? -1 : a.n > b.n ? 1 : a.id - b.id))
     .slice(0, 8).map(({ id, name }) => ({ id, name }));
 }
 // Every monster that drops an item. ranked: rows of the guide's ranking, by EXP an hour, then kills an hour (EXP an hour
@@ -2075,7 +2076,7 @@ function renderOverview(g, cls) {
   const paid = route.rows.map(r => r.swap ? plainRow([E('b', {}, 'Swap to ' + aItem(r.item)), ...(r.marked ? [' ', tag.cloneNode(true)] : [])], money(r.cost),
     'In place of your ' + r.from + ': ' + changeText(r.gain) + ', clean. ' + money(r.price) + ' on Cozy. ' + sooner(r.sooner))
     : plainRow([E('b', {}, r.item + ', ' + plain(r.slots, 'slot') + ' left'), ...(r.marked ? [' ', tag.cloneNode(true)] : [])], money(r.cost),
-    (r.read ? '' : 'Guessing a clean ' + r.item + '. ') + r.slots + ' ' + r.tier + ' ' + r.family + (r.slots === 1 ? ' scroll, ' : ' scrolls, ') + gainText(r, r) + (r.sure ? ' for sure' : '') + '. ' + money(r.price) + ' each on Cozy.'
+    (r.read ? '' : 'Guessing a clean ' + r.item + '. ') + r.slots + ' ' + r.tier + ' ' + shortFam(r.family) + (r.slots === 1 ? ' scroll, ' : ' scrolls, ') + gainText(r, r) + (r.sure ? ' for sure' : '') + '. ' + money(r.price) + ' each on Cozy.'
     + (physical(cls) && r.per1 ? ' About ' + money(r.per1) + ' per 1% damage.' : '') + ' ' + sooner(r.sooner)));
   const set = route.set && plainRow([E('b', {}, 'All the marked ones and leveling')], route.set.sooner > 0 ? plain(route.set.sooner, 'level') + ' sooner' : money(route.set.cost),
     money(route.set.cost) + ' for all of them. ' + lands(route.set.levels), true);
@@ -2209,7 +2210,7 @@ const plain = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
 // "Cape, lv 50 (in 4)", without the slot when the name already says it (Gold Moon Shoes, lv 40).
 const gearText = (d, lv) => (d.slot && !(' ' + d.name.toLowerCase() + ' ').includes(' ' + d.slot.toLowerCase() + ' ') ? d.slot + ', ' : '') + 'lv ' + d.level
   + (lv !== undefined && d.soon ? ' (in ' + (d.level - lv) + ')' : '');
-const dropRow = (d, cls, lv) => E('div', { class: cls }, itemPic(d.id), E('span', {}, E('b', {}, d.name), d.slot ? [' ', E('span', { class: 'small' }, gearText(d, lv))] : null));
+const dropRow = (d, cls, lv) => E('div', { class: cls }, itemPic(d.id), E('span', {}, E('b', nameTip(d.name), shortItem(d.name)), d.slot ? [' ', E('span', { class: 'small' }, gearText(d, lv))] : null));
 // The whole list for a monster, grouped: For you, Scrolls, Ores, then Everything else folded behind its own show more
 // (.b-dextra and .b-dmore, so the maps' show more doesn't open it).
 function dropList(m, dg, lv) {
@@ -2273,7 +2274,7 @@ function drawFind() {
   if (!box || !g) return;
   const list = box.querySelector('#b-find-list'), out = box.querySelector('#b-find-out'), q = ui.find.q.trim();
   const hits = ui.find.id === null ? findItems(q, ui.data) : [];
-  list.replaceChildren(...hits.map(it => E('button', { type: 'button', class: 'b-sug', onclick: () => pickFind(it) }, itemPic(it.id), it.name)));
+  list.replaceChildren(...hits.map(it => E('button', { type: 'button', class: 'b-sug', onclick: () => pickFind(it), ...nameTip(it.name) }, itemPic(it.id), shortItem(it.name))));
   list.hidden = !hits.length;
   if (!q) return out.replaceChildren(E('p', { class: 'small' }, "Type an item to see who drops it and where you'd level best farming it."));
   if (ui.find.id === null) return out.replaceChildren(...(hits.length ? [] : [E('p', { class: 'small' }, 'No drops logged for “' + q + '” yet.')]));
@@ -2292,7 +2293,7 @@ function drawFind() {
     ...d.others.map(m => E('div', { class: 'b-fbox k-card dim' }, head(m),
       m.mapId != null ? [small('Not a training spot'), small(shortMap(m.map)), link(m.mapId)] : small('No map for it in the game files')))];
   out.replaceChildren(
-    E('div', { class: 'b-fhead' }, itemPic(id), E('div', {}, E('b', { class: 'b-name' }, name), small(gear ? gear.slot + ', lv ' + gear.level + ', ' + wearers(gear.job) : kindOf(id, name)))),
+    E('div', { class: 'b-fhead' }, itemPic(id), E('div', {}, E('b', { class: 'b-name', ...nameTip(name) }, shortItem(name)), small(gear ? gear.slot + ', lv ' + gear.level + ', ' + wearers(gear.job) : kindOf(id, name)))),
     E('p', { class: 'small' }, (n === 1 ? '1 monster drops it.' : n + ' monsters drop it.')
       + (d.ranked.length > 1 ? " They're sorted by the EXP you'd get an hour while you farm." : '')
       + (d.ranked.length ? ' Nobody knows the drop rates, so kills an hour is your chances: more kills, more tries.' : '')),
@@ -2613,7 +2614,7 @@ function compareCard(c) {
     E('td', { class: 'n' }, t.cost ? money(t.cost) : ''),
     E('td', { class: 'n' }, t.per1 !== null ? money(t.per1) : ''));
   return E('div', { class: 'b-scard k-card' },
-    E('div', { class: 'top' }, itemPic(c.itemId), E('div', {}, E('b', {}, c.family))),
+    E('div', { class: 'top' }, itemPic(c.itemId), E('div', {}, E('b', { title: c.family }, shortFam(c.family)))),
     E('div', { class: 'small' }, plain(c.slots, 'slot') + ' on ' + aItem(c.item) + '.'),
     E('table', { class: 'b-table' }, E('thead', {}, E('tr', {}, ...['Scroll', 'Odds', 'Each', "You'd expect", 'EXP an hour', 'Cost', 'Per 1%']
       .map((h, j) => E('th', { class: j ? 'n' : '' }, h)))), E('tbody', {}, c.tiers.map(row))));
@@ -2636,7 +2637,7 @@ function renderScrolls(g) {
       itemPic(c.itemId),
       E('div', {},
         i === 0 && c.deal ? [E('span', { class: 'k-tag' }, 'Best per meso'), ' '] : null,
-        E('b', {}, c.family), ' ',
+        E('b', { title: c.family }, shortFam(c.family)), ' ',
         dealName(c, t) + ': ' + gainText(c, t) + ', ' + t.dmg + '% more damage.',
         c.deal && c.itemCozy ? [' ', E('a', { href: 'https://cozy.markets/items/' + c.itemCozy, target: '_blank', rel: 'noopener' }, 'Or buy one scrolled')] : null),
       right);

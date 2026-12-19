@@ -6,14 +6,7 @@
 (function () {
 'use strict';
 
-const ODDS = { Lesser: 100, Intermediate: 60, Greater: 10 };
-
-// "Cape Accuracy Scroll: Intermediate" -> "Cape Accuracy 60%"; Chaos and plain gear keep their words.
-function shortName(name) {
-  const m = /^(.*) Scroll: (\w+)$/.exec(name || '');
-  if (!m) return name || '';
-  return m[1] + ' ' + (ODDS[m[2]] ? ODDS[m[2]] + '%' : m[2]);
-}
+const { shortName, tip } = window.ItemNames;   // pixel-icons.js
 
 // What each monster on the map drops, one column a monster: the three most numerous (the same ones the stage draws), each
 // with its own FM priced drops, priciest first, up to 3 rows (4 for a lone monster, which flows in two columns). Fewer than
@@ -128,14 +121,14 @@ function pickedRows(loot, wanted, L, limit = 5, D = null) {
 
 // Home's item search (spec 2026-12-16-home-look-and-item-search). itemList: every item there is, one for each name (P = data/item-prices.json,
 // X = data/nx-icons.json, the NX items, pets and Setup the loot sheet leaves out):
-// { name, find: its words as findItems compares them, ids: its game ids, more than one where items share a name (mostly his and hers), none for
+// { name, find: its words as findItems compares them, also: the same of its short name, ids: its game ids, more than one where items share a name (mostly his and hers), none for
 // the few names only Cozy has, cell: its picture, 'nx' and the number on X's sheet, or null, npc, price, cozy, sold: the price comes from sales, mobs: ids }
 const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 function itemList(L, D, P, X) {
   const by = new Map(), key = n => plain(n) || String(n).trim();   // (Cozy spells some names with other marks)
   const add = (name, cell, npc, p, id) => {
     const k = key(name), had = by.get(k);
-    if (!had) by.set(k, { name: String(name).trim(), find: plain(name), cell, npc: npc || 0, price: p ? p[0] : null, cozy: p ? p[1] : null, sold: !!(p && p[2]), mobs: [], ids: id ? [+id] : [] });
+    if (!had) by.set(k, { name: String(name).trim(), find: plain(name), also: plain(shortName(name)), cell, npc: npc || 0, price: p ? p[0] : null, cozy: p ? p[1] : null, sold: !!(p && p[2]), mobs: [], ids: id ? [+id] : [] });
     else {
       if (id && !had.ids.includes(+id)) had.ids.push(+id);
       if (had.cell == null) had.cell = cell;
@@ -165,16 +158,17 @@ function shopStats(id, g) {
     : CLASS_STATS[job] || ['str', 'dex', 'int', 'luk', 'acc', 'avoid', 'hp', 'mp'].filter(s => has[s]).slice(0, 2);
   return has.upgrade_slots ? want.concat('upgrade_slots') : want;
 }
-// the items with every word typed in their name: the exact name, names that start with it, names with a word that does, the rest; in each
+// the items with every word typed in their name, the game's or the short one ("overall dex 60"): the exact name, names that start with it, names with a word that does, the rest; in each
 // the priced ones first, then the shorter names. Their monsters nearest your level first, lowest first with no level known.
 // mobs: grind.json's { id: [name, level] }
 function findItems(words, items, mobs, level) {
   const q = plain(words), w = q.split(' ');
   if (!q) return [];
   const rank = n => n === q ? 0 : n.startsWith(q) ? 1 : n.includes(' ' + q) ? 2 : 3, lv = m => mobs[m] ? mobs[m][1] : 999;
+  const at = it => Math.min(rank(it.find), rank(it.also));
   const far = m => level == null ? lv(m) : Math.abs(lv(m) - level);
-  return items.filter(it => w.every(x => it.find.includes(x)))
-    .sort((a, b) => rank(a.find) - rank(b.find) || !!b.price - !!a.price || a.name.length - b.name.length || (a.name < b.name ? -1 : 1))
+  return items.filter(it => w.every(x => it.find.includes(x) || it.also.includes(x)))
+    .sort((a, b) => at(a) - at(b) || !!b.price - !!a.price || a.name.length - b.name.length || (a.name < b.name ? -1 : 1))
     .map(it => Object.assign({}, it, { mobs: it.mobs.slice().sort((a, b) => far(a) - far(b) || lv(a) - lv(b)) }));
 }
 
@@ -192,7 +186,7 @@ function table(h, cols, rows) {
     : c('', r.worth ? K(r.worth) : '');
   const row = r => { const a = { class: 'k-row ga-tr' + (r.got > 0 && !r.blank ? ' seen' : ''), role: 'row' }; if (r.id != null) a['data-item'] = r.id;
     return h.el('div', a, h.el('span', { class: 'g-nnm', role: 'cell' }, h.el('span', { class: 'ga-pic' }, r.src ? h.el('img', { src: r.src, alt: '' }) : null),
-      h.el('span', {}, r.open ? h.el('button', { type: 'button', class: 'g-nn g-open', onclick: r.open }, r.name) : h.el('span', { class: 'g-nn' }, r.name), r.tag || null, r.sub ? h.el('small', {}, r.sub) : null)), ...cols.map(k => cell(k, r))); };
+      h.el('span', {}, r.open ? h.el('button', { type: 'button', class: 'g-nn g-open', onclick: r.open, ...tip(r.name) }, shortName(r.name)) : h.el('span', { class: 'g-nn', ...tip(r.name) }, shortName(r.name)), r.tag || null, r.sub ? h.el('small', {}, r.sub) : null)), ...cols.map(k => cell(k, r))); };
   return h.el('div', { class: 'k-rows ga-t', role: 'table', style: '--cols:' + cols.length },
     h.el('div', { class: 'ga-th', role: 'row' }, h.el('span', { role: 'columnheader' }, 'Item'), ...cols.map(k => h.el('span', { role: 'columnheader' }, k))), ...rows.map(row));
 }
