@@ -489,6 +489,7 @@ function mount(root, deps) {
 
   const mobsOf = id => { const m = data.maps[id]; return m ? m.s.map(([mob, count]) => { const x = data.mobs[mob]; return { id: mob, name: x[0], level: x[1], exp: x[2], hp: x[3], undead: x[4], count }; }) : []; };
   const avgExp = id => { let n = 0, e = 0; for (const m of mobsOf(id)) { n += m.count; e += m.count * m.exp; } return n ? e / n : null; };
+  const perKill = (s, id, mins) => GS().expPerKill(s, avgExp(id), Date.now(), mins);   // EXP for each kill of yours, for Kills a minute
   const mapName = id => (data.maps[id] && data.maps[id].n) || 'Unknown map';
   const shortMap = id => mapName(id).replace(/^.*? : /, '');
 
@@ -2361,7 +2362,7 @@ function mount(root, deps) {
       guard('the band', () => renderNow(null)); guard('the Party page', () => renderParty()); guard('the Now grinding card', () => renderCard()); guard('the pop-out panel', () => renderStrip());
       overlay.fit(); return;
     }
-    const t = viewing ? s.tLast : Date.now(), o = GS().stats(s, t, avgExp(mapOfNow(s))), R = GS().result(s, t);
+    const t = viewing ? s.tLast : Date.now(), o = GS().stats(s, t, perKill(s, mapOfNow(s))), R = GS().result(s, t);
     renderResult(s, R);
     guard('the session card', () => renderSessionCard(s, o, R));
     V.expHr.textContent = o.expHr != null ? fmtK(o.expHr) : '·';
@@ -2396,7 +2397,7 @@ function mount(root, deps) {
     if (!viewing && Date.now() - lifeAt > 5000) renderLife();
     // the panel follows the live run, whatever the page is looking at: its own numbers when that isn't the page's run
     guard('the pop-out panel', () => {
-      const ps = stripSession(), po = ps === s ? o : ps ? GS().stats(ps, Date.now(), avgExp(mapOfNow(ps))) : null;
+      const ps = stripSession(), po = ps === s ? o : ps ? GS().stats(ps, Date.now(), perKill(ps, mapOfNow(ps))) : null;
       renderStrip(po, ps === s ? mains : ps ? mainPotions(ps, po) : []);
     });
     overlay.fit();
@@ -2577,7 +2578,7 @@ function mount(root, deps) {
   // no run yet: the panel waits with dots
   const NO_RUN = { exp: 0, pct: 0, mins: 0, expHr: null, pace: {}, markT: null, since: null, mesosEarned: null, profit: null, mesoLooks: 0, per1: null, hrsToLevel: null, expToLevel: null, deaths: 0 };
   function renderStrip(stats, mains = []) {
-    const s = stripSession(), saved = !!stripView(), now = Date.now(), o = stats || (s ? GS().stats(s, s.tLast, avgExp(mapOfNow(s))) : NO_RUN);   // nothing being read: the last session has its own
+    const s = stripSession(), saved = !!stripView(), now = Date.now(), o = stats || (s ? GS().stats(s, s.tLast, perKill(s, mapOfNow(s))) : NO_RUN);   // nothing being read: the last session has its own
     // the last run's view: Kills, Level in, Profit and the potions step aside for the rating, Mesos an hour and If you sold everything
     const isEnd = endShown(), endChanged = (strip.dataset.ended === '1') !== isEnd;
     if (endChanged) { strip.dataset.ended = isEnd ? '1' : ''; placeEl(); }
@@ -2609,14 +2610,14 @@ function mount(root, deps) {
     if (appView && !saved) appView.live({ len: s ? spotsWords(GS().spotsOf(s), o.mins) || fmtDur(o.mins) : '', mins: s ? o.mins : 0, profit: !s ? '' : hrText(P), tone: !s || !hrOf(P) ? '' : hrOf(P) > 0 ? 'pos' : 'neg', party: po });
     panelLoot(s, saved);
     renderSecParty(po); renderPartyFold(po);
-    // Kills a minute (opened): EXP an hour's number, over the map's average EXP a kill. No map known, no average: a dot. A saved run has no window
-    const avg = s ? avgExp(mapOfNow(s)) : null, kp = !saved && avg ? killsPerMin(ep.value, avg) : null;
+    // Kills a minute (opened): EXP an hour's number, over the EXP of each kill of yours (GrindSession.expPerKill). No map known, or party lines that can't say: a dot. A saved run has no window
+    const avg = s ? perKill(s, mapOfNow(s)) : null, kp = !saved && s ? killsPerMin(ep.win === '5' ? o.pace[5].earnHr : o.earnHr, perKill(s, mapOfNow(s), ep.win === '5' ? 5 : null)) : null;
     show(SP.killsBox, !saved && !isEnd);
     put(SP.kills, kp ? fmtKills(kp.perMin) : '·');
-    put(SP.killsSub, saved || !avg ? '' : kp ? '1 every ' + (kp.every < 100 ? Math.max(1, Math.round(kp.every)) + ' s' : Math.round(kp.every / 60) + ' min') : '');
+    put(SP.killsSub, kp ? '1 every ' + (kp.every < 100 ? Math.max(1, Math.round(kp.every)) + ' s' : Math.round(kp.every / 60) + ' min') : '');
     hoverText(SP.killsBox, SP.killsSub.textContent ? 'A kill ' + SP.killsSub.textContent.replace(/^1 /, '') : '');   // Tile and Bar hide the small line (round 7)
     // opened: kills so far (EXP gained over the same average), and the town trips once there has been one
-    put(SP.ksf, s && avg && o.exp > 0 ? fmt(Math.round(o.exp / avg)) : '·');
+    put(SP.ksf, s && avg && o.exp + (o.lostExp || 0) > 0 ? fmt(Math.round((o.exp + (o.lostExp || 0)) / avg)) : '·');
     put(SP.ksfSub, s && avg ? fmt(Math.round(avg)) + ' EXP a kill here' : '');
     const tw = s && !saved ? GS().townOf(s, now) : null;
     show(SP.town, !!tw && tw.trips > 0);
@@ -2810,7 +2811,7 @@ function mount(root, deps) {
     const on = endShown();
     show(SP.rate, on); show(SP.mhrBox, on); show(SP.sumLink, on);
     if (!on) { show(SP.soldBox, false); return; }
-    const mapId = mapOfNow(ended), eo = stats || GS().stats(ended, ended.tLast, avgExp(mapId));
+    const mapId = mapOfNow(ended), eo = stats || GS().stats(ended, ended.tLast, perKill(ended, mapId));
     const usual = GS().standing(lastRows, { mapId, exceptId: ended.id, metric: 'expHr', value: null }).usual;
     const P = GS().profitOf(ended, ended.tLast), r = GS().rateRun({ expHr: eo.expHr, usual, mesosHr: P.perHr });
     const pic = picOf(LEMON_IDS);
@@ -2831,7 +2832,7 @@ function mount(root, deps) {
     if (on) { popBtn.classList.remove('key'); const sh = shareArea.querySelector('#g-share'); if (sh) sh.classList.remove('key'); }
     if (!on) { if (whole.parentNode !== wholeHome.parent) wholeHome.parent.insertBefore(whole, wholeHome.next); return; }
     if (!foldOpen['g-detail']) setFold('g-detail', true);
-    const e = ended, mapId = mapOfNow(e), o = GS().stats(e, e.tLast, avgExp(mapId)), R = GS().result(e, e.tLast), P = GS().profitOf(e, e.tLast);
+    const e = ended, mapId = mapOfNow(e), o = GS().stats(e, e.tLast, perKill(e, mapId)), R = GS().result(e, e.tLast), P = GS().profitOf(e, e.tLast);
     const usual = GS().standing(lastRows, { mapId, exceptId: e.id, metric: 'expHr', value: null }).usual;
     const r = GS().rateRun({ expHr: o.expHr, usual, mesosHr: P.perHr });
     const n = Math.round(o.expMins), K = v => v == null ? '·' : (v < 0 ? '−' : '') + fmtK(Math.abs(v));
@@ -3041,7 +3042,7 @@ function mount(root, deps) {
     if (!s || saved || !PARTYKILLS || st.pickupSlow) return null;
     // leaving the party or the map mid-minute counts too
     const n = s.minutes.length + '|' + s.partyNow + '|' + mapOfNow(s);
-    if (powerMemo.s !== s || powerMemo.n !== n) powerMemo = { s, n, v: GS().partyPower(s, keptMinutesHere(s)) };
+    if (powerMemo.s !== s || powerMemo.n !== n) powerMemo = { s, n, v: GS().partyPower(s, keptMinutesHere(s), mapOfNow(s)) };
     return powerMemo.v;
   }
   // the Bar's party bit (so the share from shareOf), redrawn only when what it says changes; the window fits when it comes or goes.
@@ -3067,7 +3068,7 @@ function mount(root, deps) {
   // the minutes of your runs kept on this device on this map, this one left out (compareParty, partyPower)
   function keptMinutesHere(s) {
     const map = mapOfNow(s);
-    return mineKept().filter(r => map != null && r.map_id === map && r.id !== s.id && r.minutes).map(r => GS().fromRow(r).minutes);
+    return mineKept().filter(r => map != null && r.map_id === map && r.id !== s.id && r.minutes).map(r => GS().fromRow(r).minutes.filter(m => m.map == null || +m.map === +map));
   }
   // the Party page: the share over the run (a point a minute, each in the hover), your own kills and the party's an hour, where
   // the part from your own kills, kills you finished (live only, a saved run keeps no kills) and this map solo against partied
@@ -3111,7 +3112,9 @@ function mount(root, deps) {
       label: sgnK(pw.delta) + ' an hour ' + (pw.delta < 0 ? 'under' : 'over') + ' your usual here' }
       : { v: '·', label: keptMinutesHere(s).length ? 'Party power needs a few more minutes' : 'Party power needs a run here to compare' };
     const part = Math.round(f * 100) + '%', hr = v => o.expHr != null ? fmtK(o.expHr * v) + '/hr' : '·';
-    return { size: so.size, expHr: o.expHr, head: 'A party of ' + so.size, folded: 'Your own kills ' + so.you,
+    // expHr: for Alone at your pace, over the same last 10 minutes as the share it goes with (partyWorth)
+    const ten = o.pace && o.pace[10];
+    return { size: so.size, expHr: ten && ten.expHr != null ? ten.expHr : o.expHr, head: 'A party of ' + so.size, folded: 'Your own kills ' + so.you,
       run: { head: pw ? power.v + ', ' + sgnK(pw.delta) + '/hr' : part + ' from party', tone: power.tone || '', rows: [['From the party', part + ' of your EXP', hr(f)], ['Your own kills', so.you + ' of your EXP', hr(1 - f)]] },
       nums: [
       { v: so.you, label: 'Of your EXP comes from your own kills', tone: 'big' },
@@ -3124,7 +3127,7 @@ function mount(root, deps) {
     const map = mapOfNow(s), pools = { 1: [], more: {} };
     const minutesOf = [s.minutes].concat(keptMinutesHere(s));
     for (const list of minutesOf) for (const m of list) {
-      if (!(m.exp > 0) || !m.party) continue;
+      if (!(m.exp > 0) || !m.party || (m.map != null && +m.map !== +map)) continue;
       // the bonus lines can't tell 4 from 6, so 4 and up are one pool, 4 or more
       const k = Math.min(4, m.party);
       if (k === 1) pools[1].push(m.exp); else (pools.more[k] = pools.more[k] || []).push(m.exp);
@@ -3384,7 +3387,7 @@ function mount(root, deps) {
   function showMap() {
     mapMobs = mobsOf(mapId).sort((a, b) => b.count - a.count);   // the card draws a column for each
     const a = avgExp(mapId);
-    mapNote.textContent = a ? 'From the game\'s own data. Kills a minute is your EXP a minute ÷ ' + Math.round(a) + ', the average EXP a kill here, so it reads low while a party member shares your EXP.' : '';
+    mapNote.textContent = a ? 'From the game\'s own data. Kills a minute is your EXP a minute ÷ ' + Math.round(a) + ', the average EXP a kill here. In a party it counts your own kills, from the EXP lines.' : '';
   }
 
   /* ----- the Now grinding card, and this session on its band ----- */
@@ -3419,7 +3422,7 @@ function mount(root, deps) {
     const usual = GS().standing(lastRows, { mapId: mapOfNow(s), exceptId: s.id, metric: 'expHr', value: null }).usual;
     const pick = expPick(o, 'run', usual), main = mains[0];
     const count = (ids, name) => ({ pic: ids.find(id => pictures.Icons[id]), label: name, v: fmt(ids.reduce((a, id) => a + usedOf(s, id), 0)) });
-    const avg = app ? avgExp(mapOfNow(s)) : null, kp = avg && pick.value != null ? killsPerMin(pick.value, avg) : null;
+    const avg = app ? perKill(s, mapOfNow(s)) : null, kp = avg ? killsPerMin(o.earnHr, avg) : null;
     return { lead: { v: pick.value != null ? fmtK(pick.value) : '·', vs: pick.vs && { up: pick.vs.up, text: pick.vs.text + ' vs usual' }, clock: clockLine(o), party: partyLine(s), share: shareLine(s),
       small: app ? fmtDur(o.mins) + (kp ? ' · ' + fmtKills(kp.perMin) + ' kills a minute' : '') : null },
       rows: [{ label: 'Time', v: fmtDur(o.mins) }, { label: 'EXP', v: fmt(o.exp) }, count(LEMON_IDS, 'Lemons'), count(MEAT_IDS, 'Meat'),
@@ -4016,7 +4019,7 @@ function mount(root, deps) {
   const endedAt = e => 'Run ended ' + (new Date(e.tLast).toDateString() === new Date().toDateString() ? 'at ' + timeOfDay(e.tLast) : dateOf(e.tLast));
   // How it went in the app: the Run summary's own numbers (renderEndSum), one row each, for a saved run
   function endedOf(e) {
-    const mapId = mapOfNow(e), o = GS().stats(e, e.tLast, avgExp(mapId)), R = GS().result(e, e.tLast), P = GS().profitOf(e, e.tLast);
+    const mapId = mapOfNow(e), o = GS().stats(e, e.tLast, perKill(e, mapId)), R = GS().result(e, e.tLast), P = GS().profitOf(e, e.tLast);
     const usual = GS().standing(lastRows, { mapId, exceptId: e.id, metric: 'expHr', value: null }).usual;
     const r = GS().rateRun({ expHr: o.expHr, usual, mesosHr: P.perHr }), sold = GS().soldAll(R, soldPrice), S = GS().spotsOf(e), many = spotsWords(S, o.mins);
     const K = v => v == null ? '·' : (v < 0 ? '−' : '') + fmtK(Math.abs(v));
@@ -4167,7 +4170,7 @@ function mount(root, deps) {
       greenProbe: st.probe || null,
       can: { share: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia), frames: typeof MediaStreamTrackProcessor === 'function', popout: !!window.documentPictureInPicture, platform: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '' },
       slots: st.slots, mesos: st.mesos == null ? null : st.mesos, mesoHome: MS().mesoHome(), checks: lastHealth, recent: st.recent.slice(), drawError,
-      map: mapId, session: session ? GS().stats(session, Date.now(), avgExp(mapId || session.mapId)) : null, popout: overlay.win() ? { layout } : null,
+      map: mapId, session: session ? GS().stats(session, Date.now(), perKill(session, mapId || session.mapId)) : null, popout: overlay.win() ? { layout } : null,
       // Count my loot: the switch, the start flip, what sales banked, each tab's rows and how many were seen twice, shop visits and prices learned
       loot: { on: lootOn, mode: session ? session.mode : null, pictures: lootReady, started: !!(session && session.bag && session.bag.startT), banked: session && session.bag ? session.bag.banked : null,
         tabs: session && session.bag && session.bag.tabs ? Object.fromEntries(Object.entries(session.bag.tabs).map(([k, T]) => [k, { len: T.len, seen: T.rows.filter(r => r && r.tb > r.ta).length, strips: T.strips.length }])) : null,

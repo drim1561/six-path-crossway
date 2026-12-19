@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-18l",
-  "note": "Prices: star an item to keep it in a Favorites table, and see its sold days",
+  "version": "2026-12-19a",
+  "note": "Better party numbers on Grind, and the new party quest maps read again",
   "past": [
+    {
+      "version": "2026-12-18l",
+      "note": "Prices: star an item to keep it in a Favorites table, and see its sold days"
+    },
     {
       "version": "2026-12-18k",
       "note": "Gear drops count at what an NPC pays"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-18b",
       "note": "Pop-out: the Party tab waits for a press instead of shrinking the text"
-    },
-    {
-      "version": "2026-12-18a",
-      "note": "The overlay uses less CPU while you grind"
     }
   ]
 }

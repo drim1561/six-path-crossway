@@ -926,7 +926,9 @@ function between(s, a, now) {
   // earned (deaths aside); past half there is no number for it, and the switch shows the run's
   const lost = a.lost == null || now.lost == null ? 0 : now.lost - a.lost, earned = exp + lost;
   const expHr = grind == null || grind < 60000 || (free > 0 && free * 2 > earned) ? null : (free > 0 ? exp * (earned - free) / earned : exp) / (grind / 3600000);
-  return { t: a.t, mins: act / 60000, expHr, costHr: cost / hrs, per1: pct >= 0.3 && cost > 0 ? cost / pct : null };
+  // earnHr: expHr with what deaths took put back, for kills a minute (a death takes EXP away, not kills)
+  const earnHr = expHr == null ? null : (earned - Math.max(0, free)) / (grind / 3600000);
+  return { t: a.t, mins: act / 60000, expHr, earnHr, costHr: cost / hrs, per1: pct >= 0.3 && cost > 0 ? cost / pct : null };
 }
 
 /* ---------- which map a run belongs to ---------- */
@@ -1231,8 +1233,10 @@ function fitSeg(K, seg, list) {
   if (mobs.length) {
     const low = plainOf(list), groups = {};
     for (const k of list) { if (k[4] < low) continue; const key = k[1] + '|' + k[3] + '|' + (k[4] === low ? 1 : 0); (groups[key] || (groups[key] = { e: k[1], w: k[3], plain: k[4] === low, n: 0 })).n++; }
+    // the lowest floor there is: you and five more at the level cap. Under it the monsters are another map's
+    const L = +seg.split('|')[1] || 0, least = 0.8 * L / (L + 500) * 0.9;
     const G = Object.values(groups), cand = new Set();
-    for (const g of G) if (g.plain) for (const X of mobs) { const r = g.e / X - (g.w ? 0.2 : 0); if (r > 0 && r <= 0.8) cand.add(Math.round(r * 1e5) / 1e5); }
+    for (const g of G) if (g.plain) for (const X of mobs) { const r = g.e / X - (g.w ? 0.2 : 0); if (r > least && r <= 0.8) cand.add(Math.round(r * 1e5) / 1e5); }
     let best = null;
     for (const fc of cand) {
       let fits = 0, cost = 0;
@@ -1269,22 +1273,24 @@ function splitKills(s) {
   return { kills: out, floor: last[2] != null ? floors[last[6]] : null, size: last[5] };
 }
 // the split for the Grind window: kills read, your own kills' EXP and all the lines' EXP, the part from the party (null
-// with no lines read), the party size (1 solo, 4 for 4 or more) and the floor. A saved run has only its minutes' seventh
-// number: the part is from those minutes' bar EXP, and an older run has none
+// with no lines read), the party size (1 solo, 4 for 4 or more) and the floor. The part goes by each minute's bar EXP
+// (2026-12-19), since the lines are read unevenly and a solo stretch shows few of them; by the lines alone before the bar
+// has any. A saved run has only its minutes' seventh number: the same part, and an older run has none
 function partyKills(s) {
   if (s.kills && s.kills.ev.length) {
     const S = splitKills(s), own = S.kills.reduce((a, k) => a + k.own, 0), all = S.kills.reduce((a, k) => a + k.all, 0);
-    return { kills: S.kills.length, own: Math.round(own), all, fromParty: all ? (all - own) / all : null, size: S.size, floor: S.floor };
+    let bar = 0, mine = 0; ownByMinute(s, S).forEach((v, i) => { if (v != null) { bar += Math.max(0, s.minutes[i].exp); mine += v; } });
+    return { kills: S.kills.length, own: Math.round(own), all, fromParty: bar > 0 ? Math.max(0, (bar - mine) / bar) : all ? (all - own) / all : null, size: S.size, floor: S.floor };
   }
   const ms = (s.minutes || []).filter(m => m.own != null), all = ms.reduce((a, m) => a + (m.exp || 0), 0), own = ms.reduce((a, m) => a + m.own, 0);
   return { kills: null, own: ms.length ? own : null, all: ms.length ? all : null, fromParty: all > 0 ? Math.max(0, (all - own) / all) : null,
     size: ms.length ? Math.max(...ms.map(m => m.party || 1)) : null, floor: null };
 }
 // each minute's own EXP: its bar EXP times your part of its lines' EXP, null for a minute with no line read
-function ownByMinute(s) {
+function ownByMinute(s, split) {
   if (!s.kills || !s.kills.ev.length) return s.minutes.map(m => m.own != null ? m.own : null);
   const own = [], all = [];
-  for (const k of splitKills(s).kills) { const m = minuteOf(s, k.t); own[m] = (own[m] || 0) + k.own; all[m] = (all[m] || 0) + k.all; }
+  for (const k of (split || splitKills(s)).kills) { const m = minuteOf(s, k.t); own[m] = (own[m] || 0) + k.own; all[m] = (all[m] || 0) + k.all; }
   return s.minutes.map((m, i) => all[i] ? Math.round(Math.max(0, m.exp) * own[i] / all[i]) : null);
 }
 // the party's part of each minute's EXP (0 to 1), live and saved: null in a minute with no line read or no EXP (the Party page's line)
@@ -1293,21 +1299,46 @@ function partyByMinute(s) {
   return s.minutes.map((m, i) => own[i] == null || !(m.exp > 0) ? null : Math.max(0, 1 - own[i] / m.exp));
 }
 
+// Kills a minute's divisor: the EXP that comes with each kill of yours (2026-12-19). Solo it is avg, the map's average EXP a
+// kill. In a party your EXP is cuts of everybody's kills, so over avg it fits neither your kills nor the party's: there it is
+// the lines' EXP over your own kills in them (a kill you did half of is half). Solo and party minutes count each their own
+// way. mins: only the last so many minutes, null for the run. null with no avg, and when most of the EXP is from party
+// minutes whose lines can't say (under 10 read, none yours, a saved run)
+const perKillCache = new WeakMap();
+function expPerKill(s, avg, t, mins) {
+  if (!s || !avg) return null;
+  const from = mins ? minuteOf(s, t) - mins + 1 : 0, n = s.kills ? s.kills.ev.length : 0;
+  let C = perKillCache.get(s);
+  if (!C || C.n !== n) perKillCache.set(s, C = { n, ks: n ? splitKills(s).kills.filter(k => k.part != null) : [] });
+  const each = ks => { const own = ks.reduce((a, k) => a + k.part, 0); return ks.length >= 10 && own > 0 ? ks.reduce((a, k) => a + k.all, 0) / own : null; };
+  const near = from > 0 ? C.ks.filter(k => minuteOf(s, k.t) >= from) : C.ks, party = near.length >= 10 ? each(near) : each(C.ks);
+  let exp = 0, kills = 0, lost = 0;
+  for (const m of s.minutes.slice(Math.max(0, from))) {
+    if (!(m.exp > 0)) continue;
+    const per = m.party > 1 ? party : avg;
+    if (per) { exp += m.exp; kills += m.exp / per; } else lost += m.exp;
+  }
+  return lost > exp ? null : kills ? exp / kills : avg;
+}
+
 // Party power (spec 2026-12-07-party-power): is the party bringing more EXP than usual here right now? The party's EXP of
 // a minute is its bar EXP less your own (ownByMinute), in minutes partied, with a line read and EXP. Now is the last 5
 // finished minutes (the running one is left out); usual is your kept party minutes on this map (keptMinutes, a list of
-// minute lists), or this run's own minutes before those 5. The state is the difference over your usual EXP an hour
+// minute lists), or this run's own minutes before those 5. The state is the difference over your usual EXP an hour. An hour
+// is one of grinding (each minute's g), as EXP an hour's is, so a trip to town isn't the party slowing. map: the map you're
+// on, so a run's minutes on another one are left out
 const POWER = { window: 5, need: 3, usualNeed: 10, ownNeed: 5, edge: 0.15 };
-function partyPower(s, keptMinutes) {
+function partyPower(s, keptMinutes, map) {
   const ms = s.minutes || [], last = ms[ms.length - 1];
   if (!last || !((last.party || s.partyNow || 0) > 1)) return null;
-  const own = ownByMinute(s), pt = (m, o) => m.party > 1 && o != null && m.exp > 0 ? { exp: m.exp, p: Math.max(0, m.exp - o) } : null;
+  const own = ownByMinute(s), here = m => map == null || m.map == null || +m.map === +map;
+  const pt = (m, o) => m.party > 1 && o != null && m.exp > 0 && m.g !== 0 && here(m) ? { exp: m.exp, p: Math.max(0, m.exp - o), g: m.g == null ? 60000 : m.g } : null;
   const pts = ms.slice(0, -1).map((m, i) => pt(m, own[i])).filter(Boolean), now = pts.slice(-POWER.window);
   if (now.length < POWER.need) return null;
   const kept = [].concat(...(keptMinutes || [])).map(m => pt(m, m.own)).filter(Boolean), earlier = pts.slice(0, -POWER.window);
   const base = kept.length >= POWER.usualNeed ? kept : earlier.length >= POWER.ownNeed ? earlier : null;
   if (!base) return null;
-  const hr = (xs, k) => xs.reduce((a, x) => a + x[k], 0) / xs.length * 60;
+  const hr = (xs, k) => xs.reduce((a, x) => a + x[k], 0) / xs.reduce((a, x) => a + x.g, 0) * 3600000;
   const n = hr(now, 'p'), u = hr(base, 'p'), r = (n - u) / hr(base, 'exp');
   return { state: r >= POWER.edge ? 'surge' : r <= -POWER.edge ? 'slow' : 'steady', delta: n - u, now: n, usual: u };
 }
@@ -1703,7 +1734,7 @@ function expMinOf(row) {
   const n = usual.length < 3 ? on.length : on.reduce((a, m) => a + (full(m) ? 1 : Math.min(1, Math.abs(m[1]) / slow)), 0);
   return Math.min(saved, Math.round(n * 1000) / 1000);
 }
-// avgExpPerKill: the map's average EXP a kill, for kills a minute (an estimate; a party shares EXP)
+// avgExpPerKill: the EXP that comes with each kill of yours (expPerKill), for kills a minute (an estimate)
 function stats(s, t, avgExpPerKill) {
   const mins = s.activeMs / 60000, hrs = mins / 60, o = { exp: s.gainExp, pct: s.gainPct, mins, pausedMins: (s.pausedMs || 0) / 60000, deaths: s.deaths, levels: s.levels };
   const expMins = o.expMins = expMsOf(s) / 60000, has = rated(s);
@@ -1723,7 +1754,8 @@ function stats(s, t, avgExpPerKill) {
   o.lostExp = s.lostExp != null ? s.lostExp : s.deaths ? back('exp') : 0;
   o.lostPct = s.lostPct != null ? s.lostPct : s.deaths ? back('pct') : 0;
   o.earnedPct = o.pct + o.lostPct;
-  o.kpm = o.expMin && avgExpPerKill ? o.expMin / avgExpPerKill : null;
+  o.earnHr = has ? (s.gainExp + o.lostExp) / (expMins / 60) : null;   // with what deaths took put back, for kills a minute
+  o.kpm = o.earnHr && avgExpPerKill ? o.earnHr / 60 / avgExpPerKill : null;
   o.potUsed = 0; o.potCost = 0;
   const usedBy = {}, by = {};
   for (const sl of Object.values(s.slots).concat(s.retired || [])) {
@@ -2371,5 +2403,5 @@ function pqPace(K) {
   return { fins: K.fins, ...avg, perHr: K.paceN && K.finT > K.paceT ? K.paceN / ((K.finT - K.paceT) / 3600000) : null,
     expHr: ms >= 300000 ? exp / (ms / 3600000) : null, expPer: K.fins ? (K.done || K.expAt == null ? exp : K.expAt) / K.fins : null };
 }
-window.GrindSession = { CFG, splitStep, dropRows, partyWorth, lootByMap, spotsOf, linesDead, linesQuiet, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
+window.GrindSession = { CFG, expPerKill, splitStep, dropRows, partyWorth, lootByMap, spotsOf, linesDead, linesQuiet, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
 })();
