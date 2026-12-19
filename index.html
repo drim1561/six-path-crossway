@@ -1927,6 +1927,14 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip:is([data-layout="column"], [data-layout="tile"]) .g-lw { flex: 1 1 0; width: 0; flex-wrap: wrap; row-gap: 0; }
 .g-strip:is([data-layout="column"], [data-layout="tile"]) .g-lt { white-space: normal; }
 .g-strip:is([data-layout="column"], [data-layout="tile"]) .g-btns { grid-area: 1 / 2; margin-left: 0; justify-self: end; }
+/* Tile (2026-12-19): the map and how long sit between the light and the arrow, only how long in the small panel (the map in the hover). The other
+   buttons come up over them, as on the line */
+.g-strip[data-layout="tile"] .g-top { display: flex; gap: .6em; }   /* (flex: the light's least width is all the panel's measure counts) */
+.g-strip[data-layout="tile"] .g-top .g-lamp:not(.quiet) { flex: 1 1 0; }
+.g-strip[data-layout="tile"] .g-btns { width: calc(11 * var(--u)); justify-content: flex-end; z-index: 1; }
+.g-strip[data-layout="tile"] .g-btns > * { flex: none; }
+.g-strip[data-layout="tile"] .g-btns:has(> .g-close) { width: calc(22 * var(--u) + .1em); }
+.g-strip[data-layout="tile"] .g-btns > :not(.g-more) { border-radius: var(--r-b); background-color: var(--glass); box-shadow: -.5em 0 .5em var(--glass); }
 /* Tile's four small buttons are a little smaller, so the light's words (Idle, Open your bag, Bag counted) have a line to themselves */
 .g-strip[data-layout="tile"] .g-btns { gap: .1em; }
 .g-strip[data-layout="tile"] .g-btns .k-sq { width: calc(11 * var(--u)); height: calc(11 * var(--u)); }
@@ -1946,13 +1954,13 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
    potions; then rows, name on the left and number on the right (Level in, Mesos an hour), a hairline between rows; the alert.
    Opened, Run has its numbers in one line of columns and three sub tabs under them (below).
    The panel itself is the grid here (.g-body steps out of the way) */
-.g-strip[data-layout="tile"] { grid-template: "top" auto "exp" auto "tiles" auto "lv" auto "profit" auto "nums" auto "subs" auto "grid" auto "alert" 1fr / minmax(0, 1fr); gap: 0; padding: 0; }
+.g-strip[data-layout="tile"] { grid-template: "top" auto "exp" auto "lv" auto "tiles" auto "ptys" auto "profit" auto "nums" auto "subs" auto "pty" auto "grid" auto "alert" 1fr / minmax(0, 1fr); gap: 0; padding: 0; }
 /* the tabs out (home first, 2026-12-15): their column down the left, the open part beside it. What is over in height goes under the part, so its words stay put */
-.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"] { grid-template: "top top" auto "tabs exp" auto "tabs tiles" auto "tabs lv" auto "tabs profit" auto "tabs nums" auto "tabs subs" auto "tabs grid" auto "tabs alert" auto "tabs ." 1fr / round(up, 5em, 1px) minmax(0, 1fr); }
+.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"] { grid-template: "top top" auto "tabs exp" auto "tabs lv" auto "tabs tiles" auto "tabs profit" auto "tabs nums" auto "tabs subs" auto "tabs pty" auto "tabs grid" auto "tabs alert" auto "tabs ." 1fr / round(up, 5em, 1px) minmax(0, 1fr); }
 /* the last run in Run (round 7): map and how long, the Lemons, EXP an hour, Mesos an hour, if you sold everything, the way to
    its summary. The tabs stay beside it */
-.g-strip[data-layout="tile"][data-ended="1"] { grid-template: "top" auto "el" auto "rate" auto "exp" auto "mhr" auto "sold" auto "subs" auto "grid" auto "link" auto "alert" 1fr / minmax(0, 1fr); }
-.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"][data-ended="1"] { grid-template: "top top" auto "tabs el" auto "tabs rate" auto "tabs exp" auto "tabs mhr" auto "tabs sold" auto "tabs subs" auto "tabs grid" auto "tabs link" auto "tabs alert" auto "tabs ." 1fr / round(up, 5em, 1px) minmax(0, 1fr); }
+.g-strip[data-layout="tile"][data-ended="1"] { grid-template: "top" auto "rate" auto "exp" auto "mhr" auto "sold" auto "subs" auto "grid" auto "link" auto "alert" 1fr / minmax(0, 1fr); }
+.g-strip[data-layout="tile"][data-open="1"][data-tabs="1"][data-ended="1"] { grid-template: "top top" auto "tabs rate" auto "tabs exp" auto "tabs mhr" auto "tabs sold" auto "tabs subs" auto "tabs grid" auto "tabs link" auto "tabs alert" auto "tabs ." 1fr / round(up, 5em, 1px) minmax(0, 1fr); }
 .g-strip[data-layout="tile"] .g-body { display: contents; }
 .g-strip[data-layout="tile"] .g-top { grid-area: top; padding: .45em .5em .45em 1em; }
 .g-strip[data-layout="tile"] .g-k-exp { position: relative; display: grid; justify-items: start; text-align: left; padding: .75em 1em; border-top: 1px solid var(--g-line); }
@@ -1961,28 +1969,53 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip[data-layout="tile"] .g-k-exp .g-kn { font-size: 3em; line-height: 1.05; }
 .g-strip[data-layout="tile"] .g-k-exp :is(.g-chip, .g-party, .g-us) { font-size: .8125em; }
 .g-strip[data-layout="tile"] .g-k-exp :is(.g-d, .g-over) { font-size: 1em; font-weight: 500; }
-.g-strip[data-layout="tile"] .g-k-exp .g-el { justify-content: flex-start; justify-self: stretch; margin-top: .25em; text-align: left; }
-/* the bag's tab lights take the map line's place: left like it, in the words' font (the mono is for clocks and the map line) */
-.g-strip[data-layout="tile"] .g-el > .g-flip { justify-content: flex-start; font-family: var(--font-body); }
-/* the EXP line beside the big number: gold, your usual a dashed quiet line, a dot on now; the hover says what it is. Tile only
-   (Bar's column is too narrow), and not on the last run */
+.g-strip[data-layout="tile"] .g-el { flex: 1 1 0; flex-wrap: nowrap; justify-content: flex-end; white-space: nowrap; }
+.g-strip[data-layout="tile"] .g-elm { overflow: hidden; }
+.g-strip[data-layout="tile"][data-open="0"]:not([data-pqtop="bonus"]) :is(.g-elm, .g-eld) { display: none; }
+.g-strip[data-layout="tile"][data-open="0"]:not([data-pqtop="bonus"]) .g-el { flex-grow: .5; } .g-strip[data-layout="tile"][data-open="1"][data-wide="0"]:not([data-pqtop="bonus"]) .g-el { flex-grow: .78; } .g-strip[data-layout="tile"] .g-el:has(> .g-flip:not([hidden])) { flex-grow: 1.6; }
+/* the bag's tab lights take the map line's place, in the words' font (the mono is for clocks and the map line) */
+.g-strip[data-layout="tile"] .g-el > .g-flip { justify-content: flex-end; gap: .8em; font-family: var(--font-body); }
+/* EXP an hour's visual (Ticks, grind.js drawDial): beside the number and the time to the next level, in a run only. The marks ease to a new
+   number and rest otherwise */
+.g-dial { display: none; }
+.g-dial path { stroke: var(--num-big); stroke-width: 3.5; stroke-linecap: round; transition: opacity .6s; } .g-dial .mid { stroke: var(--ink); }
+.g-strip[data-layout="tile"]:not([data-ended="1"], [data-pqtop="1"], [data-pqtop="bonus"]) .g-dial { display: grid; justify-items: center; position: absolute; right: 1em; top: .7em; width: 5.25em; }
+.g-strip[data-layout="tile"]:not([data-ended="1"], [data-pqtop="1"], [data-pqtop="bonus"]) .g-k-exp { padding-right: 6.75em; }
+.g-dial svg { display: block; width: 100%; }
+.g-dial b { position: absolute; top: 1.75em; font: 600 1.0625em/1.2 var(--font-num); font-variant-numeric: tabular-nums; color: var(--ink); }
+.g-dial small { margin-top: -.15em; font: 400 .75em/1.3 var(--font-body); color: var(--muted); white-space: nowrap; }
+/* the EXP line beside the big number, in the bonus stage only: gold, a dot on now; the hover says what it is */
 .g-spark { display: none; }
-.g-strip[data-layout="tile"] .g-spark:not([hidden]) { display: block; position: absolute; right: 1em; top: 2.1em; width: 6.25em; height: 2.75em; }
+.g-strip[data-layout="tile"][data-pqtop="bonus"] .g-spark:not([hidden]) { display: block; position: absolute; right: 1em; top: 2.1em; width: 6.25em; height: 2.75em; }
 .g-spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .g-spark path { fill: none; stroke: var(--num-big); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .g-spark circle { fill: var(--num-big); stroke: var(--glass); stroke-width: 2; }
 .g-spark .g-usual { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; opacity: .7; }
-.g-strip[data-ended="1"] .g-spark { display: none !important; }
 /* the party quests' numbers up top (grind.js pqTop): the run's line, chip, party share and map step aside, the two rows in plain ink */
-.g-strip[data-pqtop="1"] :is(.g-spark, .g-chip, .g-party, .g-el > :not(.g-flip)) { display: none !important; }
-.g-strip[data-pqtop="1"] :is(.g-k-lv, .g-k-profit) .g-kn { color: var(--ink); }
+.g-strip[data-pqtop="1"] .g-el:not(:has(> .g-flip:not([hidden]))) { display: none !important; }
+.g-strip[data-pqtop] :is(.g-k-lv, .g-k-profit) .g-kn { color: var(--ink); }
+/* the bonus stage's (bonusTop): the map and its line stay, what it gave and the time in there are two columns */
+.g-strip[data-layout="tile"][data-pqtop="bonus"] .g-tiles { display: none; }
+.g-strip[data-layout="tile"][data-pqtop="bonus"] .g-four { grid-area: lv; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 1em .75em; }
+.g-strip[data-layout="tile"][data-pqtop="bonus"] .g-three { display: contents !important; }
+.g-strip[data-layout="tile"][data-pqtop="bonus"] .g-three > :not(.g-k-profit) { display: none !important; }
+.g-strip[data-layout="tile"][data-pqtop="bonus"] .g-k-exp { padding-bottom: .6em; }
+.g-strip[data-layout="tile"][data-pqtop="bonus"] .g-four .g-k:is(.g-k-lv, .g-k-profit) { display: flex; flex-flow: column-reverse; align-items: flex-start; justify-content: flex-end; grid-area: auto; margin: 0; padding: 0; border-top: 0; }
+.g-strip[data-layout="tile"][data-pqtop="bonus"] .g-four .g-k.g-k-profit { padding-left: .75em; border-left: 1px solid var(--g-line); }
+.g-strip[data-layout="tile"][data-pqtop="bonus"] .g-four .g-kl { flex: none; }
+.g-strip[data-layout="tile"][data-pqtop="bonus"] .g-four .g-kn { margin-left: 0; font: 500 .9375em/1.3 var(--font-num); }
+.g-strip[data-pqtop="bonus"] .g-k-lv .g-kn { color: var(--num-big); }
 .g-strip[data-layout="tile"][data-pqtop="1"] .g-tiles { display: none; }
 .g-strip[data-layout="tile"][data-pqtop="1"] .g-k-lv .g-ks:not(:empty) { display: block; }
 .g-strip[data-layout="tile"][data-pqtop="1"] .g-k-exp .g-us.wait { white-space: nowrap; }
 .g-strip[data-layout="tile"] .g-tiles { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-items: start; column-gap: .5em; padding: .75em 1em; border-top: 1px solid var(--g-line); }
-/* the rows: Level in opens them with a hairline across, the rest have one inside the panel's edge */
+/* the rows: Last PQ opens them with a hairline across, the rest have one inside the panel's edge */
 .g-strip[data-layout="tile"] :is(.g-k-lv, .g-k-profit, .g-k-mhr, .g-k-sold) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: .75em; padding: .45em 0; text-align: left; border-top: 1px solid var(--g-line); }
 .g-strip[data-layout="tile"] .g-k-lv { padding-inline: 1em; }
+/* in a run the time to the next level is one quiet line under EXP an hour: 2h 55m to Lv 48 */
+.g-strip[data-layout="tile"]:not([data-ended="1"], [data-pqtop="1"], [data-pqtop="bonus"]) .g-k-exp { padding-bottom: 0; }
+.g-strip[data-layout="tile"]:not([data-ended="1"], [data-pqtop="1"], [data-pqtop="bonus"]) .g-k-lv { justify-content: flex-start; column-gap: .35em; padding: .1em 7em .75em 1em; border-top: 0; }
+.g-strip[data-layout="tile"]:not([data-ended="1"], [data-pqtop="1"], [data-pqtop="bonus"]) .g-k-lv .g-kn { order: -1; font-size: .9375em; font-weight: 500; line-height: 1.3; }
 .g-strip[data-layout="tile"] :is(.g-k-profit, .g-grid, .g-k-mhr, .g-k-sold) { margin-inline: 1em; }
 .g-strip[data-layout="tile"] :is(.g-k-lv, .g-k-profit, .g-k-mhr, .g-k-sold) .g-kl { flex: 1 1 0; min-width: 0; font-family: var(--font-body); font-size: .8125em; font-weight: 400; line-height: 1.25; color: var(--muted); white-space: normal; }
 .g-strip[data-layout="tile"] :is(.g-k-lv, .g-k-profit, .g-k-mhr, .g-k-sold) .g-kn { font-size: 1.125em; line-height: 1.2; }
@@ -1999,17 +2032,12 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 /* the update line's words (update-line.js): one quiet line across the foot of the panel, in every layout, wrapping at its width */
 .g-upd { grid-column: 1 / -1; min-width: 0; margin: .3em 0 0; font-size: .8em; font-weight: 500; line-height: 1.3; white-space: normal; text-align: center; color: var(--muted); }
 .g-strip[data-layout="tile"] .g-upd { grid-row: -1 / span 1; margin: 0 1em .6em; }
-.g-strip[data-layout="tile"] .g-chip { flex-wrap: wrap; column-gap: .3em; }
+.g-strip[data-layout="tile"] :is(.g-chip, .g-party) { display: none; }   /* the ticks say it */
 /* the small panel (cleaner overlay, 2026-12-17): only the arrow shows until the mouse or the keyboard is on it, the other four keep their room.
-   EXP/hr shares its line with the map and time, the number under them, and "from pickups" sits on its label line */
+   "from pickups" sits on its label line */
 .g-strip[data-layout="tile"] .g-btns > .g-more { order: 1; }
 .g-strip[data-layout="tile"] .g-btns > :is(.g-layw, .g-gear, .g-shrink, .g-power) { opacity: 0; transition: opacity .15s; }
 .g-strip[data-layout="tile"]:is(:hover, :focus-within) .g-btns > *, .g-strip[data-layout="tile"] .g-btns > .g-gear[aria-pressed="true"] { opacity: 1; }
-.g-strip[data-layout="tile"]:not([data-ended="1"]) .g-k-exp { grid-template-columns: auto minmax(0, 1fr); column-gap: .75em; align-items: baseline; }
-.g-strip[data-layout="tile"]:not([data-ended="1"]) .g-k-exp > * { grid-column: 1 / -1; }
-.g-strip[data-layout="tile"]:not([data-ended="1"]) .g-k-exp > .g-kh { grid-area: 1 / 1; }
-.g-strip[data-layout="tile"]:not([data-ended="1"]) .g-k-exp > .g-el { grid-area: 1 / 2; margin: 0; justify-content: flex-end; text-align: right; }
-.g-strip[data-layout="tile"]:not([data-ended="1"]) .g-el > .g-flip { justify-content: flex-end; }
 .g-strip[data-layout="tile"] :is(.g-k-profit, .g-k-mhr) .g-kl { flex: 0 0 auto; }
 .g-strip[data-layout="tile"] :is(.g-k-profit, .g-k-mhr) .g-ks { order: 1; flex: 1 1 0; }
 .g-strip[data-layout="tile"] :is(.g-k-profit, .g-k-mhr) .g-kn { order: 2; margin-left: auto; }
@@ -2028,21 +2056,19 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-secb[aria-pressed="true"] { color: var(--lime); font-weight: 500; background-color: color-mix(in srgb, var(--lime) 8%, transparent); }
 .g-strip[data-layout="tile"] .g-sec { grid-area: grid; display: block; max-height: 26.25em; overflow-y: auto; overscroll-behavior: contain; }
 .g-strip[data-layout="tile"]:is([data-sec="run"], [data-sec="pq"]) .g-sec { max-height: 20em; }
+.g-strip[data-layout="tile"][data-sec="home"] .g-sec { max-height: 29em; }
 /* its scrollbar is a thin line of the window's own, no arrows or track */
 .g-sec::-webkit-scrollbar { width: 6px; }
 .g-sec::-webkit-scrollbar-thumb { border-radius: var(--r-pill); background: color-mix(in srgb, var(--muted) 40%, transparent); }
 .g-sec::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 /* the site's window can't grow by itself: Now has one height there and EXP an hour keeps its small line's room, so a
    new map squeezes nothing, and Home and Prices are as tall as Run. Drops here and Picked up keep five rows' room from the start */
-.g-strip.g-noroom[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-sub="now"]) .g-sec { box-sizing: border-box; min-height: calc(16em + var(--row, 0em)); }
+.g-strip.g-noroom[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-sub="now"]) .g-sec { box-sizing: border-box; min-height: 16em; }
 .g-strip.g-noroom[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-sub="now"] .g-sec { box-sizing: border-box; height: 12.5em; }
-.g-strip.g-noroom[data-layout="tile"][data-wide="1"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-sub="now"] .g-sec { height: calc(10em + var(--row, 0em)); }
-.g-strip.g-noroom[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-k-exp { box-sizing: border-box; min-height: 6.5em; align-content: start; }
-.g-strip.g-noroom[data-layout="tile"][data-wide="0"]:is([data-sec="home"], [data-sec="prices"]) .g-sec { box-sizing: border-box; min-height: 31.2em; }
-.g-strip.g-noroom[data-layout="tile"][data-wide="1"]:is([data-sec="home"], [data-sec="prices"]) .g-sec { min-height: 26em; }
-/* the numbers on top are Run's (and PQ's own there). On any other tab only the bag's tab lights still come out, under the light */
-.g-strip[data-layout="tile"][data-open="1"]:not([data-sec="run"], [data-sec="pq"]) .g-body :is(.g-tiles, .g-four, .g-k-exp:not(:has(.g-flip:not([hidden])))),
-.g-strip[data-layout="tile"][data-open="1"]:not([data-sec="run"], [data-sec="pq"]) .g-k-exp > :not(.g-el) { display: none !important; }
+.g-strip.g-noroom[data-layout="tile"][data-wide="1"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-sub="now"] .g-sec { height: 11em; }
+.g-strip.g-noroom[data-layout="tile"][data-open="1"]:not([data-wide=""]):is([data-sec="home"], [data-sec="prices"]) .g-sec { box-sizing: border-box; min-height: 26.5em; }
+/* the numbers on top are Run's (and PQ's own there). The bag's tab lights come out in the top bar on every tab */
+.g-strip[data-layout="tile"][data-open="1"]:not([data-sec="run"], [data-sec="pq"]) .g-body :is(.g-tiles, .g-four, .g-k-exp) { display: none !important; }
 .g-strip[data-layout="tile"] .g-ssec { contain: inline-size; padding: 0 1em .5em; border-top: 1px solid var(--g-line); }
 .g-strip[data-layout="tile"]:not([data-sec="run"][data-sub="now"]) .g-sec > .g-grid { display: none; }
 .g-strip[data-layout="tile"][data-sec="run"][data-sub="party"] .g-sparty, .g-strip[data-layout="tile"][data-sec="run"][data-sub="drops"] .g-sdrops,
@@ -2100,6 +2126,8 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: .5em; }
 .g-strip .g-cells:empty { display: none; }
 .g-strip .g-cells.four { grid-template-columns: repeat(4, auto); }
+.g-strip .g-cells.two { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .3em 0 .5em; }
+.g-strip .g-spq .gold { color: var(--num-big); }
 .g-strip .g-cell { display: flex; align-items: start; gap: .6em; min-width: 0; padding-left: var(--hg); border-left: 1px solid var(--g-line); }
 .g-strip .g-cell:first-child { padding-left: 0; border-left: 0; }
 .g-strip .g-cell > div { min-width: 0; }
@@ -2110,13 +2138,13 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-sfind .g-sh { padding: 0; font-weight: 400; }
 .g-strip .g-sfind .g-sh > span { color: var(--ink); font-weight: 500; }
 .g-strip .g-homeb .g-sh small { white-space: normal; text-align: right; }
-/* the narrow panel: the record two and two, three pictures over their numbers */
-.g-strip:not([data-wide="1"]) .g-sfind { --hg: .6em; }
-.g-strip:not([data-wide="1"]) .g-me-rk { grid-template-columns: repeat(3, auto); }
-.g-strip:not([data-wide="1"]) .g-cells.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.g-strip:not([data-wide="1"]) .g-cells.four > :nth-child(odd) { padding-left: 0; border-left: 0; }
-.g-strip:not([data-wide="1"]) .g-ate:has(> :nth-child(3)) .g-cell { flex-direction: column; gap: .15em; }
-.g-strip:not([data-wide="1"]) .g-ate:has(> :nth-child(3)) img { margin: 0; }
+/* the record two and two, three pictures over their numbers */
+.g-strip .g-sfind { --hg: .6em; }
+.g-strip .g-me-rk { grid-template-columns: repeat(3, auto); }
+.g-strip .g-homeb .g-cells.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g-strip .g-homeb .g-cells.four > :nth-child(odd) { padding-left: 0; border-left: 0; }
+.g-strip .g-ate:has(> :nth-child(3)) .g-cell { flex-direction: column; gap: .15em; }
+.g-strip .g-ate:has(> :nth-child(3)) img { margin: 0; }
 .g-strip .g-me-by a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--muted); }
 .g-strip .g-me-by a:hover { color: var(--lime); }
 .g-strip .g-homeb :is(.g-snote, .g-me-add) { padding: 0; }
@@ -2168,14 +2196,14 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-fname > :is(img, i) { flex: none; width: 2.25em; height: 2.25em; object-fit: scale-down; image-rendering: pixelated; }
 .g-strip .g-fname > span { min-width: 0; overflow-wrap: anywhere; }
 .g-strip .g-fname small { display: block; font-size: .95em; color: var(--muted); }
-/* the narrow panel: the name on a line of its own, its numbers under it */
-.g-strip:not([data-wide="1"]) .g-favs tr { display: grid; grid-template-columns: 2.1em repeat(3, minmax(0, 1fr)); align-items: end; border-top: 1px solid var(--g-line); }
-.g-strip:not([data-wide="1"]) .g-favs thead tr { border-top: 0; }
-.g-strip:not([data-wide="1"]) .g-favs :is(th, td) { width: auto; padding: 0 0 .5em; border-top: 0; }
-.g-strip:not([data-wide="1"]) .g-favs th:nth-child(2) { display: none; }
-.g-strip:not([data-wide="1"]) .g-favs td:nth-child(-n+2) { align-self: center; padding: .5em 0 .25em; }
-.g-strip:not([data-wide="1"]) .g-favs td:nth-child(2) { grid-column: 2 / -1; }
-.g-strip:not([data-wide="1"]) .g-favs .num:nth-child(3) { grid-column: 2; }
+/* the name on a line of its own, its numbers under it */
+.g-strip .g-favs tr { display: grid; grid-template-columns: 2.1em repeat(3, minmax(0, 1fr)); align-items: end; border-top: 1px solid var(--g-line); }
+.g-strip .g-favs thead tr { border-top: 0; }
+.g-strip .g-favs :is(th, td) { width: auto; padding: 0 0 .5em; border-top: 0; }
+.g-strip .g-favs th:nth-child(2) { display: none; }
+.g-strip .g-favs td:nth-child(-n+2) { align-self: center; padding: .5em 0 .25em; }
+.g-strip .g-favs td:nth-child(2) { grid-column: 2 / -1; }
+.g-strip .g-favs .num:nth-child(3) { grid-column: 2; }
 .g-strip .g-favs .g-snote a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--muted); }
 .g-strip .g-favs .g-snote a:hover { color: var(--lime); }
 .g-strip .g-pwhich { display: flex; flex-wrap: wrap; gap: .4em; padding-top: .5em; }
@@ -2218,22 +2246,24 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-shop b { font: 500 1em/1.25 var(--font-num); font-variant-numeric: tabular-nums; color: var(--num-big); text-align: right; white-space: nowrap; }
 .g-strip .g-pout .g-snote a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--muted); }
 .g-strip .g-pout .g-snote a:hover { color: var(--lime); }
-/* the narrow panel: what a shop's has goes under where it is */
-.g-strip:not([data-wide="1"]) .g-shop { grid-template-columns: minmax(0, 1fr) auto; }
-.g-strip:not([data-wide="1"]) .g-shop > span + span { grid-area: 2 / 1; }
-.g-strip:not([data-wide="1"]) .g-shop > b { grid-area: 1 / 2 / 3; }
+/* what a shop's has goes under where it is */
+.g-strip .g-shop { grid-template-columns: minmax(0, 1fr) auto; }
+.g-strip .g-shop > span + span { grid-area: 2 / 1; }
+.g-strip .g-shop > b { grid-area: 1 / 2 / 3; }
 .g-strip .hr-who { padding: .5em 0; gap: .5em; font-size: .8125em; }
 .g-strip .g-srow .g-kn { font-size: 1.125em; line-height: 1.2; white-space: nowrap; }
 /* By person (spec 2026-12-13-by-person): a light, the name as the game drew it, class and level, the slice. Not counted: the
    row dims and the light goes hollow (shape and brightness, not colour alone); not known yet: hollow at full strength */
-.g-strip .g-mem { display: grid; grid-template-columns: .5em 4.4em minmax(0, 1fr) 2em 2.1em; gap: .35em; align-items: center; min-height: 1.5em; padding: .15em 0; transition: opacity .25s; }
+.g-strip .g-mem { display: grid; grid-template-columns: .5em 4.4em minmax(0, 1fr) 2.1em; gap: .35em; align-items: center; min-height: 1.5em; padding: .15em 0; transition: opacity .25s; }
 .g-strip .g-mem.out { opacity: .5; }
 .g-strip .g-wdot { width: .5em; height: .5em; border-radius: 50%; background: var(--lime); }
 .g-strip .g-mem.out .g-wdot, .g-strip .g-mem.unk .g-wdot { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); }
 .g-strip .g-wname { justify-self: start; max-width: 100%; object-fit: contain; object-position: left center; image-rendering: pixelated; }   /* its height: the name's own, a game px to 1/15 em (grind.js) */
 .g-strip .g-wcl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125em; color: var(--muted); }
 .g-strip .g-wsl { font-size: .875em; font-weight: 600; white-space: nowrap; text-align: right; }
-.g-strip .g-wneed { font-weight: 400; } .g-strip .g-wneed.heavy { font-weight: 600; color: var(--accent); }
+/* Run's Party: two a row, the job and level in the hover */
+.g-strip .g-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5em; padding-top: .35em; }
+.g-strip .g-duo .g-mem { grid-template-columns: .5em minmax(0, 1fr) auto; gap: .5em; }
 .g-strip .g-memh { margin-top: .4em; color: var(--muted); } .g-strip .g-memh > span { font-size: .8125em; text-align: right; } .g-strip .g-memh > span:first-child { grid-column: 1 / 4; text-align: left; }
 .g-strip .g-whint { margin: 0; padding: .25em 0 .1em; font-size: .8125em; color: var(--muted); }
 .g-strip .g-mobrow { display: flex; flex-wrap: wrap; gap: .3em; padding: .3em 0; }
@@ -2267,26 +2297,15 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 /* Run opened (spec 2026-12-17-run-tab): EXP an hour with its line, the potions once there are some, the numbers in one line of columns (two and two
    in the narrow panel), Home's cells, then the sub tabs. One gap (--hg) between them, no lines across */
 .g-strip[data-layout="tile"][data-open="1"][data-sec="run"] { --hg: .75em; }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-k-exp { padding-bottom: 0; }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-tiles { padding: var(--hg) 1em 0; border-top: 0; }
+.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-tiles { padding: 0 1em var(--hg); border-top: 0; }
 .g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]):not(.g-noroom) .g-tiles:not(:has(.g-pot:not(.none))) { display: none; }   /* the site's window can't grow for the first potion, so there its room is kept */
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-four { grid-area: nums; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: .5em; padding: var(--hg) 1em 0; }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-wide="1"] .g-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-four > .g-k { display: flex; flex-flow: column-reverse; align-items: flex-start; justify-content: flex-end; grid-area: auto; margin: 0; padding: 0 0 0 var(--hg); border-top: 0; border-left: 1px solid var(--g-line); text-align: left; }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-four > .g-k:first-child, .g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]):not([data-wide="1"]) .g-four > .g-k:nth-child(odd) { padding-left: 0; border-left: 0; }
-/* (a saved run has no Level in and no Kills a minute) */
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-four > .g-k-lv[hidden] + .g-k { padding-left: 0; border-left: 0; }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-four > .g-k-lv[hidden] ~ .g-k-ptot { padding-left: var(--hg); border-left: 1px solid var(--g-line); }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-four .g-kl { flex: none; font: 400 .8125em/1.3 var(--font-body); color: var(--muted); }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-four .g-kn { margin-left: 0; font: 500 .9375em/1.3 var(--font-num); }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-four .g-ks { display: none; }
+.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-three { grid-area: nums; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 1em; }
+.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-three > .g-k { display: flex; flex-flow: column-reverse; align-items: flex-start; justify-content: flex-end; grid-area: auto; margin: 0; padding: 0 0 0 var(--hg); border-top: 0; border-left: 1px solid var(--g-line); text-align: left; }
+.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-three > .g-k:first-child { padding-left: 0; border-left: 0; }
+.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-three .g-kl { flex: none; font: 400 .8125em/1.3 var(--font-body); color: var(--muted); }
+.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-three .g-kn { margin-left: 0; font: 500 .9375em/1.3 var(--font-num); }
+.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"]) .g-three .g-ks { display: none; }
 .g-strip[data-layout="tile"][data-open="1"][data-sec="run"] .g-k-ptot .g-kn.pos { color: var(--good); } .g-strip[data-layout="tile"][data-open="1"][data-sec="run"] .g-k-ptot .g-kn.neg { color: var(--bad); }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-wide="1"] .g-spark:not([hidden]) { top: 1.9em; width: 8.75em; height: 3.85em; }
-/* one potion sits at the right of the EXP line (cleaner overlay, 2026-12-17), two have their own row. The site's window can't grow for the second,
-   so there the part below keeps that row's room (--row) till it comes */
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-wide="1"]:not([data-pots="2"]) { --row: 3.05em; }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-wide="1"]:not([data-pots="2"]) .g-tiles { grid-area: exp; align-self: start; justify-self: end; padding: 2.4em 1em 0 0; }
-.g-strip[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-wide="1"]:not([data-pots="2"]):is(.g-noroom, :has(.g-pot:not(.none))) .g-spark:not([hidden]) { right: 9.15em; width: 5.75em; }
 .g-strip[data-layout="tile"][data-open="1"][data-sec="run"] .g-subs { grid-area: subs; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: var(--hg) 1em; border: 1px solid var(--g-line); border-radius: var(--r-b); overflow: hidden; contain: inline-size; }
 .g-strip .g-sub { margin: 0; padding: .45em .25em; border: 0; border-left: 1px solid var(--g-line); border-radius: 0; background: none; color: var(--muted); font: 400 .8125em/1.25 var(--font-body); text-align: center; cursor: pointer; }
 .g-strip .g-sub:first-child { border-left: 0; }
@@ -2321,11 +2340,36 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-sharel { display: block; padding: .2em 0; }
 .g-sharel svg { display: block; width: 100%; height: auto; overflow: visible; }
 .g-sharel path { fill: none; stroke: var(--exp); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-/* the party has its line in Run while the panel is open, so the one under EXP an hour and the little tab on the side are the closed panel's */
-.g-strip[data-layout="tile"][data-open="1"] .g-party { display: none !important; }
+/* the party's line (grind.js drawParty): the words and the number in its tone, why while it's slacking, the graph from edge to edge. The space between
+   the line and solo is the fill, green over it and amber under. Only transforms move, and the colours ease when the word changes */
+.g-pty { display: none; --pc: var(--num-big); }
+.g-pty.well { --pc: var(--good); } .g-pty.slack { --pc: var(--accent); } .g-pty.wait { --pc: var(--muted); }
+.g-strip[data-layout="tile"][data-open="1"][data-sec="run"][data-sub="party"] .g-pty { display: grid; grid-area: pty; gap: .4em; }
+.g-strip[data-layout="tile"][data-open="0"][data-party="1"]:not([data-ended="1"], [data-pqtop="1"], [data-pqtop="bonus"]) .g-pty { display: grid; grid-area: ptys; gap: .3em; padding-top: .5em; border-top: 1px solid var(--g-line); }
+.g-ptyh { display: flex; align-items: baseline; justify-content: space-between; gap: .75em; margin: 0 1em; contain: inline-size; color: var(--pc); transition: color .8s; }
+.g-ptyh b { font: 600 .9375em/1.3 var(--font-body); } .g-ptyh .g-ptyn { font: 600 1.25em/1.2 var(--font-num); font-variant-numeric: tabular-nums; }
+.g-ptyy { display: none; margin: -.25em 1.23em 0; contain: inline-size; font: 500 .8125em/1.35 var(--font-body); color: var(--ink); }
+.g-ptyy small { display: block; font-size: .925em; font-weight: 400; color: var(--muted); }
+.g-pty:is(.slack, .wait) .g-ptyy { display: block; }
+.g-pty.wait .g-ptyy { font-weight: 400; color: var(--muted); }
+.g-ptyg { position: relative; height: 7.5em; }
+.g-strip[data-layout="tile"][data-open="0"] .g-ptyg { height: 4em; }
+.g-ptyc { position: absolute; inset: 0 1em 0 0; overflow: hidden; }
+.g-ptym { position: absolute; inset: 0 auto 0 0; width: calc(100% * 121 / 120); }
+.g-ptym svg { display: block; width: 100%; height: 100%; }
+.g-ptym path { fill: none; stroke: var(--pc); stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; transition: stroke .8s; }
+.g-ptym .f { fill: url(#g-ptyf); stroke: none; }
+.g-ptym stop { stop-color: var(--good); stop-opacity: .4; } .g-ptym .b { stop-opacity: .06; } .g-ptym .c { stop-color: var(--accent); stop-opacity: .06; } .g-ptym .d { stop-color: var(--accent); }
+.g-ptys { position: absolute; left: 0; right: 0; top: 62%; border-top: 1px dashed var(--muted); opacity: .7; }
+.g-ptyg > span { position: absolute; left: 1.35em; top: calc(62% + .2em); font: 400 .75em/1.3 var(--font-body); color: var(--muted); }
+.g-pty.slack .g-ptyg > span { top: auto; bottom: calc(38% + .2em); }
+.g-ptyd { position: absolute; top: 0; bottom: 0; right: 1em; width: 0; }
+.g-ptyd i { position: absolute; left: -.25em; top: -.25em; width: .5em; height: .5em; border-radius: 50%; background: var(--pc); transition: background-color .8s; }
+.g-ptyg[data-drawn="0"] :is(.g-ptym, .g-ptyd) { visibility: hidden; }
+.g-strip.g-noroom[data-layout="tile"][data-open="1"][data-sec="run"][data-sub="party"] .g-sec { min-height: 7.5em; }
+.g-strip.g-noroom[data-layout="tile"][data-open="1"][data-sec="run"][data-sub="party"]:has(.g-pty:is(.slack, .wait)) .g-sec { min-height: 5em; }   /* (why takes its room from under the members) */
 /* the last run: the map and how long up top, the Lemons with their words, EXP an hour, then rows: Mesos an hour, if you sold
    everything, and the way to the Run summary */
-.g-strip[data-layout="tile"] .g-body > .g-el { grid-area: el; justify-content: flex-start; padding: 0 1em .4em; text-align: left; }
 .g-strip[data-layout="tile"] .g-rate { grid-area: rate; justify-items: start; padding: 0 1em .6em; text-align: left; }
 .g-strip[data-layout="tile"] .g-rl { color: var(--muted); font-weight: 500; font-size: .8125em; }
 .g-strip[data-layout="tile"][data-ended="1"] .g-k-exp .g-kn { font-size: 2.25em; }
@@ -2363,11 +2407,7 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 /* "62% from party" (partyLine): one quiet line of its own under the number's line, only in a party; in Bar it joins that
    line after the usual so the slim row grows no taller */
 .g-party { flex: 0 0 100%; font-family: var(--font-body); font-size: .88em; font-weight: 600; line-height: 1.25; color: var(--muted); white-space: nowrap; }
-.g-party[hidden], .g-pspark[hidden] { display: none; }
-.g-pspark { display: none; }
-.g-strip[data-layout="tile"] .g-pspark:not([hidden]) { display: inline-block; width: 3.75em; height: .875em; margin-left: .5em; vertical-align: -.1em; }
-.g-pspark svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.g-pspark path { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; opacity: .8; vector-effect: non-scaling-stroke; }
+.g-party[hidden] { display: none; }
 .g-strip:is([data-layout="tile"], [data-layout="column"]) .g-party { grid-column: 1 / -1; justify-self: stretch; min-width: 0; white-space: normal; contain: inline-size; }
 /* what hangs off the Tile's right side, level with EXP an hour (the window is that much wider: grind.js gives the overlay side()): the Needs you
    tab (Party power has no tab since 2026-12-18, its numbers are in Run's Party). g-sideleft (grind-overlay.js): at the screen's right edge they hang on the left. On the Bar there is no side.
@@ -2411,9 +2451,9 @@ body.g-pip .g-strip[data-layout="tile"][data-open="0"]:has(.g-l3:not([hidden])) 
    line is never open. The map, how long, the usual and the party are in EXP an hour's hover. The title bar, the body, the four, the side and
    the map line are no boxes, so all of it sits on the one line */
 .g-strip[data-layout="bar"] { display: flex; align-items: center; gap: .875em; height: 2.75em; padding: 0 1.5em 0 1em; white-space: nowrap; }
-.g-strip[data-layout="bar"] :is(.g-top, .g-body, .g-four, .g-side, .g-kv, .g-el) { display: contents; }
+.g-strip[data-layout="bar"] :is(.g-top, .g-body, .g-four, .g-three, .g-side, .g-kv, .g-el) { display: contents; }
 .g-strip[data-layout="bar"] .g-body > :not(.g-rate, .g-k-exp, .g-four, .g-tiles, .g-sumlink),
-.g-strip[data-layout="bar"] .g-four > :not(.g-k-lv, .g-k-profit),
+.g-strip[data-layout="bar"] .g-three > :not(.g-k-profit),
 .g-strip[data-layout="bar"] :is(.g-elm, .g-eld, .g-elt, .g-chip, .g-us, .g-party, .g-ks) { display: none; }
 .g-strip[data-layout="bar"] .g-lamp { order: 1; flex: none; width: auto; font-size: .8125em; }
 .g-strip[data-layout="bar"] .g-rate:not([hidden]) { order: 2; display: flex; padding: 0; }
@@ -2430,7 +2470,7 @@ body.g-pip .g-strip[data-layout="tile"][data-open="0"]:has(.g-l3:not([hidden])) 
 .g-strip[data-layout="bar"] .g-pline .surge { color: var(--lime); } .g-strip[data-layout="bar"] .g-pline .slow { color: var(--accent); }
 .g-strip[data-layout="bar"] .g-k-lv { order: 4; } .g-strip[data-layout="bar"] .g-k-profit { order: 5; }
 /* the bag's tab lights take the level's place, the ask (with its button) the level's and the mesos' */
-.g-strip[data-layout="bar"] .g-flip:not([hidden]) { order: 4; margin: 0; padding-left: .875em; border-left: var(--u) solid var(--g-line); font-size: .8125em; gap: .8em; }
+.g-strip[data-layout="bar"] .g-flip:not([hidden]) { order: 4; margin: 0; padding-left: .875em; border-left: var(--u) solid var(--g-line); font-size: .8125em; gap: .65em; }
 .g-strip[data-layout="bar"]:has(.g-flip:not([hidden])) .g-k-lv { display: none; }
 .g-strip[data-layout="bar"] .g-alert:not([hidden]) { order: 4; display: flex; align-items: baseline; gap: .6em; padding-left: .875em; border-left: var(--u) solid var(--g-line); font-size: .8125em; line-height: 1.25; }
 .g-strip[data-layout="bar"] .g-alert:not(.ask) .g-why { display: none; }
@@ -2439,6 +2479,12 @@ body.g-pip .g-strip[data-layout="tile"][data-open="0"]:has(.g-l3:not([hidden])) 
 .g-strip[data-layout="bar"] .g-l3b { display: flex; gap: .6em; flex-wrap: nowrap; }
 .g-strip[data-layout="bar"]:has(.g-l3:not([hidden])) :is(.g-k-lv, .g-k-profit) { display: none !important; }   /* (Flip your bag keeps its tab lights beside it) */
 .g-strip[data-layout="bar"]:has(.g-l3.ask:not([hidden])) .g-tiles { display: none; }   /* the mesos question is the long one: the potions step aside for it too, so the site's pop-out (no resize without a press) keeps its font */
+/* the ticks small without their words, and in a party its number and a small graph, the rest in the hover */
+.g-strip[data-layout="bar"]:not([data-ended="1"]) .g-dial { order: -2; display: block; align-self: center; width: 2.125em; } .g-strip[data-layout="bar"] .g-dial :is(b, small) { display: none; }
+.g-strip[data-layout="bar"][data-party="1"]:not([data-ended="1"]) .g-pty { order: 6; display: flex; align-items: center; gap: .6em; padding-left: .875em; border-left: var(--u) solid var(--g-line); }
+.g-strip[data-layout="bar"] .g-ptyh { display: block; margin: 0; contain: none; } .g-strip[data-layout="bar"] .g-ptyh .g-ptyn { font-size: 1.125em; }
+.g-strip[data-layout="bar"] :is(.g-ptyh > b:first-child, .g-pty .g-ptyy, .g-ptyg > span) { display: none; }
+.g-strip[data-layout="bar"] .g-ptyg { width: 5em; height: 1.875em; } .g-strip[data-layout="bar"] .g-ptyc { right: .3em; } .g-strip[data-layout="bar"] .g-ptyd { right: .3em; }
 .g-strip[data-layout="bar"] .g-tiles { order: 6; display: flex; gap: .75em; padding-left: .875em; border-left: var(--u) solid var(--g-line); }
 .g-strip[data-layout="bar"] .cd-slot { width: 1.9em; height: 1.9em; }
 .g-strip[data-layout="bar"] .g-pclock { font-size: .8125em; }
@@ -3741,7 +3787,7 @@ const CONFIG = {
   fmUrl: 'https://sixpathcrossway.pages.dev/api/fm',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-19a',
+  version: '2026-12-19b',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4153,7 +4199,7 @@ function makeSupabaseApi(cfg) {
     // party quest finishes and opened boxes (supabase/pq-log.sql): each made on the device with its own id, so one sent twice saves once
     async savePq(rows) { check(await sb.from('pq_log').upsert(rows, { onConflict: 'id', ignoreDuplicates: true })); },
     async listPq() {
-      const { data, error } = await sb.from('pq_log').select('id,kind,pq,box,at,exp,read,potion,items').order('at', { ascending: false }).limit(1000);
+      const { data, error } = await sb.from('pq_log').select('id,kind,pq,box,at,exp,read,potion,items,ms,pct').order('at', { ascending: false }).limit(1000);
       if (error) throw new Error(error.message);
       return data;
     },

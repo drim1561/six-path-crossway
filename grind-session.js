@@ -1249,7 +1249,17 @@ function fitSeg(K, seg, list) {
   return f;
 }
 // each kill read and its split: [{ t, own, all }] for the kills that fit, plus the floor and size of the latest kill
+// (the last answer is kept until a kill is added: several parts ask for it after each read, 20 ms for a run of 5 hours)
+const splitCache = new WeakMap();
 function splitKills(s) {
+  const K = s.kills;
+  if (!K) return { kills: [], floor: null, size: null };
+  const k = [K.ev.length, K.ev.length ? K.ev[K.ev.length - 1][0] : 0, K.pend ? K.pend.t : '', K.lastBonusT, s.level].join('|'), was = splitCache.get(K);
+  if (was && was.k === k && was.ev === K.ev) return was.v;
+  const v = splitNow(s); splitCache.set(K, { k, ev: K.ev, v });
+  return v;
+}
+function splitNow(s) {
   const K = s.kills, out = [];
   if (!K || !K.ev.length) return { kills: out, floor: null, size: null };
   // an EXP line still waiting for its bonus line shows as a solo kill when it would be one
@@ -1328,14 +1338,15 @@ function expPerKill(s, avg, t, mins) {
 // is one of grinding (each minute's g), as EXP an hour's is, so a trip to town isn't the party slowing. map: the map you're
 // on, so a run's minutes on another one are left out
 const POWER = { window: 5, need: 3, usualNeed: 10, ownNeed: 5, edge: 0.15 };
+// the minutes partied on this map with a line read and EXP: { exp, p the party's of it, g }
+const partyMinutes = (ms, own, map) => ms.map((m, i) => m.party > 1 && own[i] != null && m.exp > 0 && m.g !== 0 && (map == null || m.map == null || +m.map === +map)
+  ? { exp: m.exp, p: Math.max(0, m.exp - own[i]), g: m.g == null ? 60000 : m.g } : null).filter(Boolean);
 function partyPower(s, keptMinutes, map) {
   const ms = s.minutes || [], last = ms[ms.length - 1];
   if (!last || !((last.party || s.partyNow || 0) > 1)) return null;
-  const own = ownByMinute(s), here = m => map == null || m.map == null || +m.map === +map;
-  const pt = (m, o) => m.party > 1 && o != null && m.exp > 0 && m.g !== 0 && here(m) ? { exp: m.exp, p: Math.max(0, m.exp - o), g: m.g == null ? 60000 : m.g } : null;
-  const pts = ms.slice(0, -1).map((m, i) => pt(m, own[i])).filter(Boolean), now = pts.slice(-POWER.window);
+  const pts = partyMinutes(ms.slice(0, -1), ownByMinute(s), map), now = pts.slice(-POWER.window);
   if (now.length < POWER.need) return null;
-  const kept = [].concat(...(keptMinutes || [])).map(m => pt(m, m.own)).filter(Boolean), earlier = pts.slice(0, -POWER.window);
+  const kms = [].concat(...(keptMinutes || [])), kept = partyMinutes(kms, kms.map(m => m.own), map), earlier = pts.slice(0, -POWER.window);
   const base = kept.length >= POWER.usualNeed ? kept : earlier.length >= POWER.ownNeed ? earlier : null;
   if (!base) return null;
   const hr = (xs, k) => xs.reduce((a, x) => a + x[k], 0) / xs.reduce((a, x) => a + x.g, 0) * 3600000;
@@ -1398,28 +1409,87 @@ function countedNow(s, levels) {
 
 // ---- Is the party worth it (2026-12-18), from the party kills of the last 10 minutes ----
 // Only your own lines are known, so your damage is (splitKills' part) and everybody else's only as one number. solo: your
-// damage alone at full EXP over what you got (1.2 is 20% more alone), as if you killed as fast without them. dmg: your part
-// of the damage. needs: for each other member counted, the part of the kills they have to bring so that you lose nothing by
-// their cut (0 to 1), and heavy when that is a quarter more than the others bring each on average. room: how much kills have to go up
-// for one more at your level to cost you nothing. null under 20 kills. levels and lights as countedNow's, or null
+// damage alone at full EXP over what you got (1.2 is 20% more alone), as if you killed as fast without them. heavy: some other member's cut
+// is so big that they'd have to bring a quarter more of the kills than the others do on average for you to lose nothing by it. null under
+// 20 kills. levels and lights as countedNow's, or null
 const WORTH = { ms: 600000, kills: 20, heavy: 1.25 };
+const soloOf = ks => { let own = 0, got = 0; for (const k of ks) { own += k.part * k.x; got += k.all; } return own / got; };
 function partyWorth(s, levels, lights) {
   const S = splitKills(s), last = S.kills[S.kills.length - 1], f = S.floor;
   if (!last || last.x == null || !(f > 0) || !(S.size > 1)) return null;
   const ks = S.kills.filter(k => k.x != null && last.t - k.t <= WORTH.ms);
   if (ks.length < WORTH.kills) return null;
-  let x = 0, own = 0, got = 0; for (const k of ks) { x += k.x; own += k.part * k.x; got += k.all; }
-  const d = own / x, L = levels ? levels[0] : 0, n = lights ? lights.filter(Boolean).length : S.size;
+  const d = ks.reduce((a, k) => a + k.part * k.x, 0) / ks.reduce((a, k) => a + k.x, 0), L = levels ? levels[0] : 0, n = lights ? lights.filter(Boolean).length : S.size;
   const now = (f + 0.2 * d) * (1 + tierOf(n) / 100), sum = L > 0 ? 0.8 * L / f : 0;
   // the kills there have to be, over the kills there are, for the same EXP with m counted whose levels add up to t
-  const same = (m, t) => (now / (1 + tierOf(m) / 100) - 0.2 * d) / (0.8 * L / t);
-  const others = n > 2 ? (1 - d) / (n - 1) : null;
-  const needs = lights && L > 0 && n > 2 ? levels.map((l, i) => {
-    if (!i || !lights[i] || sum - l < L) return null;
-    const part = Math.max(0, Math.min(1, 1 - same(n - 1, sum - l)));
-    return { part, heavy: part > others * WORTH.heavy };
-  }) : null;
-  return { solo: own / got, dmg: d, n, even: 1 / n, others, needs, room: L > 0 && n < 6 ? Math.max(0, same(n + 1, sum + L) - 1) : null, kills: ks.length };
+  const same = (m, t) => (now / (1 + tierOf(m) / 100) - 0.2 * d) / (0.8 * L / t), others = (1 - d) / (n - 1);
+  const heavy = !!lights && L > 0 && n > 2 && levels.some((l, i) => i > 0 && lights[i] && sum - l >= L && Math.min(1, 1 - same(n - 1, sum - l)) > others * WORTH.heavy);
+  return { solo: soloOf(ks), n, heavy, kills: ks.length };
+}
+
+// ---- the party's line (spec 2026-12-19): your EXP in this party against solo, at any moment ----
+// partyVs(s, now): { v, state, pts, t }. A point every 5 seconds (on the clock's own 5 seconds, t the last one's), each over the kills of the 5
+// minutes before it, or back to the last 20 within 10 minutes: 0.18 is 18% more than solo (1 / partyWorth's solo, less 1). None while nobody
+// kills (idleMs), so the line rests. state: well, even (within 10%) or slack, and another one only after 2 minutes in a row. pts: 10 minutes,
+// a few more past the edge. null before 20 kills. Only what is new since the last ask is worked out, and at most 20 minutes back; kept per
+// run (WeakMap, never saved)
+const VS = { step: 5000, ms: 300000, edge: 0.1, hold: 120000, back: 1200000, keep: 125, top: 9.99 };
+const vsCache = new WeakMap();
+function partyVs(s, now) {
+  const end = Math.floor(now / VS.step) * VS.step;
+  let W = vsCache.get(s);
+  if (!W || W.at > end || end - W.at > VS.back) vsCache.set(s, W = { at: end - VS.back, t: null, pts: [], state: null, off: 0, why: null });
+  if (W.at < end) {
+    const ks = splitKills(s).kills.filter(k => k.x != null);
+    let hi = 0;
+    while (W.at < end) {
+      const T = W.at += VS.step;
+      while (hi < ks.length && ks[hi].t <= T) hi++;
+      if (!hi || T - ks[hi - 1].t > CFG.idleMs) continue;
+      let lo = hi;
+      while (lo > 0 && (T - ks[lo - 1].t < VS.ms || (hi - lo < WORTH.kills && T - ks[lo - 1].t <= WORTH.ms))) lo--;
+      if (hi - lo < WORTH.kills) continue;
+      const v = Math.min(VS.top, 1 / soloOf(ks.slice(lo, hi)) - 1), is = v > VS.edge ? 'well' : v < -VS.edge ? 'slack' : 'even';
+      W.pts.push(v); W.t = T;
+      if (W.state == null) W.state = is;
+      else if (is === W.state) W.off = 0;
+      else if (W.off++ * VS.step >= VS.hold) { W.state = is; W.off = 0; }   // (points, so a rest between isn't part of the 2 minutes)
+    }
+    if (W.pts.length > VS.keep) W.pts = W.pts.slice(-VS.keep);
+  }
+  return W.pts.length ? { v: W.pts[W.pts.length - 1], state: W.state, pts: W.pts, t: W.t } : null;
+}
+// why it's slacking, the first that fits, null while it isn't (after partyVs): share (a member counted out, levels known), all (your own EXP an
+// hour and the party's both a third or more under earlier in this run), party (only the party's), heavy (partyWorth's), few. Now is the last
+// 5 finished minutes, earlier the ones before them on this map (map: where you are, or null), from the bar (ownByMinute), since the lines are
+// read about half. A third is twice what the counts moved by themselves in the recordings. A reason stays 2 minutes before another takes its place
+function partyWhy(s, levels, lights, map, now) {
+  const W = vsCache.get(s);
+  if (!W) return null;
+  if (W.state !== 'slack') return W.why = null;
+  if (W.why && now - W.why.t < VS.hold) return W.why.k;
+  const drop = partyDrop(s, map), low = x => x != null && x <= 2 / 3;
+  const k = lights && lights.includes(false) ? 'share' : drop && low(drop.party) ? (low(drop.own) ? 'all' : 'party') : (x => x && x.heavy)(partyWorth(s, levels, lights)) ? 'heavy' : 'few';
+  if (!W.why || W.why.k !== k) W.why = { k, t: now };
+  return k;
+}
+// your own EXP an hour and the party's, now over earlier in this run, or null with too few minutes to say
+function partyDrop(s, map) {
+  const pts = partyMinutes(s.minutes.slice(0, -1), ownByMinute(s), map), now = pts.slice(-POWER.window), was = pts.slice(0, -POWER.window);
+  if (now.length < POWER.need || was.length < POWER.ownNeed) return null;
+  const hr = (xs, f) => xs.reduce((a, x) => a + f(x), 0) / xs.reduce((a, x) => a + x.g, 0), over = f => { const w = hr(was, f); return w > 0 ? hr(now, f) / w : null; };
+  return { own: over(x => x.exp - x.p), party: over(x => x.p) };
+}
+// the line drawn (smoothPath), from partyVs's pts, in a box of 100 high and 10 a point: d, the space between it and solo (area), solo's height,
+// and the slide. At its start the right edge is the last point but two, at its end the last but one: the curve up to there needs no point still
+// to come, so it never changes once drawn. from: the box's left at the start, for SEGS points across. dot: its height at each step of the slide
+const CURVE = { segs: 120, steps: 20, solo: 62 };
+function partyCurve(pts) {
+  const n = pts.length; if (n < 3) return null;
+  const f = v => v > 0 ? 0.38 + 0.54 * (1 - Math.exp(-v * 3)) : 0.38 - 0.34 * (1 - Math.exp(v * 5)), ys = pts.map(f), w = 6 + (n - 1) * 10;
+  const { d } = smoothPath(ys, w, 106, 0, 1), solo = CURVE.solo + 3, R = n - 3, h = ys.map(y => 100 - y * 100), a = h[Math.max(0, R - 1)], b = h[R], c = h[R + 1], e = h[R + 2];
+  const b1 = b + (c - a) / 6, c1 = c - (e - b) / 6, at = q => (1 - q) ** 3 * b + 3 * (1 - q) ** 2 * q * b1 + 3 * (1 - q) * q * q * c1 + q ** 3 * c;
+  return { d, area: d + ' L' + (w - 3) + ',' + solo + ' L3,' + solo + ' Z', solo: CURVE.solo, from: 3 + (R - CURVE.segs) * 10, dot: Array.from({ length: CURVE.steps + 1 }, (_, i) => Math.round(at(i / CURVE.steps) * 100) / 100) };
 }
 
 // ---- buff lines: the buff row in the game's top right corner (MapleScreen.readBuffs), for the mushroom ----
@@ -2306,40 +2376,44 @@ function boxOpened(e, always) {
 // The party quest log (grind.js's grind.pq, { fin, box }) and the account's pq_log rows (supabase/pq-log.sql). An entry made signed
 // out has no owner and goes to whoever signs in next; one made signed in is only that player's. up: the account has it.
 const pqOwn = (e, uid) => !e.owner || e.owner === uid;
-const pqMine = (L, uid) => ({ fin: L.fin.filter(e => uid ? pqOwn(e, uid) : !e.owner), box: L.box.filter(e => uid ? pqOwn(e, uid) : !e.owner) });
-function pqToSend(L, uid, max = 200) {
+const pqMine = (L, uid) => { const mine = xs => (xs || []).filter(e => uid ? pqOwn(e, uid) : !e.owner); return { fin: mine(L.fin), box: mine(L.box), bonus: mine(L.bonus) }; };
+// hold: the id of a bonus stage that may still go on (K.b), kept back
+function pqToSend(L, uid, max = 200, hold = null) {
   if (!uid) return [];
-  const row = (e, kind) => ({ id: e.id, kind, pq: kind === 'fin' ? e.pq : null, box: kind === 'box' ? e.box : null, at: new Date(e.t).toISOString(),
-    exp: kind === 'fin' ? e.exp : null, read: kind === 'box' ? !!e.read : null, potion: kind === 'box' ? !!e.potion : null, items: kind === 'box' ? e.items || [] : null });
-  return L.fin.map(e => [e, 'fin']).concat(L.box.map(e => [e, 'box'])).filter(([e]) => e.id && !e.up && pqOwn(e, uid))
+  const row = (e, kind) => ({ id: e.id, kind, pq: kind === 'box' ? null : e.pq, box: kind === 'box' ? e.box : null, at: new Date(e.t).toISOString(),
+    exp: kind === 'box' ? null : e.exp, read: kind === 'box' ? !!e.read : null, potion: kind === 'box' ? !!e.potion : null, items: kind === 'box' ? e.items || [] : null, ...(kind === 'bonus' && { ms: e.ms, pct: e.pct }) });
+  return L.fin.map(e => [e, 'fin']).concat(L.box.map(e => [e, 'box']), (L.bonus || []).map(e => [e, 'bonus'])).filter(([e]) => e.id && e.id !== hold && !e.up && pqOwn(e, uid))
     .sort((a, b) => a[0].t - b[0].t).slice(0, max).map(([e, k]) => row(e, k));
 }
 function pqSent(L, ids, uid) {
   const s = new Set(ids);
-  for (const e of L.fin.concat(L.box)) if (s.has(e.id)) { e.up = true; e.owner = uid; }
+  for (const e of L.fin.concat(L.box, L.bonus || [])) if (s.has(e.id)) { e.up = true; e.owner = uid; }
   return L;
 }
 // the account's rows into the log: the ones this device lacks come in, the ones it has are marked up; the newest keep of each stay
 function pqMerge(L, rows, uid, keep) {
-  const have = new Map(L.fin.concat(L.box).map(e => [e.id, e]));
+  L.bonus = L.bonus || [];
+  const have = new Map(L.fin.concat(L.box, L.bonus).map(e => [e.id, e]));
   for (const r of rows || []) {
     const e = have.get(r.id);
     if (e) { e.up = true; e.owner = uid; continue; }
     const t = Date.parse(r.at), base = { id: r.id, t, owner: uid, up: true };
     if (r.kind === 'fin') L.fin.push(Object.assign(base, { pq: r.pq, exp: r.exp == null ? null : +r.exp }));
-    else L.box.push(Object.assign(base, { box: +r.box, read: !!r.read, potion: !!r.potion, items: r.items || [] }));
+    else if (r.kind === 'bonus') L.bonus.push(Object.assign(base, { pq: r.pq, exp: +r.exp, ms: +r.ms, pct: +r.pct }));
+    else if (r.kind === 'box') L.box.push(Object.assign(base, { box: +r.box, read: !!r.read, potion: !!r.potion, items: r.items || [] }));
   }
-  L.fin = L.fin.sort((a, b) => a.t - b.t).slice(-keep); L.box = L.box.sort((a, b) => a.t - b.t).slice(-keep);
+  for (const k of ['fin', 'box', 'bonus']) L[k] = L[k].sort((a, b) => a.t - b.t).slice(-keep);
   return L;
 }
-// what the PQ tab shows of the log (pqMine's): PQs run and today, boxes opened (a finish without its box seen opening counts as opened
-// and not read, a party quest at a time: Rimmah opens them all, 2026-12-16) and not read, and what they gave, one row an item, the most worth in all first. pqs: grind.json's; worth(item): { each, src } or null
+// what the PQ tab shows of the log (pqMine's): PQs run and today, boxes opened (only ones seen opening: a box can wait in the bag,
+// Rimmah 2026-12-19), unseen (finishes without one, a party quest at a time) and not read, the bonus stages (their percents added up, the average, newest first), and what they gave, one row an item, the most worth in all first. pqs: grind.json's; worth(item): { each, src } or null
 function pqTotals(L, pqs, now, worth) {
   const day = new Date(now).toDateString(), by = new Map();
   for (const b of L.box) for (const x of b.items || []) { const k = x.id || x.name, r = by.get(k); if (r) r.qty += x.qty; else by.set(k, { id: x.id, name: x.name, qty: x.qty }); }
-  const missed = pqs.reduce((n, q) => n + Math.max(0, L.fin.filter(f => f.pq === q.name).length - L.box.filter(b => b.box === q.box).length), 0);
-  return { runs: L.fin.length, today: L.fin.filter(f => new Date(f.t).toDateString() === day).length, opened: L.box.length + missed,
-    unread: L.box.filter(b => !b.read).length + missed, items: [...by.values()].map(x => { const w = worth && worth(x); return worth ? { ...x, each: w ? w.each : null, src: w ? w.src : null, worth: w ? w.each * x.qty : 0 } : x; })
+  const unseen = pqs.reduce((n, q) => n + Math.max(0, L.fin.filter(f => f.pq === q.name).length - L.box.filter(b => b.box === q.box).length), 0);
+  const list = (L.bonus || []).slice().sort((a, b) => b.t - a.t), pct = list.reduce((a, x) => a + x.pct, 0);
+  return { runs: L.fin.length, today: L.fin.filter(f => new Date(f.t).toDateString() === day).length, opened: L.box.length, unseen,
+    unread: L.box.filter(b => !b.read).length, bonus: { n: list.length, pct, avg: list.length ? pct / list.length : null, list }, items: [...by.values()].map(x => { const w = worth && worth(x); return worth ? { ...x, each: w ? w.each : null, src: w ? w.src : null, worth: w ? w.each * x.qty : 0 } : x; })
       .sort((a, b) => (b.worth || 0) - (a.worth || 0) || b.qty - a.qty) };
 }
 // ---- the pace of party quests back to back (spec 2026-12-15) ----
@@ -2352,7 +2426,38 @@ function pqTotals(L, pqs, now, worth) {
 // small minimap window cuts a tall map off, so the first stage may never read). A try the share started inside has no time (runT null).
 // The last 5 times go on over a break from the same party quest: times (start to finish) and gaps (finish to finish), in ms
 const PQ_AWAY_MS = 10 * 60000, PQ_AVG_MS = 12 * 3600000;
+// K.b is the bonus stage's own (pqBonus), with or without a streak around it
 function pqStreak(K, r, P) {
+  K = streakRead(K, r, P);
+  bonusRead(K, r, P);
+  return K;
+}
+// ---- the bonus stage (spec 2026-12-19): K.b, a session s of its own for the EXP and the kill lines in there (plain, never saved or shown
+// as a run), since when (t0), the last read that showed the map (mapT) and the last that was it or gained in it (end), and out, once another
+// map read. Written down (an entry in K.put, for the page to take) when another map reads or none has for 2 minutes. Back in within those
+// 2 minutes it goes on, and is written again under its own id: the page keeps it from the account until then (pqToSend)
+function bonusRead(K, r, P) {
+  const t = r.t, inside = !!P && +r.here === P.bonus;
+  let b = K.b;
+  const write = () => {
+    const exp = Math.round(b.s.gainExp);
+    if (exp <= 0 || b.wrote === exp) return;   // nothing gained in there is no bonus
+    b.wrote = exp; (K.put || (K.put = [])).push({ id: b.id, pq: b.pq, t: b.t0, ms: b.end - b.t0, exp, pct: Math.max(0, Math.round(b.s.gainPct * 100) / 100) });
+  };
+  if (b && (t - b.mapT > PQ_UNREAD_MS || (inside && b.pq !== P.name))) { write(); b = K.b = null; }
+  if (inside) {
+    if (!b) b = K.b = { id: uuid(), pq: P.name, map: P.bonus, t0: t, s: create({ t, mapId: P.bonus }) };
+    b.mapT = b.end = t; b.out = false;
+  } else if (b && r.here != null && !b.out) { b.out = true; b.s.last = b.s.pend = null; write(); }   // what you gain outside isn't its EXP
+  if (!b || b.out) return;
+  const was = b.s.gainExp, x = { t, exp: r.exp, pct: r.pct, level: r.level, party: r.party };
+  if (r.est) x.est = true;
+  add(b.s, x);
+  if (b.s.gainExp > was) b.end = t;
+}
+// the bonus stage you're in: { s, map, ms in it }, or null
+function pqBonus(K) { const b = K && K.b; return b && !b.out ? { s: b.s, map: b.map, ms: b.end - b.t0 } : null; }
+function streakRead(K, r, P) {
   const t = r.t, id = P ? +r.here : null, stage = !!P && id !== P.bonus && id !== P.exit;
   K = K || { where: null };
   if (K.seenT == null || t - K.seenT > CFG.maxGapMs) K.fromT = t;
@@ -2365,7 +2470,7 @@ function pqStreak(K, r, P) {
       const timed = t - K.fromT > CFG.maxGapMs && (first || (K.where === 'out' && t - K.outT <= PQ_UNREAD_MS));
       if (!on) {
         const avg = K.pq === P.name && t - K.pqT <= PQ_AVG_MS ? K : {};
-        K = { seenT: t, fromT: K.fromT, pq: P.name, t0: t, s: create({ t }), fins: 0, times: avg.times || [], gaps: avg.gaps || [], paceN: 0, paceT: null, finT: null };
+        K = { b: K.b, put: K.put, seenT: t, fromT: K.fromT, pq: P.name, t0: t, s: create({ t }), fins: 0, times: avg.times || [], gaps: avg.gaps || [], paceN: 0, paceT: null, finT: null };
       }
       if (K.done) K.expAt = Math.max(0, K.s.gainExp);   // what the finished ones gave, the one starting left out
       K.runT = timed ? t : null; K.done = false;
@@ -2403,5 +2508,5 @@ function pqPace(K) {
   return { fins: K.fins, ...avg, perHr: K.paceN && K.finT > K.paceT ? K.paceN / ((K.finT - K.paceT) / 3600000) : null,
     expHr: ms >= 300000 ? exp / (ms / 3600000) : null, expPer: K.fins ? (K.done || K.expAt == null ? exp : K.expAt) / K.fins : null };
 }
-window.GrindSession = { CFG, expPerKill, splitStep, dropRows, partyWorth, lootByMap, spotsOf, linesDead, linesQuiet, prizeWorth, pqTotals, pqStreak, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
+window.GrindSession = { CFG, expPerKill, splitStep, dropRows, partyWorth, partyVs, partyWhy, partyCurve, lootByMap, spotsOf, linesDead, linesQuiet, prizeWorth, pqTotals, pqStreak, pqBonus, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
 })();

@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-19a",
-  "note": "Better party numbers on Grind, and the new party quest maps read again",
+  "version": "2026-12-19b",
+  "note": "PQ tab follows the bonus stage, and the new Party tab shows how your party is doing",
   "past": [
+    {
+      "version": "2026-12-19a",
+      "note": "Better party numbers on Grind, and the new party quest maps read again"
+    },
     {
       "version": "2026-12-18l",
       "note": "Prices: star an item to keep it in a Favorites table, and see its sold days"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-18c",
       "note": "The Party tab now sits beside Now in Run, shows your part of the kills sooner and tells you if solo would be faster"
-    },
-    {
-      "version": "2026-12-18b",
-      "note": "Pop-out: the Party tab waits for a press instead of shrinking the text"
     }
   ]
 }
