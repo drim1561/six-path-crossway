@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-18k",
-  "note": "Gear drops count at what an NPC pays",
+  "version": "2026-12-18l",
+  "note": "Prices: star an item to keep it in a Favorites table, and see its sold days",
   "past": [
+    {
+      "version": "2026-12-18k",
+      "note": "Gear drops count at what an NPC pays"
+    },
     {
       "version": "2026-12-18j",
       "note": "Your finished runs now send what you killed and picked up, so we can work out real drop rates"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-18a",
       "note": "The overlay uses less CPU while you grind"
-    },
-    {
-      "version": "2026-12-17m",
-      "note": "Picking up a stack counts the whole stack, not 1"
     }
   ]
 }
