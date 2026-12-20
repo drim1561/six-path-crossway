@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-20a",
-  "note": "Prices reads better: whole item names, average price, open dropdowns stay. Fresh prices and patch maps",
+  "version": "2026-12-20c",
+  "note": "NX Crates shows what shops ask right now, from HeneFM",
   "past": [
+    {
+      "version": "2026-12-20a",
+      "note": "Prices reads better: whole item names, average price, open dropdowns stay. Fresh prices and patch maps"
+    },
     {
       "version": "2026-12-19d",
       "note": "Loot and mesos keep counting through the whole run, and long map names fit in the panel"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-18h",
       "note": "Prices finds NX items and pets, with their pictures and shops"
-    },
-    {
-      "version": "2026-12-18g",
-      "note": "Took the last change back for now"
     }
   ]
 }

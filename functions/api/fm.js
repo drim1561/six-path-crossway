@@ -6,11 +6,13 @@
 // whether it wants the 14 day line, and optionally the player's sign in token. The answer is { unknown, usual, common, cheapest, listed, sellers, full, sold, shops, found, past, line } or { error, slow }.
 // Or { favs: [{ id, min }] }, one to ten, for its Favorites table (2026-12-18-prices-favorites-design.md). The answer is { rows: [{ usual, common, cheapest, shops,
 // more, ago }] } in the order sent: null is a number that didn't come, 0 is really none, more is all 100 listings came so there can be more shops, ago is minutes.
+// Or { ids }, up to 1,000, for NX Crates (2026-12-18-henefm-prices-first-design.md): { at, items: { id: [usual, sellers] } } out of HeneFM's sheet of everything, kept an hour; an id
+// without a price is left out, and at is null when the sheet didn't come.
 import { allowed, cors, takeTurn, whoIs } from './report.js';
 
 const API = 'https://henefm.com/api/v2/';
 const STATS = ['watk', 'matk', 'wdef', 'mdef', 'str', 'dex', 'int', 'luk', 'crit_rate', 'crit_damage', 'attack_power', 'acc', 'avoid', 'speed', 'jump', 'hp', 'mp', 'upgrade_slots'];
-const MIN = 60000, ASKED = 100, SHOWN = 20, DAYS = 90, LINE_DAYS = 14, FAVS = 10, SEEN = 30 * MIN;   // 90 is the most history HeneFM gives: the sold days use all of it, the asking line the last 14
+const MIN = 60000, ASKED = 100, SHOWN = 20, DAYS = 90, LINE_DAYS = 14, FAVS = 10, SEEN = 30 * MIN, IDS = 1000;   // 90 is the most history HeneFM gives: the sold days use all of it, the asking line the last 14
 // HeneFM gives all our players together 60 requests a minute, and 10 of those for history. A lookup is two at most
 // (favs, own, bulk and lists are the Favorites table's: tables and items' listings for one player, then calls for all the usual prices and items' listings for everyone)
 // shortcut: all of these full at once are over the 60, and HeneFM's 429 then shows as busy or a dot. Share one count when that really happens
@@ -39,10 +41,12 @@ export async function handleFm(request, env, deps = {}) {
   if (!key) return say(500, SAY.notSetUp);
 
   let body;
-  try { body = JSON.parse((await request.text()).slice(0, 6000)); } catch (e) { return say(400, SAY.bad); }
+  try { body = JSON.parse((await request.text()).slice(0, 12000)); } catch (e) { return say(400, SAY.bad); }
+  const ids = body && body.ids !== undefined ? body.ids : null;
+  if (ids && !(Array.isArray(ids) && ids.length && ids.length <= IDS && ids.every(i => whole(i, 99999999)))) return say(400, SAY.bad);
   const favs = body && body.favs !== undefined ? Array.isArray(body.favs) && body.favs.length <= FAVS ? body.favs.map(wanted) : [] : null;
-  const one = favs ? null : wanted(body);
-  if (favs ? !favs.length || favs.includes(null) : !one) return say(400, SAY.bad);
+  const one = favs || ids ? null : wanted(body);
+  if (ids ? false : favs ? !favs.length || favs.includes(null) : !one) return say(400, SAY.bad);
 
   // the answers kept, in Cloudflare's own cache under an address of ours
   const spot = path => new URL('/api/fm-kept/' + path, request.url).href;
@@ -56,7 +60,7 @@ export async function handleFm(request, env, deps = {}) {
       const r = await fetchFn(API + path, { ...(post ? { method: 'POST', body: JSON.stringify(post), headers: { ...headers, 'content-type': 'application/json' } } : { headers }), redirect: 'manual', signal: AbortSignal.timeout(CAPS.wait) });
       if (!r.ok && (post || r.status !== 404)) { console.error('henefm said', r.status); return null; }
       const got = r.ok ? await r.json() : {};
-      if (!post) await keep(path, got, secs);
+      if (!post && secs) await keep(path, got, secs);
       return got;
     } catch (e) { console.error('henefm unreachable', (e && e.name) || 'error'); return null; }
   };
@@ -66,6 +70,18 @@ export async function handleFm(request, env, deps = {}) {
   const from = request.headers.get('CF-Connecting-IP') || 'unknown', t = now();
   const ip = from.includes(':') ? from.split('::')[0].split(':').concat('0', '0', '0', '0').slice(0, 4).join(':') : from;
   const over = async (who, name, cap) => (await takeTurn(env, limits, who, t, name, 0, cap, MIN)).over;
+  if (ids) {
+    let sheet = await kept('sheet');
+    // HeneFM gives the whole app one sheet a minute. Without a turn the answer is empty and the page keeps Cozy's prices
+    if (!sheet && !(await over('everyone', 'fmsheet', 1))) {
+      const got = await ask('prices/sheet', 0);
+      if (got && Array.isArray(got.items) && got.items.length) {
+        sheet = { at: t, items: Object.fromEntries(got.items.filter(x => x.usualPrice > 0).map(x => [x.itemId, [x.usualPrice, x.sellers || 0]])) };
+        await keep('sheet', sheet, 3600);
+      }
+    }
+    return answer(200, { at: sheet ? sheet.at : null, items: sheet ? Object.fromEntries(ids.filter(i => sheet.items[i]).map(i => [i, sheet.items[i]])) : {} }, origin);
+  }
   if (favs) {
     const spots = favs.map(f => 'favs/' + f.id + (f.stats ? '?' + f.stats : '')), rows = await Promise.all(spots.map(kept)), cold = favs.map((f, i) => i).filter(i => !rows[i]);
     if (cold.length) {

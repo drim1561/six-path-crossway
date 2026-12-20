@@ -1,8 +1,8 @@
 // NX Crates on the site (#boxes, #boxes/<crate>): tap what each Mystery Fashion Crate gave, Done, and see the round's worth at
-// Cozy Markets prices. Rounds live in Supabase (box_opens, box_rounds; box-opens.sql and box-rounds.sql) under the Discord
+// what shops ask (HeneFM), or Cozy Markets prices where HeneFM has none. Rounds live in Supabase (box_opens, box_rounds; box-opens.sql and box-rounds.sql) under the Discord
 // sign in. Rates come from Nexon only; the data is data/box.json from npm run box:items.
 // window.BoxOdds = { pqOdds, priceOf, madeWord, parseMesos, rounds, roundTotal, result, allItems, suggestCost, ageOf, statusOf, bestCrate,
-// orderCrates, popView, mount, mes }.
+// orderCrates, popView, henePrice, mount, mes }.
 (function () {
   'use strict';
   var CRATE_KEY = 'box-crate-v1', SUB_KEY = 'box-sub-v1', ROUND_KEY = 'box-round-v1', OFF_KEY = 'box-off-v1';
@@ -19,6 +19,13 @@
     return s + String(Math.round(a / 10000) / 100) + 'M';
   }
   var cozyUrl = function (cz) { return +cz > 0 ? 'https://cozy.markets/items/' + (+cz) : ''; };
+  // the item's page at whoever its price is from: { url, who }
+  var pageOf = function (it, hene) {
+    return hene && it && it.id ? { url: 'https://henefm.com/items/' + (+it.id), who: 'HeneFM' } : { url: it ? cozyUrl(it.cz) : '', who: 'Cozy Markets' };
+  };
+  var HENE_LINK = 'Prices from <a href="https://henefm.com" target="_blank" rel="noopener">HeneFM</a>';
+  // a saved pull priced by HeneFM: the table only knows sold, listed and peers, and Cozy's listed prices are always estimates
+  var fromHene = function (p) { return p.price != null && p.basis === 'listed' && p.est === false; };
   // a price as the rows print it: 125K, est. 60K, or nothing
   var priceText = function (price, est) { return price == null ? '' : (est ? 'est. ' : '') + mes(price); };
 
@@ -73,6 +80,7 @@
       var t = roundTotal(list, byId, false), n = list.length;
       html += '<p class="bx-pop-foot"><span>' + n + (n === 1 ? ' crate' : ' crates') + '</span><span>worth <b>' + esc(mes(t.total)) + '</b></span></p>';
     }
+    if (list.some(fromHene) || (c ? c.items : []).some(function (i) { return i.hene; })) html += '<p class="bx-pop-wait">' + HENE_LINK + '</p>';
     return html;
   }
 
@@ -130,13 +138,15 @@
     '<input id="bx-q" type="search" placeholder="Find an item" aria-label="Find an item" autocomplete="off">' +
     '<div class="bx-list" id="bx-list"></div>' +
     '<p class="bx-empty" id="bx-empty" hidden>No items match.</p>' +
-    '<div class="bx-prices"><a id="bx-prices" href="https://cozy.markets" target="_blank" rel="noopener"></a>' +
-    '<details id="bx-how"><summary>How prices are made</summary><p>The middle of what each item sold for over the last day.</p>' +
+    '<div class="bx-prices"><span id="bx-hene" hidden></span><a id="bx-prices" href="https://cozy.markets" target="_blank" rel="noopener"></a>' +
+    '<details id="bx-how"><summary>How prices are made</summary><p id="bx-how-hene" hidden>HeneFM\'s price is what shops usually ask right now. It needs 5 sellers, and no more than 3 times what the item sells for. The rest are from Cozy Markets, and so is what 1,000 NX is worth.</p>' +
+    '<p>The middle of what each item sold for over the last day.</p>' +
     '<p>When a day is too thin, the last 3 days or the week.</p>' +
     '<p>When nothing sold, the listed price, shown as estimated. Cozy remakes them every 6 hours.</p></details></div>' +
     '<p class="bx-foot">Rates from Nexon\'s rate pages, pictures from the game\'s own files. Your log is kept with your Discord sign in.</p>' +
     '</div>' +
     '<section class="bx-deco" id="bx-deco" role="tabpanel" aria-labelledby="bx-tab-deco" hidden></section>' +
+    '<p class="bx-foot" id="bx-deco-hene" hidden>' + HENE_LINK + '</p>' +
     '</div>';
 
   function mount(root, o) {
@@ -155,10 +165,30 @@
     var wr = function (k, v) { try { store.set(k, v); } catch (e) { /* this visit only */ } };
     var drop = function (k) { try { if (store.remove) store.remove(k); else store.set(k, ''); } catch (e) { /* this visit only */ } };
 
+    // HeneFM's usual prices, for every item in every crate: asked as the tab opens and again after an hour. Cozy's price shows
+    // until they land, and stays when they don't
+    var hene = { at: null, next: 0 };
+    function askHene() {
+      if (!o.fmUrl || Date.now() < hene.next) return;
+      hene.next = Date.now() + 60000;
+      var ids = {};
+      CRATES.forEach(function (c) { c.items.forEach(function (i) { ids[i.id] = 1; }); });
+      // shortcut: one question of 1,000 items at most (functions/api/fm.js), 426 today. Split it when the crates pass that
+      fetch(o.fmUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: Object.keys(ids).map(Number).slice(-1000) }) })
+        .then(function (r) { return r.ok ? r.json() : null; }).then(function (got) {
+          if (!got || !got.at || !got.items) return;
+          hene.at = got.at; hene.next = Date.now() + 3600000;
+          CRATES.forEach(function (c) { c.items.forEach(function (i) { i.hene = henePrice(got.items[i.id], i.fm); }); });
+          render();
+          if (deco) deco.draw();
+          if (!$('bx-sub').hidden) $('bx-deco-hene').hidden = $('bx-deco').hidden;
+        }).catch(function () { /* Cozy's prices stand */ });
+    }
+
     // Crates or My Deco, the open one remembered on the device
     function sub(k) {
       if (!$('bx-sub') || $('bx-sub').hidden) return;
-      $('bx-panel').hidden = k === 'deco'; $('bx-deco').hidden = k !== 'deco';
+      $('bx-panel').hidden = k === 'deco'; $('bx-deco').hidden = k !== 'deco'; $('bx-deco-hene').hidden = k !== 'deco' || !hene.at;
       $('bx-tab-crates').setAttribute('aria-selected', String(k !== 'deco')); $('bx-tab-deco').setAttribute('aria-selected', String(k === 'deco'));
       wr(SUB_KEY, k);
     }
@@ -246,9 +276,12 @@
       var a = $('bx-prices'), ms = Date.parse(data.priced);
       if (!a) return;
       if (!isFinite(ms)) { if (a.parentNode) a.remove(); return; }
+      var when = function (t) { return new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+      $('bx-hene').hidden = $('bx-how-hene').hidden = !hene.at;
+      if (hene.at) $('bx-hene').innerHTML = HENE_LINK + ', ' + esc(when(hene.at));
       var age = ageOf(data.priced, Date.now());
       a.className = age.old ? 'old' : '';
-      a.textContent = 'Prices from Cozy Markets, made ' + new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) +
+      a.textContent = (hene.at ? 'Cozy Markets where HeneFM has none, made ' : 'Prices from Cozy Markets, made ') + when(ms) +
         (age.old ? ' · ' + age.days + (age.days === 1 ? ' day old' : ' days old') : '');
     }
     function visibleItems() {
@@ -262,12 +295,12 @@
       el.classList.toggle('busy', listOff());
       el.setAttribute('aria-busy', String(listOff()));
       el.innerHTML = rows.map(function (i) {
-        var p = priceFor(i), u = cozyUrl(i.cz);
+        var p = priceFor(i);
         return '<div class="bx-row" data-id="' + i.id + '"><button type="button" class="bx-log" id="bx-l-' + i.id + '" aria-label="Got ' + esc(i.name) + '" title="' + esc(i.name) + '">' +
           '<img src="' + i.icon + '" alt="" width="32" height="32"><span class="mid"><span class="name">' + esc(i.name) + '</span>' +
           '<span class="made">' + esc(madeWord(p.basis, p.win)) + '</span></span>' +
           '<span class="num">' + esc(priceText(p.price, p.est)) + '</span></button>' +
-          (u ? '<a class="bx-cozy bx-cz" href="' + u + '" target="_blank" rel="noopener" title="See ' + esc(i.name) + ' on Cozy Markets">Cozy ↗</a>' : '') + '</div>';
+          itemLink(i, p.basis === 'hene', 'bx-cozy ') + '</div>';
       }).join('');
       $('bx-empty').hidden = rows.length > 0;
     }
@@ -314,26 +347,26 @@
       return line;
     }
     var findPull = function (id) { return logs.filter(function (d) { return String(d.id) === String(id); })[0] || null; };
-    var cozyLink = function (it) {
-      var u = it ? cozyUrl(it.cz) : '';
-      return u ? '<a class="bx-cz" href="' + u + '" target="_blank" rel="noopener" title="See ' + esc(it.name) + ' on Cozy Markets">Cozy ↗</a>' : '';
+    var itemLink = function (it, hened, cls) {
+      var pg = pageOf(it, hened);
+      return pg.url ? '<a class="' + (cls || '') + 'bx-cz" href="' + pg.url + '" target="_blank" rel="noopener" title="See ' + esc(it.name) + ' on ' + pg.who + '">' + (hened ? 'Hene' : 'Cozy') + ' ↗</a>' : '';
     };
     // one item's row in a round: the price is a button that opens the edit line; an item out twice edits its newest pull
     function pullRow(x, it, byId, early) {
       var n = x.pulls.length, newest = x.pulls[n - 1], t = roundTotal(x.pulls, byId, early), pe = past.pe;
-      var cp = early ? priceOf(it) : { price: newest.price, est: newest.est === true };
+      var cp = early ? priceOf(it) : { price: newest.price, est: newest.est === true }, hened = early ? cp.basis === 'hene' : fromHene(newest);
       var shown = newest.mine != null
         ? '<span class="mine">yours ' + esc(mes(newest.mine)) + '</span> <s>' + esc(priceText(cp.price, cp.est)) + '</s>'
         : esc(t.missing === n ? 'set price' : priceText(t.total, t.estimated > 0));
       var html = '<div class="bx-pull" data-pid="' + esc(newest.id) + '"><span class="name">' + esc(it ? it.name : 'Unknown item') + (n > 1 ? ' ×' + n : '') + '</span>' +
         '<span class="rate">' + (it ? it.rate + '%' : '') + '</span>' +
-        '<button type="button" class="bx-price num" aria-label="Your price for ' + esc(it ? it.name : 'this item') + '">' + shown + '</button>' + cozyLink(it);
+        '<button type="button" class="bx-price num" aria-label="Your price for ' + esc(it ? it.name : 'this item') + '">' + shown + '</button>' + itemLink(it, hened);
       if (past.thanks != null && String(past.thanks) === String(newest.id)) html += '<span class="bx-thanks" role="status">Thanks, sent.</span>';
       if (pe && String(pe.id) === String(newest.id)) {
         html += '<div class="bx-edit"><label class="bx-editlab">Your price <input id="bx-mine" class="bx-mine" type="text" autocomplete="off" value="' + esc(pe.text) + '"></label>' +
           '<span class="bx-editbtns"><button type="button" class="k-btn sm key bx-save">Save</button><button type="button" class="k-btn sm bx-clear">Clear</button>' +
           '<button type="button" class="k-btn sm bx-remove">Remove</button></span>' +
-          '<label class="bx-offl"><input type="checkbox" class="bx-off"' + (pe.on ? ' checked' : '') + '> Tell us Cozy\'s price looks off</label></div>';
+          '<label class="bx-offl"><input type="checkbox" class="bx-off"' + (pe.on ? ' checked' : '') + '> Tell us ' + (hened ? 'HeneFM' : 'Cozy') + '\'s price looks off</label></div>';
       }
       return html + '</div>';
     }
@@ -424,10 +457,10 @@
         head.textContent = cn + (cn === 1 ? ' crate' : ' crates') + ' · ' + items.length + ' different items · worth ' + mes(wsum);
         all = items.length; shown = Math.min(all, past.items);
         list.innerHTML = items.slice(0, shown).map(function (x) {
-          var c = byKey.get(x.crate);
+          var c = byKey.get(x.crate), it = c && c.items.filter(function (i) { return i.id === x.itemId; })[0];
           return '<div class="bx-it"><span class="name">' + esc(x.name) + (x.count > 1 ? ' ×' + x.count : '') + '</span>' +
             '<span class="rate">' + esc(c ? c.short : '') + '</span><span class="num">' + esc(priceText(x.worth, x.estimated)) + '</span>' +
-            cozyLink({ cz: x.cz, name: x.name }) + '</div>';
+            itemLink(it, priceOf(it).basis === 'hene') + '</div>';
         }).join('');
       }
       more.innerHTML = '';
@@ -474,6 +507,7 @@
     function render() {
       var focused = document.activeElement && root.contains(document.activeElement) && document.activeElement.id;
       if (costPick && !picked()) dropPick();   // its round went another way than Done (emptied, deleted, not in the log)
+      askHene();
       drawCrates(); drawInfo(); drawPrices(); drawList(); drawRound(); drawPast(); drawPop();
       var back = focused && $(focused);
       if (back && back !== document.activeElement) back.focus({ preventScroll: true });
@@ -496,14 +530,14 @@
       var fresh = !round;
       if (fresh) { round = { crate: c.key, round: Math.max(Date.now(), lastRound + 1) }; lastRound = round.round; }
       saveRound();
-      var pr = priceFor(it), rnd = round.round;
+      var pr = priceFor(it), rnd = round.round, basis = pr.basis === 'hene' ? 'listed' : pr.basis;   // (fromHene reads it back)
       busy = true; adding = true; render();
       var g = gen;
-      Promise.resolve().then(function () { return api.addBoxOpen(c.key, id, rnd, pr.price, pr.est, pr.basis, pr.win); }).then(function (row) {
+      Promise.resolve().then(function () { return api.addBoxOpen(c.key, id, rnd, pr.price, pr.est, basis, pr.win); }).then(function (row) {
         if (g !== gen) return;
         busy = false; adding = false;
         var d = norm(row);
-        logs.unshift(valid(d) && d.round != null ? d : { id: row && row.id, crate: c.key, itemId: id, ts: Date.now(), round: rnd, price: pr.price, est: pr.est, basis: pr.basis, win: pr.win, mine: null });
+        logs.unshift(valid(d) && d.round != null ? d : { id: row && row.id, crate: c.key, itemId: id, ts: Date.now(), round: rnd, price: pr.price, est: pr.est, basis: basis, win: pr.win, mine: null });
         $('bx-q').value = '';
         clearTransient(); render();
         if (fin) fin(true);
@@ -574,7 +608,7 @@
       if (map[key] === today()) return;
       var p = priceOf(it), g = gen;
       var words = 'NX Crates price looks off: ' + it.name + ' in ' + c.short + '. Ours ' + (p.price == null ? 'no price' : priceText(p.price, p.est)) +
-        ' (' + (madeWord(p.basis, p.win) || 'no price') + ', Cozy file ' + (data.priced || 'unknown') + '). Player says ' + mes(n) + '.';
+        ' (' + (madeWord(p.basis, p.win) || 'no price') + ', ' + (p.basis === 'hene' ? 'HeneFM ' + new Date(hene.at).toISOString() : 'Cozy file ' + (data.priced || 'unknown')) + '). Player says ' + mes(n) + '.';
       var details = JSON.stringify({ tab: 'boxes', crate: d.crate, itemId: d.itemId, ours: p.price, basis: p.basis, window: p.win, priced: data.priced || null, mine: n });
       Promise.resolve().then(function () { return o.report(words, details); }).then(function () {
         map = offMap(); map[key] = today(); wr(OFF_KEY, JSON.stringify(map));
@@ -854,7 +888,9 @@
       pop.el.innerHTML = '<div class="bx-pop" id="bx-pop"></div>';
       pop.el.addEventListener('click', function (e) {
         if (!e.target.closest) return;
-        if (e.target.closest('#bx-pop-done')) { done(true); drawPop(); }
+        var a = e.target.closest('a[href]');
+        if (a) { if (o.app) { e.preventDefault(); window.open(a.href, '_blank'); } }   // the app hands it to the browser, as in the Crates section
+        else if (e.target.closest('#bx-pop-done')) { done(true); drawPop(); }
         else if (e.target.closest('.bx-pick')) setPick(e.target.closest('.bx-pick').dataset.pick);
         // Close: the window goes, and popGone ends the crates' share and the round with it
         else if (e.target.closest('#bx-pop-x')) P.close();
@@ -867,15 +903,15 @@
     // ---------- Crates in Grind's panel (step 5, spec 2026-12-13-panel-more-sections) ----------
     // P.sec (grind.js): el, can(), on(), show(). A find line over every crate's items, then the crate showing (the round's
     // while one is open) dearest first; while crates are opened its pulls newest first, the Cost chips, the total and Done.
-    // Every price links to the item on Cozy Market (cozyUrl)
+    // Every price links to the item's page at whoever it's from (pageOf)
     var sec = { q: '', all: false, picking: false, html: '', body: null, held: false };
     var EVERY = [];
     CRATES.forEach(function (c) { c.items.forEach(function (i) { EVERY.push({ i: i, c: c }); }); });
     var worth = function (i) { var p = priceFor(i); return p.price == null ? null : priceText(p.price, p.est); };
-    function secRow(i, price, small) {
-      var u = cozyUrl(i.cz), t = price == null ? (u ? 'Cozy' : '') : price;
+    function secRow(i, price, small, hened) {
+      var pg = pageOf(i, hened), u = pg.url, t = price == null ? (u ? 'Cozy' : '') : price;
       return '<div class="bx-sr">' + (i.icon ? '<img src="' + i.icon + '" alt="">' : '<i></i>') + '<span class="nm">' + esc(i.name) + '</span>' +
-        (u ? '<a class="num" href="' + u + '" target="_blank" rel="noopener" title="Open on Cozy Market">' + esc(t) + '</a>' : '<span class="num">' + esc(t) + '</span>') +
+        (u ? '<a class="num" href="' + u + '" target="_blank" rel="noopener" title="Open on ' + pg.who + '">' + esc(t) + '</a>' : '<span class="num">' + esc(t) + '</span>') +
         (small ? '<small>' + esc(small) + '</small>' : '') + '</div>';
     }
     // five, then Show more (the panel's Drops way)
@@ -888,7 +924,7 @@
       if (q) {
         var hit = EVERY.filter(function (x) { return x.i.name.toLowerCase().indexOf(q) >= 0; });
         return '<h3 class="g-sh"><span>Found ' + hit.length + '</span><small>in all ' + CRATES.length + ' crates</small></h3>' + (hit.length
-          ? five(hit, function (x) { return secRow(x.i, worth(x.i), x.i.rate + '% chance · ' + x.c.short); }) : '<p class="g-snote">No NX item by that name.</p>');
+          ? five(hit, function (x) { return secRow(x.i, worth(x.i), x.i.rate + '% chance · ' + x.c.short, !!x.i.hene); }) : '<p class="g-snote">No NX item by that name.</p>');
       }
       if (sec.picking) {
         return '<h3 class="g-sh"><span>Pick a crate</span></h3>' + ordered.map(function (c) {
@@ -901,7 +937,7 @@
         (pulls.length ? pulls.length + ' opened' : c.items.length + ' items') + '</small></h3>';
       if (!pulls.length) {
         var top = c.items.slice().sort(function (a, b) { return (priceFor(b).price || 0) - (priceFor(a).price || 0) || a.name.localeCompare(b.name); });
-        return head + five(top, function (i) { return secRow(i, worth(i), i.rate + '% chance'); }) + '<p class="g-snote">' +
+        return head + five(top, function (i) { return secRow(i, worth(i), i.rate + '% chance', !!i.hene); }) + '<p class="g-snote">' +
           (!session ? 'Sign in to log the crates you open.' : P.grinding() ? 'Open a crate in the game and it logs here.' : 'Crates you open log here while the game is read.') + '</p>';
       }
       var byId = {}, n = pulls.length, pick = (picked() || {}).id;
@@ -917,12 +953,12 @@
         (read.missed ? '<p class="g-snote">Couldn\'t read ' + read.missed + '. Tap ' + (read.missed === 1 ? 'it' : 'them') + ' on the site.</p>' : '') +
         five(list, function (p) {
           var it = byId[p.itemId] || { name: 'Unknown item' };
-          return secRow(it, p.mine != null ? 'yours ' + mes(p.mine) : p.price == null ? null : priceText(p.price, p.est === true), it.rate != null ? it.rate + '% chance' : '');
+          return secRow(it, p.mine != null ? 'yours ' + mes(p.mine) : p.price == null ? null : priceText(p.price, p.est === true), it.rate != null ? it.rate + '% chance' : '', fromHene(p));
         });
     }
     function secDraw() {
       if (!sec || !sec.body) return;   // before secSetup, or a render before these lines ran
-      var h = secView();
+      var h = secView() + (hene.at && !sec.picking ? '<p class="g-snote">' + HENE_LINK + '</p>' : '');
       if (h !== sec.html) { sec.body.innerHTML = h; sec.html = h; }
     }
     // reading by itself: while Crates shows and Grind reads the game, the crates' share joins Grind's (no picker, no button).
@@ -1116,8 +1152,14 @@
   }
 
   // ---- NX Crates round maths (pure) ----
-  // what an item is worth today, and how Cozy made that number
+  // HeneFM's usual price when it can be trusted, else null: 5 sellers, and no more than 3 times what Cozy saw it sell for
+  function henePrice(row, fm) {
+    if (!row || !(row[0] > 0) || !(row[1] >= 5)) return null;
+    return fm && +fm.price > 0 && fm.basis !== 'listed' && row[0] > 3 * fm.price ? null : +row[0];
+  }
+  // what an item is worth today, and how that number was made
   function priceOf(item) {
+    if (item && item.hene) return { price: item.hene, est: false, basis: 'hene', win: null };
     var fm = item && item.fm, est = item && item.est;
     if (fm && +fm.price > 0) return fm.basis === 'listed' ? { price: +fm.price, est: true, basis: 'listed', win: fm.window || null } : { price: +fm.price, est: false, basis: 'sold', win: fm.window || null };
     if (est && +est.mid > 0) return { price: +est.mid, est: true, basis: 'peers', win: null };
@@ -1125,6 +1167,7 @@
   }
   function madeWord(basis, win) {
     if (basis === 'sold') return win === 'day' ? 'sold today' : win === '3d' ? 'sold, last 3 days' : win === 'week' ? 'sold this week' : 'sold';
+    if (basis === 'hene') return 'what shops ask';
     if (basis === 'listed') return 'listed, not sold';
     if (basis === 'peers') return 'from similar items';
     return '';
@@ -1231,5 +1274,5 @@
       return b;
     }).sort(function (x, y) { return y.boxes - x.boxes; });
   }
-  window.BoxOdds = { pqOdds: pqOdds, priceOf: priceOf, madeWord: madeWord, parseMesos: parseMesos, rounds: rounds, roundTotal: roundTotal, result: result, allItems: allItems, suggestCost: suggestCost, costChoices: costChoices, ageOf: ageOf, statusOf: statusOf, orderCrates: orderCrates, bestCrate: bestCrate, popView: popView, mount: mount, mes: mes };
+  window.BoxOdds = { pqOdds: pqOdds, priceOf: priceOf, madeWord: madeWord, parseMesos: parseMesos, rounds: rounds, roundTotal: roundTotal, result: result, allItems: allItems, suggestCost: suggestCost, costChoices: costChoices, ageOf: ageOf, statusOf: statusOf, orderCrates: orderCrates, bestCrate: bestCrate, popView: popView, henePrice: henePrice, mount: mount, mes: mes };
 })();

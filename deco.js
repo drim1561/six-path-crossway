@@ -355,7 +355,7 @@
       if (a || c) draw();
     }
     draw();
-    return { frame: frame, status: function () { return status; }, sharing: function (on) { sharing = !!on; if (!on) { cur = null; setStatus(null); } draw(); } };
+    return { frame: frame, draw: draw, status: function () { return status; }, sharing: function (on) { sharing = !!on; if (!on) { cur = null; setStatus(null); } draw(); } };
   }
 
   window.MyDeco = { build: build, sort: sort, view: view, statusText: statusText, mount: mount, KEY: KEY, KEEP: KEEP, SORT: SORT, ON: ON, RINGS: RINGS };

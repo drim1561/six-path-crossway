@@ -3791,9 +3791,11 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   // the pop-out's Prices tab: functions/api/fm.js asks HeneFM
   fmUrl: 'https://sixpathcrossway.pages.dev/api/fm',
+  // NX Crates: HeneFM's usual price first, Cozy as backup. false puts every price back to Cozy's
+  heneFirst: true,
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-20a',
+  version: '2026-12-20c',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -5200,7 +5202,7 @@ function loadBoxes() {
   })).then(reader => { if (!window.MapleScreen) throw new Error('screen.js'); return { screen: window.MapleScreen, reader, tab: window.DecoTab }; });
   deco.catch(() => window.track('load_failed', { what: 'deco' }));
   boxesLoading = Promise.all([script, data]).then(([, d]) => {
-    boxesView = reporters.boxes = window.BoxOdds.mount($('boxes-root'), { el, store, api, data: d, session: state.session, signIn: () => signIn(), crate: boxesCrate(), reader: crateReader, deco, app: APP,
+    boxesView = reporters.boxes = window.BoxOdds.mount($('boxes-root'), { el, store, api, data: d, session: state.session, signIn: () => signIn(), crate: boxesCrate(), reader: crateReader, deco, app: APP, fmUrl: CONFIG.heneFirst ? CONFIG.fmUrl : '',
       // the window over the game is Grind's (one pop-out): its code loads beside this tab, so Start opening can open it in the click
       pop: loadGrind().then(() => (reporters.grind && reporters.grind.pop) || null), quiet: window.BT_CRATE_QUIET,
       report: async (words, details) => {
