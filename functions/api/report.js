@@ -8,7 +8,7 @@
 
 // The same project and public key the page carries in CONFIG; the database rules are what protect the data.
 export const SUPABASE_URL = 'https://umnomoiwjtaorvljisqu.supabase.co';
-export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVtbm9tb2l3anRhb3J2bGppc3F1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwNTkyODUsImV4cCI6MjEwODYzNTI4NX0.43QM25wqDaU5XIcZ235_A0UiMT_EmcUMCOumICu4fyY';
+export const SUPABASE_ANON_KEY = 'sb_publishable_jrTt8oA1GJxSyPmK-64MZQ_hHZ6R4by';
 
 // Bytes, except text (characters). A Discord webhook message tops out around 10 MB, so one message stays under 9.
 export const CAPS = { text: 1000, details: 200000, page: 2000000, popout: 1000000, game: 9000000, message: 9000000, perHour: 5, allPerHour: 30 };

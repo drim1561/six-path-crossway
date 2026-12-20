@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-20c",
-  "note": "NX Crates shows what shops ask right now, from HeneFM",
+  "version": "2026-12-20d",
+  "note": "A small safety change behind the scenes, nothing new to see",
   "past": [
+    {
+      "version": "2026-12-20c",
+      "note": "NX Crates shows what shops ask right now, from HeneFM"
+    },
     {
       "version": "2026-12-20a",
       "note": "Prices reads better: whole item names, average price, open dropdowns stay. Fresh prices and patch maps"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-18i",
       "note": "The app reads the game with less memory (app 1.0.8)"
-    },
-    {
-      "version": "2026-12-18h",
-      "note": "Prices finds NX items and pets, with their pictures and shops"
     }
   ]
 }

@@ -14,10 +14,10 @@ jobs:
     steps:
       - name: Read one row
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: https://umnomoiwjtaorvljisqu.supabase.co
+          SUPABASE_KEY: sb_publishable_jrTt8oA1GJxSyPmK-64MZQ_hHZ6R4by  # public by design, it is in index.html too
         run: |
-          curl -fsS "$SUPABASE_URL/rest/v1/sightings?select=id&limit=1" -H "apikey: $SUPABASE_ANON_KEY" -o /dev/null
+          curl -fsS "$SUPABASE_URL/rest/v1/sightings?select=id&limit=1" -H "apikey: $SUPABASE_KEY" -o /dev/null
       - uses: actions/checkout@v4
       - name: Monthly stamp so GitHub keeps this schedule on
         run: |
