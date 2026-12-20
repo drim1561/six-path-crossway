@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-19d",
-  "note": "Loot and mesos keep counting through the whole run, and long map names fit in the panel",
+  "version": "2026-12-20a",
+  "note": "Prices reads better: whole item names, average price, open dropdowns stay. Fresh prices and patch maps",
   "past": [
+    {
+      "version": "2026-12-19d",
+      "note": "Loot and mesos keep counting through the whole run, and long map names fit in the panel"
+    },
     {
       "version": "2026-12-19c",
       "note": "The PQ tab groups what your boxes gave, and the Overlay opens with fresh numbers"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-18g",
       "note": "Took the last change back for now"
-    },
-    {
-      "version": "2026-12-18e",
-      "note": "Reading the game takes less memory in the app"
     }
   ]
 }

@@ -4023,7 +4023,7 @@ function mount(root, deps) {
   function drawFavs() {
     const L = FV.list, btns = () => [...FV.box.querySelectorAll('button')], at = btns().indexOf(FV.box.ownerDocument.activeElement);
     const num = (f, k) => {
-      const w = FV.got.get(favKey(f)), v = w ? w[k] : null, why = v == null ? FV.busy ? '' : "Couldn't load" : k === 'shops' ? '' : v ? fmt(v) + (k === 'usual' && w.common ? ', for the most common version' : '') : k === 'usual' ? 'No usual price right now' : 'No shop has one right now';
+      const w = FV.got.get(favKey(f)), v = w ? w[k] : null, why = v == null ? FV.busy ? '' : "Couldn't load" : k === 'shops' ? '' : v ? fmt(v) + (k === 'usual' && w.common ? ', for the most common version' : '') : k === 'usual' ? 'No average price right now' : 'No shop has one right now';
       return el('td', Object.assign({ class: 'num' }, why ? { title: why } : {}), v == null ? '·' : k === 'shops' ? fmt(v) + (w.more ? '+' : '') : v ? mesos(v) : 'none');
     };
     const row = f => {
@@ -4035,7 +4035,7 @@ function mount(root, deps) {
         el('span', nameTip(f.name), shortName(f.name), has.length ? el('small', {}, has.join(', ') + ' or more') : itemsAll && isGear(f.id) ? el('small', {}, 'any stats') : null))), ...FAV_NUMS.map(k => num(f, k)));
     };
     const th = (w, o) => el('th', Object.assign({ scope: 'col' }, o), w);
-    FV.box.replaceChildren(...(L.length ? [el('table', {}, el('thead', {}, el('tr', {}, th('', { 'aria-label': 'Favorite' }), th('Item'), th('Cheapest', { class: 'num' }), th('Usual', { class: 'num' }), th('Shops, 30 min', { class: 'num' }))), el('tbody', {}, L.map(row)))] : []));
+    FV.box.replaceChildren(...(L.length ? [el('table', {}, el('thead', {}, el('tr', {}, th('', { 'aria-label': 'Favorite' }), th('Item'), th('Cheapest', { class: 'num' }), th('Average', { class: 'num' }), th('Shops, 30 min', { class: 'num' }))), el('tbody', {}, L.map(row)))] : []));
     const none = !FV.busy && (FV.err || L.every(f => { const w = FV.got.get(favKey(f)); return !w || FAV_NUMS.every(k => w[k] == null); }));
     FV.foot.replaceChildren(...(!L.length ? ['Star an item on Look up and it shows here.'] : FV.busy ? ['Asking HeneFM.'] : FV.err === 'slow' ? ['Give it a minute.'] : none ? ["HeneFM isn't answering. Try again in a minute."]
       : [outLink('https://henefm.com', {}, 'Prices from HeneFM'), FV.age]));
@@ -4105,7 +4105,7 @@ function mount(root, deps) {
     drawStar();
     PR.by.replaceChildren(...(!id || err ? [] : [hene('Prices by HeneFM')]));
     PR.head.replaceChildren(cozy ? cozyHead(it, pic) : itemHead(pic, it.name, el('b', a && a.usual != null ? { class: 'g-kn', title: fmt(a.usual) } : { class: 'g-kn' }, a && a.usual != null ? mesos(a.usual) : '·'),
-      wait ? 'asking HeneFM' : a.usual == null ? 'no price for these stats' : a.common ? 'usual, the most common one' : gear ? 'usual price' : 'usual price each'));
+      wait ? 'asking HeneFM' : a.usual == null ? 'no price for these stats' : a.common ? 'average price, most common one' : gear ? 'average price' : 'average price each'));
     const out = [], above = it.price ? " The price above is Cozy's" + (gear ? ', for any stats.' : '.') : '';
     if (wait) out.push(note('Looking for shops.'));
     else if (!id) out.push(note("HeneFM can't look this one up, so there are no shops to show."));
@@ -4118,7 +4118,7 @@ function mount(root, deps) {
         const lo = Math.min(...a.line.map(p => p[1])), hi = Math.max(...a.line.map(p => p[1])), t0 = a.line[0][0], span = a.line[a.line.length - 1][0] - t0;
         const svg = lineSvg('0 0 200 32', P => P.setAttribute('d', a.line.map(([d, v], i) => (i ? 'L' : 'M') + ((d - t0) / span * 200).toFixed(1) + ' ' + (hi > lo ? 30 - (v - lo) / (hi - lo) * 28 : 16).toFixed(1)).join('')));
         svg.setAttribute('preserveAspectRatio', 'none');
-        out.push(el('div', { class: 'g-ptrend', title: 'Between ' + mesos(lo) + ' and ' + mesos(hi) }, svg, el('small', {}, 'What shops asked, last 14 days')));
+        out.push(el('div', { class: 'g-ptrend', title: 'Between ' + mesos(lo) + ' and ' + mesos(hi) }, svg, el('small', {}, 'Listed, last 14 days')));
       }
       const tab = (k, w) => el('button', { type: 'button', role: 'tab', 'aria-selected': String(PR.tab === k), onclick: () => { PR.tab = k; PR.more = false; drawPrices(); PR.out.querySelector('[aria-selected="true"]').focus({ preventScroll: true }); } }, w);
       if (!a.unknown) out.push(el('div', { class: 'g-ptabs', role: 'tablist' }, tab('shops', 'Active listings'), tab('sold', 'Sold')));
@@ -4131,7 +4131,7 @@ function mount(root, deps) {
           ...left.map(([d, n, mid, lo, hi]) => el('div', { class: 'g-shop' }, el('span', {}, day(d), el('small', {}, fmt(n) + ' sold')), el('span', {}, lo === hi ? '' : mesos(lo) + ' to ' + mesos(hi)), el('b', { title: 'median ' + fmt(mid) }, mesos(mid)))),
           days.length > SOLD ? el('div', { class: 'g-sfoot' }, el('span', {}, left.length + ' of ' + days.length + ' days'), el('button', { type: 'button', class: 'g-smore', onclick: () => {
             PR.more = !PR.more; drawPrices(); PR.out.querySelector('.g-smore').focus({ preventScroll: true }); } }, PR.more ? 'Show less' : 'Show more')) : null,
-          el('p', { class: 'g-snote' }, 'The price on the right is the day\'s median.' + (gear ? ' Every version of the item together.' : ''))));
+          el('p', { class: 'g-snote' }, 'The price on the right is the day\'s median.' + (!gear ? '' : picked().length ? " HeneFM doesn't split sales by stats, so these are every version." : ' Every version of the item together.'))));
       } else {
       if (!a.found) out.push(note(a.unknown ? "HeneFM doesn't list this one." : picked().length ? 'No shop has one like that right now.' : 'No shop has one right now.'));
       if (a.found) out.push(el('div', {}, el('h3', { class: 'g-sh' }, el('span', {}, 'Cheapest first'), a.past ? el('small', { title: 'HeneFM shows us the 100 cheapest. The rest are on its page.' }, '100 of ' + fmt(a.listed) + ' for sale') : null), ...shown.map(s => shopRow(s, gear)),

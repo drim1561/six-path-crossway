@@ -2168,7 +2168,7 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-homef .g-hback { display: block; padding-top: .4em; font-size: .8125em; }
 .g-strip .g-item { display: grid; grid-template-columns: 2.5em minmax(0, 1fr) auto; column-gap: .75em; align-items: center; padding: .5em 0 .4em; }
 .g-strip .g-item > :is(img, i) { width: 2.5em; height: 2.5em; object-fit: scale-down; image-rendering: pixelated; }
-.g-strip .g-item .g-me-nm { font: 400 1.2em/1.2 var(--font-title); color: var(--ink); overflow-wrap: anywhere; }
+.g-strip .g-item .g-me-nm { font: 400 1.2em/1.2 var(--font-title); color: var(--ink); overflow-wrap: break-word; }
 .g-strip .g-item > div { text-align: right; }
 .g-strip .g-item .g-kn { font: 600 1.375em/1.1 var(--font-num); color: var(--num-big); text-decoration: none; }
 .g-strip .g-item a.g-kn { display: inline-block; margin-bottom: .15em; border-bottom: 1px dotted var(--muted); }
@@ -3793,7 +3793,7 @@ const CONFIG = {
   fmUrl: 'https://sixpathcrossway.pages.dev/api/fm',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-19d',
+  version: '2026-12-20a',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

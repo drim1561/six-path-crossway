@@ -132,6 +132,9 @@ function create(o) {
   function fit(right) {
     const w = strip.ownerDocument.defaultView;
     if (!pipWin || guestEl || strip.hidden || !w || w === window) return;
+    // resizing closes an open dropdown, so the fit waits until it shuts
+    let dd = null; try { dd = strip.querySelector('select:open'); } catch (e) { /* an older browser */ }
+    if (dd) { if (!dd.fitLater) { dd.fitLater = true; const t = w.setInterval(() => { if (!dd.isConnected || !dd.matches(':open')) { w.clearInterval(t); dd.fitLater = false; fit(); } }, 200); } return; }
     const sc = o.scroller ? o.scroller() : null, at = sc ? sc.scrollTop : 0;
     fitNow(right);
     if (at && sc.scrollTop !== at) sc.scrollTop = at;
