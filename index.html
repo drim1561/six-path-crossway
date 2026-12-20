@@ -3795,7 +3795,7 @@ const CONFIG = {
   heneFirst: true,
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-20d',
+  version: '2026-12-20e',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4028,7 +4028,7 @@ function makeSupabaseApi(cfg) {
     return { getSession: async () => null, token: async () => null, onAuth() {}, signIn: down, signOut: down, list: down, subscribe: () => () => {},
       post: down, remove: down, hide: down, unhide: down, block: down, isAdmin: async () => false,
       listBuilds: down, saveBuild: down, deleteBuild: down, uploadShot: down, removeShot: down, shotUrl: () => '', hideBuild: down,
-      listGrind: down, listGrindLoot: down, getGrind: down, saveGrind: down, deleteGrind: down, listClaims: down, claimCard: down, claimsAdmin: async () => [], handleClaim: down, board: down, boardName: down, setBoardName: down, clearBoardName: down,
+      listGrind: down, listGrindLoot: down, getGrind: down, saveGrind: down, deleteGrind: down, listClaims: down, claimCard: down, claimsAdmin: async () => [], handleClaim: down, board: down, setBoardName: down, clearBoardName: down,
       listQuestDone: down, addQuestDone: down, removeQuestDone: down,
       listPriceReports: down, addPriceReport: down, deletePriceReport: down, listPriceHistory: down, savePriceHistory: down };
   }
@@ -4249,16 +4249,12 @@ function makeSupabaseApi(cfg) {
       const { data, error } = await sb.rpc('eater_board');
       if (error) throw new Error(error.message); return data || [];
     },
-    // the name on the board is the player's own row in board_names (row level security: only theirs); none is Anonymous
-    async boardName() {
-      const { data, error } = await sb.from('board_names').select('ign').maybeSingle();
-      if (error) throw new Error(error.message); return data ? data.ign : null;
-    },
+    // names show by default: the one saved here, else the first character on Home; hidden ones stay hidden
     async setBoardName(name) {
       const { data, error } = await sb.from('board_names').upsert({ ign: name }, { onConflict: 'user_id' }).select('ign').single();
       if (error) throw new Error(error.message); return data.ign;
     },
-    async clearBoardName() { check(await sb.from('board_names').delete().not('ign', 'is', null)); },   // the filter only satisfies the no unfiltered delete rule
+    async clearBoardName() { check(await sb.rpc('board_show', { show: false })); },
     // Home's ClassicRank card (supabase/rank-names.sql): up to three names, slot 1 the big card; only the player's own rows
     async rankNames() {
       const { data, error } = await sb.from('rank_names').select('slot, ign').order('slot');
@@ -4765,8 +4761,7 @@ function askBoard() {
   const N = { for: me, at: Date.now(), pending: true };
   N.p = (async () => {
     const rows = await api.board();
-    const shown = me ? await api.boardName().catch(() => null) : null;
-    return { rows: Array.isArray(rows) ? rows : [], shown };
+    return { rows: Array.isArray(rows) ? rows : [] };
   })();
   N.p.then(() => { N.pending = false; N.at = Date.now(); }, () => { if (boardLoad === N) boardLoad = null; });
   boardLoad = N;
@@ -4793,8 +4788,8 @@ function drawBoard(b) {
   const n = rows.length ? Number(rows[0].players) || rows.length : 0;
   $('home-board-foot').textContent = n ? n + (n === 1 ? ' player' : ' players') + ' on the path' : 'Nobody is on it yet. A first run signed in puts you there.';
   $('home-board-in').hidden = signed;
-  $('home-board-show').hidden = !signed || !mine || !!b.shown || boardAsking;
-  $('home-board-hide').hidden = !signed || !mine || !b.shown;
+  $('home-board-show').hidden = !signed || !mine || !!mine.name || boardAsking;
+  $('home-board-hide').hidden = !signed || !mine || !mine.name;
   $('home-board-ask').hidden = !signed || !mine || !boardAsking;
   $('home-board').hidden = false;
 }
@@ -5043,7 +5038,8 @@ async function rankLook() {
   if (r.none) { rankSays("ClassicRank hasn't listed " + n + ' yet. Check the spelling, or try again after their next scan.'); return; }
   const c = r.c; rankFound = c.name || n;
   $('hr-check').replaceChildren(el('div', { class: 'hr-big' }, rankPic(c, ''),
-      el('div', { class: 'hr-nm' }, el('b', {}, 'Is this you?'), el('small', {}, [rankFound, 'Lv ' + c.level, c.job, rankWorld(c.world)].filter(Boolean).join(' · '))), el('span')),
+      el('div', { class: 'hr-nm' }, el('b', {}, 'Is this you?'), el('small', {}, [rankFound, 'Lv ' + c.level, c.job, rankWorld(c.world)].filter(Boolean).join(' · ')),
+        state.session && !rankNames.length ? el('small', {}, 'This name shows on Top eaters. Hide my name there takes it off.') : ''), el('span')),
     el('div', {}, el('button', { type: 'button', class: 'k-btn sm key', id: 'hr-yes', onclick: rankYes }, "That's me"),
       el('button', { type: 'button', class: 'k-btn sm', onclick: () => { rankFound = null; $('hr-check').hidden = true; $('hr-ask').hidden = false; $('hr-ign').focus(); } }, 'Not me')));
   $('hr-check').hidden = false; $('hr-ask').hidden = true;

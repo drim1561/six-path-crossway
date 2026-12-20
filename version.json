@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-20d",
-  "note": "A small safety change behind the scenes, nothing new to see",
+  "version": "2026-12-20e",
+  "note": "Top eaters shows your character name now, and Hide my name takes it off",
   "past": [
+    {
+      "version": "2026-12-20d",
+      "note": "A small safety change behind the scenes, nothing new to see"
+    },
     {
       "version": "2026-12-20c",
       "note": "NX Crates shows what shops ask right now, from HeneFM"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-18j",
       "note": "Your finished runs now send what you killed and picked up, so we can work out real drop rates"
-    },
-    {
-      "version": "2026-12-18i",
-      "note": "The app reads the game with less memory (app 1.0.8)"
     }
   ]
 }
