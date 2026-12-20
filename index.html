@@ -1970,7 +1970,9 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip[data-layout="tile"] .g-k-exp :is(.g-chip, .g-party, .g-us) { font-size: .8125em; }
 .g-strip[data-layout="tile"] .g-k-exp :is(.g-d, .g-over) { font-size: 1em; font-weight: 500; }
 .g-strip[data-layout="tile"] .g-el { flex: 1 1 0; flex-wrap: nowrap; justify-content: flex-end; white-space: nowrap; }
-.g-strip[data-layout="tile"] .g-elm { overflow: hidden; }
+.g-strip[data-layout="tile"] .g-el { align-items: center; }
+/* the whole map name: two lines in the words' font where one is too short (the row holds both) */
+.g-strip[data-layout="tile"] .g-elm { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: -.15em 0; font-family: var(--font-body); line-height: 1.2; text-align: right; white-space: normal; }
 .g-strip[data-layout="tile"][data-open="0"]:not([data-pqtop="bonus"]) :is(.g-elm, .g-eld) { display: none; }
 .g-strip[data-layout="tile"][data-open="0"]:not([data-pqtop="bonus"]) .g-el { flex-grow: .5; } .g-strip[data-layout="tile"][data-open="1"][data-wide="0"]:not([data-pqtop="bonus"]) .g-el { flex-grow: .78; } .g-strip[data-layout="tile"] .g-el:has(> .g-flip:not([hidden])) { flex-grow: 1.6; }
 /* the bag's tab lights take the map line's place, in the words' font (the mono is for clocks and the map line) */
@@ -3791,7 +3793,7 @@ const CONFIG = {
   fmUrl: 'https://sixpathcrossway.pages.dev/api/fm',
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-19c',
+  version: '2026-12-19d',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };

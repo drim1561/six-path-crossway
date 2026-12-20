@@ -4296,7 +4296,7 @@ function mount(root, deps) {
   // what a Something off? report carries from this tab (index.html keeps it), and the pop out to draw beside the page
   const reporter = {
     report: () => ({ sharing: st.sharing, ticks: st.ticks, reads: st.reads, frame: [st.fw, st.fh],
-      stretch: st.m ? { s: st.m.s, score: st.m.score, countScore: st.m.countScore } : null, line: st.line, level: st.level,
+      stretch: st.m ? { s: st.m.s, score: st.m.score, countScore: st.m.countScore } : null, tall: st.tall, line: st.line, level: st.level,
       greenProbe: st.probe || null,
       can: { share: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia), frames: typeof MediaStreamTrackProcessor === 'function', popout: !!window.documentPictureInPicture, platform: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '' },
       slots: st.slots, mesos: st.mesos == null ? null : st.mesos, mesoHome: MS().mesoHome(), checks: lastHealth, recent: st.recent.slice(), drawError,

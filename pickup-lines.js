@@ -734,12 +734,15 @@
   // the chat of a w x h frame, grab(area) giving an area's pixels. How tall the client is comes from the chat itself: the
   // measured stretch can't tell (1.966 on a 1.875 client, Recording 2026-12-15 022234). tall, the one that read last time, goes
   // first and the other only when it reads nothing; the one with more lines wins. Its tall is in the read, null with no line.
+  // A shop's sign can pass for a line that is all ?: a line counts once two thirds of it, past its stamp, read (2026-12-19, a run with no loot)
+  const chatReads = l => l.text.length > 7 && l.text.replace(/\?/g, '').length * 3 >= l.text.length * 2;
   function readChatFrame(grab, w, h, boxes, tall) {
-    let top = { lines: [], boxes: [], tall: null };
+    let top = { lines: [], boxes: [], tall: null }, most = 0;
     for (const t of tall === 720 ? [720, 768] : [768, 720]) {
       const a = chatArea(w, h, t), r = readChat(Object.assign({}, grab(a), { kx: a.kx, ox: a.ox, oy: a.oy }), a.k, boxes);
-      if (r.lines.length > top.lines.length) top = Object.assign(r, { tall: t });
-      if (tall && top.lines.length) break;
+      const n = r.lines.filter(chatReads).length;
+      if (n > most) { most = n; top = Object.assign(r, { tall: t }); }
+      if (tall && most) break;
     }
     return top;
   }

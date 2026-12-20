@@ -235,7 +235,8 @@ function change(s, sl, t, d, t0) {
   if (gift) { sl.count += gift; sl.full = Math.max(sl.full || 0, sl.count); d -= gift; if (!d) return; }
   if (d < 0) {
     sl.used += -d;
-    if (sl.firstUse == null) sl.firstUse = t;
+    // the first one after a break as long as the window starts the clock over: one drink over 10 minutes said 106 hours
+    if (sl.firstUse == null || !sl.uses.some(u => u[0] >= t - CFG.rateWindow)) sl.firstUse = t;
     sl.uses.push([t, -d]);
     while (sl.uses.length && sl.uses[0][0] < t - CFG.rateWindow) sl.uses.shift();
     const b = bucket(s, t); b.used[sl.id] = (b.used[sl.id] || 0) + -d;
