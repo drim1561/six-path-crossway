@@ -16,8 +16,8 @@ export const CAPS = { text: 1000, details: 200000, page: 2000000, popout: 100000
 export const LIMITS = new Map();
 const UPLOAD_CAP = 45e6;   // more than the page's biggest report: refused before it's read into memory
 const HOUR = 3600000;
-const TABS = { home: 'Home tab', grind: 'Grind tab', builds: 'Your Path tab', boxes: 'NX Crates tab', recipes: 'Recipes tab', how: 'How it works page',
-  app: 'Get the app page', timer: 'Timer tab', appraiser: 'Appraiser tab', guides: 'Guides tab', chat: 'Maple Chat' };
+const TABS = { home: 'Home tab', grind: 'Grind tab', builds: 'Your Path tab', boxes: 'NX Crates tab', recipes: 'Recipes tab', how: 'Guide page',
+  app: 'Front page (Download)', timer: 'Timer tab', appraiser: 'Appraiser tab', guides: 'Guides tab', chat: 'Maple Chat' };
 const COLOR = { wrong: 0xE0525A, idea: 0x6CBF3F };
 const NAME = 'Six Path Crossway';
 const NO_PINGS = { parse: [] };   // nothing a reporter types can ping @everyone or anyone else
@@ -136,14 +136,15 @@ async function postTo(url, msg, fetchFn) {
 // One turn against the hour (fm.js: cap turns in span ms). With the D1 binding LIMITS_DB the count is one for every Cloudflare location (plan:
 // docs/superpowers/specs/2026-12-10-security-hardening.md); without it, or when D1 fails, the Map, which one isolate sees.
 // all caps everyone together (0 for no such cap). Only a hash of the IP is kept, and rows older than an hour go.
+const tableMade = new WeakSet();
 export async function takeTurn(env, limits, ip, t, name, all, cap = CAPS.perHour, span = HOUR) {
   if (env && env.LIMITS_DB) try {
     const db = env.LIMITS_DB;
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
     const k = 'ip:' + name + ':' + hash, a = (all ? 'all:' : 'in:') + name;
+    // the table is made once per isolate, not on every request
+    if (!tableMade.has(db)) { await db.batch([db.prepare('create table if not exists hits (k text not null, t integer not null)'), db.prepare('create index if not exists hits_k on hits (k, t)')]); tableMade.add(db); }
     const out = await db.batch([
-      db.prepare('create table if not exists hits (k text not null, t integer not null)'),
-      db.prepare('create index if not exists hits_k on hits (k, t)'),
       db.prepare('delete from hits where t <= ?1').bind(t - HOUR),
       // one statement, so two requests at once can't both take the last turn, and nothing is written over a cap
       db.prepare('insert into hits (k, t) select v.k, ?3 from (select ?1 as k union all select ?2) v where (select count(*) from hits where k = ?1 and t > ?4) < ?5 and (select count(*) from hits where k = ?2 and t > ?4) < ?6')

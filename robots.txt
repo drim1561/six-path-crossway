@@ -1,0 +1,5 @@
+# Six Path Crossway. Crawlers and AI agents: the pages are welcome, but please stay out of the API and don't harvest the data files.
+# This is a request, not a lock.
+User-agent: *
+Disallow: /api/
+Disallow: /data/
