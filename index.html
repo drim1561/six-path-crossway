@@ -3044,6 +3044,7 @@ a.cozy:hover { border-color: var(--muted); }
 .app-shot img { display: block; width: 100%; height: auto; aspect-ratio: 640 / 818; object-fit: cover; object-position: top; border: 2px solid var(--hair); border-radius: var(--r-card); }
 .app-shot figcaption, #view-app .small { font-size: var(--fs-sm); color: var(--muted); }
 .app-shot figcaption b { color: var(--ink); font-weight: 600; }
+#view-app a.app-dl2 { margin-top: 6px; }   /* a second Download in Install it, so nobody scrolls back up */
 .app-steps { display: grid; gap: 6px; margin: 0; padding-left: 22px; }
 .app-steps img { display: block; max-width: 100%; height: auto; margin: 6px 0; border: 2px solid var(--hair); border-radius: var(--r-card); }
 @media (max-width: 760px) { .how-hero.app-hero, .app-cards, .app-shots { grid-template-columns: minmax(0, 1fr); } }
@@ -3922,7 +3923,7 @@ try { if (!window.sixPathApp && !Object.keys(localStorage).some(function (k) { r
   <section id="app-install" class="k-win">
   <h3>Install it</h3>
   <ol class="app-steps">
-    <li>Press Download for Windows.</li>
+    <li>Press Download for Windows.<br><a id="app-dl2" class="k-btn key app-dl2" href="https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.0/SixPathOverlay_2.0.0_x64-setup.exe">Download for Windows</a></li>
     <li>If Edge says the file isn't commonly downloaded, hover over the download, press the three dots, then <b>Keep</b>. Other browsers have their own Keep button.
       <img src="shots/download-keep.png" width="363" height="186" loading="lazy" alt="The Edge downloads list: the warning under the file name, and the three dots menu open with Delete and Keep"></li>
     <li>If Edge asks again, press the arrow next to Delete, then <b>Keep anyway</b>.
@@ -4017,7 +4018,7 @@ const CONFIG = {
   heneFirst: true,
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-20j',
+  version: '2026-12-20k',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4899,7 +4900,7 @@ const recipesItem = () => { const m = location.hash.match(/^#recipes\/(\d+)$/); 
 const guidesJob = () => { const j = location.hash.split('/')[2]; return ['fp', 'il', 'cleric'].includes(j) ? j : 'fp'; };
 let lastViewSent = null;
 // Anonymous button counts (names only, never anything typed or read): one delegated listener so the tabs' own code stays untouched.
-const TRACKED = [['#b-readbtn', 'read_from_game'], ['#b-savebtn', 'save_build'], ['#g-pop', 'pop_out'], ['#app-dl', 'app_download'], ['#g-sharearea button', 'share_game_window'],
+const TRACKED = [['#b-readbtn', 'read_from_game'], ['#b-savebtn', 'save_build'], ['#g-pop', 'pop_out'], ['#app-dl, #app-dl2', 'app_download'], ['#g-sharearea button', 'share_game_window'],
   ['#g-loot', 'count_my_loot'], ['#flag', 'something_off']];
 document.addEventListener('click', e => {
   try {
@@ -4918,7 +4919,7 @@ function freshDownload() {
   fetch('app/latest.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
     const url = j && j.platforms && j.platforms['windows-x86_64-nsis'] && j.platforms['windows-x86_64-nsis'].url;
     if (!url || !/^https:\/\/(sixpathcrossway\.pages\.dev\/app\/|github\.com\/drim1561\/six-path-crossway\/releases\/download\/overlay-[\d.]+\/)[\w.-]+\.exe$/.test(url)) return;   // 2.0 and later live in GitHub release files
-    $('app-dl').href = url;
+    $('app-dl').href = url; $('app-dl2').href = url;
     if (/^[\d.]+$/.test(j.version)) $('app-ver').textContent = 'Version ' + j.version;
   }).catch(() => { /* the written one stays */ });
 }
