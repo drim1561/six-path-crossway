@@ -1,6 +1,6 @@
 // Something off? (window.Flag): the panel behind the pill in the corner of every tab, loaded the first time someone
 // presses it. One click takes a picture of the page, a few words, Send, and the report goes to functions/api/report.js,
-// which passes it to Rimmah's private #bug-reports channel on Discord. Design: docs/superpowers/specs/2026-11-02-flag-button-design.md.
+// which passes it to Rimmah's private #bug-reports channel on Discord (the words alone also to the public #help-and-bugs). Design: docs/superpowers/specs/2026-11-02-flag-button-design.md.
 //
 // Flag.open({ api, el, config, view, reporter, game, gameAt, session, button }) draws the page, then shows the panel.
 // gameAt (ms) says game is the last picture a tab's reader read rather than the live share.
@@ -33,6 +33,8 @@
     also: 'Also sends which tab, your browser and screen size, and what the page was reading.',
     see: 'See everything',
     anon: 'Not signed in, so it goes without a name.',
+    // the relay posts the words alone in the public #help-and-bugs forum (details.posted says this line was shown)
+    posted: 'Your words show up in #help-and-bugs on our Discord. The pictures and details only go to us.',
     empty: 'Type a few words or keep a picture.',
     sending: 'Sending…', send: 'Send', cancel: 'Cancel',
     failed: "Couldn't send. Try again.",
@@ -128,7 +130,7 @@
       // the Windows app's version when the report comes from inside it (grind-app/), else null
       app: (window.sixPathApp && window.sixPathApp.version) || null,
       browser: navigator.userAgent, screen: [screen.width, screen.height], window: [innerWidth, innerHeight], dpr: window.devicePixelRatio || 1,
-      theme: 'night', signedIn: !!signedIn, onlyGrind: document.body.classList.contains('only-grind'),
+      theme: 'night', signedIn: !!signedIn, posted: true, onlyGrind: document.body.classList.contains('only-grind'),
       errors: (window.BT_ERRORS || []).slice(-20), inputs: inputsOf(view), pictures: Object.assign({}, pictures),
     };
     if (reporter && typeof reporter.report === 'function') {
@@ -225,7 +227,7 @@
     const cancel = E('button', { type: 'button', class: 'k-btn sm gq-cancel', onclick: () => finish(false) }, COPY.cancel);
     const el = E('section', { class: 'gq', 'aria-label': COPY.title },
       E('div', { class: 'gq-h' }, E('h2', {}, COPY.quickTitle)),
-      E('div', { class: 'gq-body' }, text, E('p', { class: 'gq-small' }, COPY.quickAlso), msg, E('div', { class: 'gq-row' }, cancel, sendBtn)));
+      E('div', { class: 'gq-body' }, text, E('p', { class: 'gq-small' }, COPY.quickAlso, ' ', COPY.posted), msg, E('div', { class: 'gq-row' }, cancel, sendBtn)));
     function finish(sent) {
       if (done) return;
       done = true;
@@ -299,7 +301,7 @@
       E('div', { class: 'k-pad' },
         E('div', { class: 'flag-kinds' }, kinds.wrong, kinds.idea),
         shots, text,
-        E('p', { class: 'flag-small' }, COPY.also, ' ', see), pre,
+        E('p', { class: 'flag-small' }, COPY.also, ' ', COPY.posted, ' ', see), pre,
         E('p', { id: 'flag-who', class: 'flag-small' }, signedIn ? 'Sending as ' + (name || 'you') : COPY.anon),
         msg,
         E('div', { class: 'flag-row' }, E('button', { type: 'button', id: 'flag-cancel', class: 'k-btn sm', onclick: () => close() }, COPY.cancel), sendBtn)));

@@ -1,4 +1,6 @@
 // Something off? reports from the site, passed on to Rimmah's private #bug-reports channel on Discord (ideas to #ideas).
+// The words alone also become a public post in the Forum channel #help-and-bugs (DISCORD_THREADS_WEBHOOK_URL) when the
+// sender told the player so (details.posted); spec docs/superpowers/specs/2026-12-21-report-threads.md.
 // A Cloudflare Pages Function at /api/report: it ships with the site (boss-timer/functions goes into the six-path-crossway
 // repo) and reads the webhooks from the DISCORD_WEBHOOK_URL and DISCORD_IDEAS_WEBHOOK_URL secrets, never sent to a visitor. Design:
 // docs/superpowers/specs/2026-11-02-flag-button-design.md.
@@ -21,6 +23,8 @@ const TABS = { home: 'Home tab', grind: 'Grind tab', builds: 'Your Path tab', bo
 const COLOR = { wrong: 0xE0525A, idea: 0x6CBF3F };
 const NAME = 'Six Path Crossway';
 const NO_PINGS = { parse: [] };   // nothing a reporter types can ping @everyone or anyone else
+// #help-and-bugs tag ids (the forum's Open, Fixed, Bug and Idea tags); an empty one is left off the post
+export const THREAD_TAGS = { open: '', fixed: '', wrong: '', idea: '' };
 const SAY = {
   origin: 'Reports only come from the site.',
   notReport: "That isn't a report.",
@@ -75,7 +79,7 @@ const mb = n => (n / 1e6).toFixed(1) + ' MB';
 // too big for one message (an ultrawide window) comes from the page as up to four lossless strips, left to right
 // (game, game2, game3, game4): the first rides with the report when it fits, each later one gets its own message.
 const STRIPS = ['game', 'game2', 'game3', 'game4'];
-export function buildMessages({ kind, text, details, who, files, commit }) {
+export function buildMessages({ kind, text, details, who, files, commit, thread }) {
   const { page, popout } = files || {};
   const strips = STRIPS.map(k => (files || {})[k]).filter(Boolean);
   let title = (kind === 'idea' ? 'Idea · ' : '') + ((Object.hasOwn(TABS, details.tab) && TABS[details.tab]) || 'Site') + ' · from ' + (who ? who.name : 'someone');
@@ -89,6 +93,7 @@ export function buildMessages({ kind, text, details, who, files, commit }) {
     field('Errors', errors.length ? errors.length + ', first: ' + String((errors[0] && errors[0].msg) || '').slice(0, 100) : 'none'),
     field('When', Number.isFinite(when) ? '<t:' + Math.floor(when / 1000) + ':f>' : 'unknown'),
   ];
+  if (thread) fields.push(field('Thread', '<#' + thread + '>'));   // watch-reports.ps1 -Fixed finds the public post by it
   const detailsFile = new File([JSON.stringify(details, null, 2)], 'details.json', { type: 'application/json' });
   const first = [page && { name: 'page.jpg', blob: page }, popout && { name: 'popout.png', blob: popout }].filter(Boolean);
   const later = [];
@@ -121,6 +126,27 @@ export function buildMessages({ kind, text, details, who, files, commit }) {
   return out;
 }
 
+// The public post: a thread named by the first line, holding only the words, the version and the reporter's tag
+// (shown, never a ping). Pictures and details stay private.
+// at most n characters, never half an emoji (Discord refuses a lone surrogate)
+const cut = (s, n) => { s = s.slice(0, n); return /[\uD800-\uDBFF]$/.test(s) ? s.slice(0, -1) : s; };
+export function buildThread({ kind, text, details, who, tags = THREAD_TAGS }) {
+  let name = (text.split('\n')[0] || '').replace(/\s+/g, ' ').trim()
+    || ((Object.hasOwn(TABS, details.tab) && TABS[details.tab]) || 'Site') + (kind === 'idea' ? ' idea' : ' report');
+  if (name.length > 100) name = cut(name, 99) + '…';
+  // the version is the sender's to write, so only a plain one shows
+  const v = String(details.version || ''), foot = '\n\nVersion ' + (/^(native )?[\w.-]{1,30}$/.test(v) ? v : 'unknown') + (who && who.discordId ? ' · sent by <@' + who.discordId + '>' : '');
+  // a masked link ([fix](site)) would read like one of ours, so brackets show as typed
+  let words = text ? text.replace(/[\\[\]]/g, '\\$&').split('\n').map(l => '> ' + l).join('\n') : '*(no words, the pictures went to the team privately)*';
+  if (words.length + foot.length > 2000) words = cut(words, 1999 - foot.length) + '…';
+  // flags 4: no link previews, so nobody can show a picture or a site in our name
+  const out = { username: NAME, allowed_mentions: NO_PINGS, flags: 4, thread_name: name, content: words + foot };
+  const applied = [tags.open, tags[kind]].filter(Boolean);
+  if (applied.length) out.applied_tags = applied;
+  return out;
+}
+
+// Discord's answer (the message it made), or null when it said no or couldn't be reached
 async function postTo(url, msg, fetchFn) {
   const fd = new FormData();
   fd.append('payload_json', JSON.stringify(msg.payload));
@@ -128,9 +154,9 @@ async function postTo(url, msg, fetchFn) {
   // Discord's answer goes to the Cloudflare logs when it says no (its error bodies never hold the token; the URL is never logged)
   try {
     const r = await fetchFn(url + (url.includes('?') ? '&' : '?') + 'wait=true', { method: 'POST', body: fd });
-    if (!r.ok) console.error('discord said', r.status, (await r.text().catch(() => '')).slice(0, 300));
-    return r.ok;
-  } catch (e) { console.error('discord unreachable', (e && e.name) || 'error'); return false; }
+    if (!r.ok) { console.error('discord said', r.status, (await r.text().catch(() => '')).slice(0, 300)); return null; }
+    return (await r.json().catch(() => null)) || {};
+  } catch (e) { console.error('discord unreachable', (e && e.name) || 'error'); return null; }
 }
 
 // One turn against the hour (fm.js: cap turns in span ms). With the D1 binding LIMITS_DB the count is one for every Cloudflare location (plan:
@@ -204,13 +230,18 @@ export async function handleReport(request, env, deps = {}) {
   const who = await whoIs(sent, fetchFn);
   const turn = await takeTurn(env, limits, ip, t, 'report', who ? 0 : CAPS.allPerHour);
   if (turn.over) return say(429, SAY.slow);
-  const messages = buildMessages({ kind, text: words, details, who, files, commit: env.CF_PAGES_COMMIT_SHA });
+  // public first, so the private report can link it; a post that fails here never stops the report
+  let thread = null;
+  if (env.DISCORD_THREADS_WEBHOOK_URL && details.posted === true) {
+    const made = await postTo(String(env.DISCORD_THREADS_WEBHOOK_URL).trim(), { payload: buildThread({ kind, text: words, details, who }), files: [] }, fetchFn);
+    if (made && /^\d+$/.test(String(made.channel_id))) thread = String(made.channel_id);
+  }
+  const messages = buildMessages({ kind, text: words, details, who, files, commit: env.CF_PAGES_COMMIT_SHA, thread });
   // ideas get their own channel once its secret is set; a secret pasted with a stray space still works
   const hook = String((kind === 'idea' && env.DISCORD_IDEAS_WEBHOOK_URL) || env.DISCORD_WEBHOOK_URL).trim();
   if (!(await postTo(hook, messages[0], fetchFn))) {
-    // nothing was sent, so this try doesn't count against the hour
-    await turn.undo();
-    if (look) await look.undo();
+    // nothing was sent, so this try doesn't count against the hour (a public post that went out does)
+    if (!thread) { await turn.undo(); if (look) await look.undo(); }
     return say(502, SAY.discord);
   }
   // the report is in; a game frame that fails on its own doesn't make the player send it all again
