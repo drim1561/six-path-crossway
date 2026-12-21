@@ -1,0 +1,15 @@
+{
+  "version": "2.0.9",
+  "notes": "Settings is shorter: Look and You, then every other switch folded under More. Anonymous takes the place of My name on Top eaters, and your class comes from your character's job.",
+  "pub_date": "2026-12-21T14:29:24.680Z",
+  "platforms": {
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUJqSzNlOWlMK3dVOHZzckEvVlhsMDlLVWVrS3VFSzUreUpYdkdEYUJWMlp1em1kSXJ5TGJNcHVIT0QybmdlVyt5QkJNNjNpZXI3elpmMGFHenIxeWdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODYzMzYwCWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjlfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMC45CjJkdXQraHBXbHVUMW4wc0pvWCthRFQ5UVBuTmFlYk9xTjFoOWhpbjhTUGF5WGpjOHQvUkJSejF4d2c4blkyK0U3YytUbmlmak5TTkZZOU96eW1GUkRRPT0K",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.9/SixPathOverlay_2.0.9_x64-setup.exe"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUJqSzNlOWlMK3dVOHZzckEvVlhsMDlLVWVrS3VFSzUreUpYdkdEYUJWMlp1em1kSXJ5TGJNcHVIT0QybmdlVyt5QkJNNjNpZXI3elpmMGFHenIxeWdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODYzMzYwCWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjlfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMC45CjJkdXQraHBXbHVUMW4wc0pvWCthRFQ5UVBuTmFlYk9xTjFoOWhpbjhTUGF5WGpjOHQvUkJSejF4d2c4blkyK0U3YytUbmlmak5TTkZZOU96eW1GUkRRPT0K",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.9/SixPathOverlay_2.0.9_x64-setup.exe"
+    }
+  }
+}
