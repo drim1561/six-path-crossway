@@ -722,7 +722,9 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
         if (dead || s !== pending) return;
         // a joining capture with a share already running: no picker, the same stream
         if (o.join && joinFeed) return begin(joinFeed);
-        var video = o.full ? { frameRate: 5, width: { ideal: 7680 }, height: { ideal: 4320 } } : { frameRate: 5 };
+        // Firefox crops and scales a shared window to the asked size's 16:9 (a window isn't 16:9, so the bag's edges are cut
+        // off and the readers find nothing; a whole screen is 16:9 and was fine), so it is asked for no size
+        var video = o.full && !/Firefox\//.test(navigator.userAgent) ? { frameRate: 5, width: { ideal: 7680 }, height: { ideal: 4320 } } : { frameRate: 5 };
         // the picker opens on its Window list, where the game is, and leaves this tab out (a page can't pick the window
         // itself: the browser makes the player choose). Entire screen stays, as some games only share that way in full screen
         video.displaySurface = 'window';
