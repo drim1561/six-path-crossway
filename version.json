@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-21b",
-  "note": "A report's words get their own post in #help-and-bugs on our Discord",
+  "version": "2026-12-21c",
+  "note": "A mention typed in a report stays plain text in its public post",
   "past": [
+    {
+      "version": "2026-12-21b",
+      "note": "A report's words get their own post in #help-and-bugs on our Discord"
+    },
     {
       "version": "2026-12-21a",
       "note": "The Discord button opens the server's new front door"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-20e",
       "note": "Top eaters shows your character name now, and Hide my name takes it off"
-    },
-    {
-      "version": "2026-12-20d",
-      "note": "A small safety change behind the scenes, nothing new to see"
     }
   ]
 }

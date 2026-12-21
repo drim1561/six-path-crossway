@@ -136,8 +136,9 @@ export function buildThread({ kind, text, details, who, tags = THREAD_TAGS }) {
   if (name.length > 100) name = cut(name, 99) + '…';
   // the version is the sender's to write, so only a plain one shows
   const v = String(details.version || ''), foot = '\n\nVersion ' + (/^(native )?[\w.-]{1,30}$/.test(v) ? v : 'unknown') + (who && who.discordId ? ' · sent by <@' + who.discordId + '>' : '');
-  // a masked link ([fix](site)) would read like one of ours, so brackets show as typed
-  let words = text ? text.replace(/[\\[\]]/g, '\\$&').split('\n').map(l => '> ' + l).join('\n') : '*(no words, the pictures went to the team privately)*';
+  // a masked link ([fix](site)) would read like one of ours, so brackets show as typed, and a typed <@id>, <#id> or
+  // <t:..> stays text (a zero width space after <), so only our own tag below shows as a mention
+  let words = text ? text.replace(/[\\[\]]/g, '\\$&').replace(/</g, '<\u200b').split('\n').map(l => '> ' + l).join('\n') : '*(no words, the pictures went to the team privately)*';
   if (words.length + foot.length > 2000) words = cut(words, 1999 - foot.length) + '…';
   // flags 4: no link previews, so nobody can show a picture or a site in our name
   const out = { username: NAME, allowed_mentions: NO_PINGS, flags: 4, thread_name: name, content: words + foot };
