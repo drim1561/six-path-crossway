@@ -293,6 +293,15 @@ function potionTile(tile, t, viewing) {
   return { kind: tile.kind, clock: clock((c.doneAt - t) / 1000), n, verb, left: fmt(c.left) + ' left', cap: POTION_CAPS[tile.kind][c.low ? 1 : 0],
     juice: Math.round(100 * Math.min(1, c.left / (c.full || c.left || 1))), low: !!c.low };
 }
+// The class of grind-drops.json a ClassicRank job is (GET /api/v1/jobs names), '' when it can't tell: a Beginner, a first job Swordsman,
+// Archer or Thief, and a Pirate, which have no class there. A first job Magician marks the same gear as all three mage classes (as native home.rs)
+const JOB_CLASS = { cleric: ['Magician', 'Cleric', 'Priest'], fpwizard: ['Wizard (Fire/Poison)', 'Mage (Fire/Poison)'], ilwizard: ['Wizard (Ice/Lightning)', 'Mage (Ice/Lightning)'],
+  fighter: ['Fighter', 'Crusader'], page: ['Page', 'White Knight'], spearman: ['Spearman', 'Dragon Knight'], hunter: ['Hunter', 'Ranger'],
+  crossbowman: ['Crossbowman', 'Sniper'], assassin: ['Assassin', 'Hermit'], bandit: ['Bandit', 'Chief Bandit'] };
+function classOfJob(job) {
+  const j = String(job || '').trim().toLowerCase();
+  return Object.keys(JOB_CLASS).find(c => JOB_CLASS[c].some(n => n.toLowerCase() === j)) || '';
+}
 // EXP an hour's switch in the pop-out. win: the window asked for ('5', '10', 'run' or 'since'); usual: this map's usual or null.
 // What it shows: the window's pace (a window with no pace yet is off, and the run shows instead) and the arrow against your
 // usual, or with no usual a window against the run's own average. Under 2% there's no arrow
@@ -751,25 +760,30 @@ function mount(root, deps) {
         onkeydown: e => { if (e.key === 'Enter' && !e.isComposing && !B.open && B.first) openIn(B, B.first); } }),
       el('div', { class: 'g-hin' }, base, B.F = el('div', { class: 'g-homef', hidden: '' })));
   }
-  // EXP an hour's visual (Ticks, spec 2026-12-19): 25 marks in a dial that light up one after the other, the long white one in the middle your usual
-  // on this map. The percent against it is inside, the usual under it. No usual yet: lit to the middle, no percent
-  const MARKS = 25;
+  // EXP an hour's visual: a cut lemon whose 10 segments light from the top, clockwise, for how much of your best run on this map it is (as the
+  // native Overlay's, 2.0). The first run on a map has no best: lit for how it goes against the usual, half with none. The percent against the
+  // usual and the usual sit under it, beside each other (gold segments would hide them inside)
+  const SEGS = 10;
   function dialPart() {
-    const svg = lineSvg('0 0 100 76', P => P.remove());
-    svg.insertAdjacentHTML('beforeend', Array.from({ length: MARKS }, (_, i) => { const t = (150 + i * 10) * Math.PI / 180, r = i === 12 ? 30 : 35, at = q => (50 + q * Math.cos(t)).toFixed(1) + ',' + (50 + q * Math.sin(t)).toFixed(1);
-      return '<path' + (i === 12 ? ' class="mid"' : '') + ' d="M' + at(r) + ' L' + at(45) + '"/>'; }).join(''));
-    SP.marks = [...svg.children];
-    return SP.dial = el('div', { class: 'g-dial' }, svg, SP.dialN = el('b', {}), SP.dialU = el('small', {}));
+    const svg = lineSvg('0 0 80 80', P => P.remove()), at = (r, a) => (40 + r * Math.cos(a)).toFixed(2) + ',' + (40 + r * Math.sin(a)).toFixed(2);
+    svg.insertAdjacentHTML('beforeend', '<circle class="rind" cx="40" cy="40" r="36"/>' + Array.from({ length: SEGS }, (_, i) => {
+      const a = (i * 36 - 87) * Math.PI / 180, b = (i * 36 - 57) * Math.PI / 180;
+      return '<path d="M' + at(29, a) + ' A29,29 0 0 1 ' + at(29, b) + ' L' + at(7, b) + ' L' + at(7, a) + ' Z"/>';
+    }).join(''));
+    SP.marks = [...svg.querySelectorAll('path')];
+    return SP.dial = el('div', { class: 'g-dial' }, svg, el('div', { class: 'g-dialu' }, SP.dialN = el('b', {}), SP.dialU = el('small', {})));
   }
   let dialAt = null, expSays = '';
-  // the marks ease to a new number (the CSS) and rest otherwise
-  function drawDial(v, usual) {
-    const u = usual > 0 && v != null ? v / usual - 1 : null, p = v == null ? 0 : u == null ? 0.5 : Math.max(0, Math.min(1, 0.5 + u * 1.15)), pct = u == null ? 0 : Math.round(u * 100);
+  // how many segments are lit: a tenth each, rounded
+  const segsLit = share => Math.max(0, Math.min(SEGS, Math.round(share * SEGS)));
+  function drawDial(v, usual, best) {
+    const u = usual > 0 && v != null ? v / usual - 1 : null, pct = u == null ? 0 : Math.round(u * 100);
+    const share = v == null ? 0 : best > 0 ? v / best : u == null ? 0.5 : Math.max(0, Math.min(1, 0.5 + u * 1.15));
     put(SP.dialN, u == null ? '' : (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '%'); put(SP.dialU, usual != null ? 'usual ' + fmtK(usual) : '');
-    const at = Math.round(p * (MARKS - 1) * 10) / 10;
-    if (at === dialAt) return;
-    dialAt = at;
-    SP.marks.forEach((m, i) => { m.style.opacity = Math.max(0.18, Math.min(1, at - i + 1)).toFixed(2); });
+    const lit = segsLit(share);
+    if (lit === dialAt) return;
+    dialAt = lit;
+    SP.marks.forEach((m, i) => m.classList.toggle('on', i < lit));
   }
   // the party's line (drawParty): the words and the number, why while it's slacking, then the graph: the curve and the space to solo slide in a
   // box cut off at the dot, solo's dashed line stands still, the dot's rail is as high as the graph, so its percent is the curve's
@@ -1298,7 +1312,22 @@ function mount(root, deps) {
     classSel.replaceChildren(el('option', { value: '' }, 'Pick your class to see gear for you'), ...D.classes.map(c => el('option', { value: c.id }, c.name)));
     const kept = store.get(KEY_CLASS), calc = jget('bt.calc', null), start = kept != null ? kept : calc && calc.cls;
     classId = D.classes.some(c => c.id === start) ? start : '';
-    classSel.value = classId; classSel.hidden = false; classPick.hidden = false; classPick.sync();
+    classSel.value = classId; classSel.hidden = false; classPick.hidden = false; jobAt = 0; classNow(); classPick.sync();
+  }
+  // the class used: the character's job on ClassicRank wins over the pick (deps.job, Home's card), asked at most every 5 s. While the job
+  // tells it, the pick shows it and can't be changed
+  let jobAt = 0, jobCls = '';
+  function classNow() {
+    const now = Date.now();
+    if (now - jobAt > 5000 && classSel.options.length) {
+      jobAt = now;
+      const c = deps.job ? classOfJob(deps.job()) : '', had = classSel.value;
+      jobCls = [...classSel.options].some(o => o.value === c) ? c : '';
+      classSel.value = jobCls || classId; classSel.disabled = !!jobCls;
+      classSel.title = jobCls ? "From your character's job on ClassicRank" : '';
+      if (classSel.value !== had) classPick.sync();
+    }
+    return jobCls || classId;
   }
   // ⚙ Settings (grind-settings.js): one panel under the strip inside the pop-out (in the app, a window of its own beside
   // the overlay, with the app's rows), built the first time it opens. Its Count my loot is the Now grinding card's own
@@ -3095,7 +3124,7 @@ function mount(root, deps) {
   // the biggest number: the window picked, your usual beside it (a saved run says how long it ran over), the arrow, and under
   // them nothing (the trend line is gone). Before 10 seconds it's dots
   function renderExp(s, o, saved, now, top) {
-    const usual = s && !saved ? GS().standing(lastRows, { mapId: mapOfNow(s), exceptId: s.id, metric: 'expHr', value: null }).usual : null;
+    const stand = s && !saved ? GS().standing(lastRows, { mapId: mapOfNow(s), exceptId: s.id, metric: 'expHr', value: null }) : null, usual = stand ? stand.usual : null;
     const p = expPick(o, saved ? 'run' : '5', usual);
     // a live run with no EXP gained yet has nothing to measure: say so instead of leaving a bare dot (a 16d report read the bare
     // dots as "no numbers are populating"); .wait lets Tile, which hides the usual, show these words
@@ -3115,7 +3144,7 @@ function mount(root, deps) {
     const party = partyLine(s, saved);
     show(SP.expParty, !!party); put(SP.expParty, party);
     renderPower(endView() || top ? null : partyPowerOf(s, saved));
-    drawDial(p.value, usual);
+    drawDial(p.value, usual, stand && stand.best ? stand.best.v : null);
     // the EXP line: a point a minute (the last 5 minutes each, like the number), the last one the number itself. Two points or none. Drawn in the
     // bonus stage only since the ticks; in a run its words are EXP an hour's hover
     const pts = s && !saved ? GS().expHrLine(s) : [];
@@ -3491,7 +3520,7 @@ function mount(root, deps) {
       const L = R.loot, list = [], after = [];
       let P = null, key = L ? 'empty' : 'wait';
       if (L && L.items.length) {
-        const C = drops ? window.GrindNow.dropColumns(mobsOf(mapOfNow(s)).sort((x, y) => y.count - x.count).map(m => m.id), drops, id => (data.mobs[id] || [''])[0], classId, levelNow()) : null;
+        const C = drops ? window.GrindNow.dropColumns(mobsOf(mapOfNow(s)).sort((x, y) => y.count - x.count).map(m => m.id), drops, id => (data.mobs[id] || [''])[0], classNow(), levelNow()) : null;
         P = window.GrindNow.pickedRows(L, C ? window.GrindNow.wantedOf(C) : [], lootIdx || { cells: {} }, lootOpen ? Infinity : PICKED_SHOWN, drops);
         key = JSON.stringify([P.rows, P.more, lootOpen, L.best && L.best.key, !!lootImg, drops && drops.date]);
       }
@@ -3662,11 +3691,11 @@ function mount(root, deps) {
   function renderCard() {
     nowCard.update({ fold: !!viewing, nums: going() || st.sharing, sharing: st.sharing, session: going(), label: going() ? 'Now grinding' : 'This map',   // page G: a run that's going is Now grinding, even while its share is down
      
-      mobs: mapMobs, mobIds: mapMobs.map(m => m.id), D: drops, sprites: mobSprites, L: lootIdx, cls: classId, level: levelNow(),
+      mobs: mapMobs, mobIds: mapMobs.map(m => m.id), D: drops, sprites: mobSprites, L: lootIdx, cls: classNow(), level: levelNow(),
       noMap: !mapId, lemon: pictures.Icons[LEMON_IDS[0]] || null });
     const log = PICKUPS && session && !viewing ? GS().logOf(session) : null;
     loadTotals(); drawShareAsk(); renderSecDrops();
-    if (appView) appView.update({ rates: ratesFor(), session: going(), sharing: st.sharing, noMap: !mapId, mobs: mapMobs, D: drops, cls: classId, level: levelNow(), lootOn,
+    if (appView) appView.update({ rates: ratesFor(), session: going(), sharing: st.sharing, noMap: !mapId, mobs: mapMobs, D: drops, cls: classNow(), level: levelNow(), lootOn,
       log, total: session && !viewing ? lootTotal : null,
       ended: viewing ? endedOf(viewing) : null });
   }
@@ -3764,7 +3793,7 @@ function mount(root, deps) {
     const run = stripSession(), own = run && run !== ended ? mapOfNow(run) : mapId;
     const N = window.GrindNow, mobs = own === mapId ? mapMobs : mobsOf(own).sort((a, b) => b.count - a.count);
     const caught = PICKUPS && run && mapOfNow(run) === own ? new Map(pickedOf(run).map(r => [r.id, r.count])) : null;
-    const L = drops && mobs.length ? N.dropList(mobs.map(m => m.id), drops, classId, levelNow(), caught) : null;
+    const L = drops && mobs.length ? N.dropList(mobs.map(m => m.id), drops, classNow(), levelNow(), caught) : null;
     if (!mobs.some(m => m.id === sMob)) { sMob = mobs.length ? mobs[0].id : null; sMore = false; }
     const X = ratesFor(), i = mobs.findIndex(m => m.id === sMob), mob = mobs[i], rows = L && i >= 0 ? L.groups[i].rows.concat(X ? X.extra(sMob, caught) : []) : [];
     if (sItem && (sItem.mob !== sMob || !rows.some(r => r.id === sItem.id))) sItem = null;
@@ -4080,12 +4109,14 @@ function mount(root, deps) {
       // the id with a price (two ids can share a name), the one with the most shops
       const S = HV.sheet, rows = S ? h.ids.map(id => S.items[id]).filter(Boolean).sort((x, y) => y[1] - x[1]) : [], p = rows[0];
       const npc = Math.max(...h.ids.map(id => +lootIdx.items[id][2] || 0)), when = S && S.at ? new Date(S.at).toTimeString().slice(0, 5) : '';
+      // gear has no one price on the sheet: its shops go by its stats, a click away (as native view)
+      const gear = h.ids.every(id => id < 2000000);
       const credit = el('span', {}, 'Prices from ', outLink('https://henefm.com', {}, 'HeneFM'), when ? ', ' + when : '');
-      if (line) b.replaceChildren(pic(), el('b', {}, h.name), ...(p ? [el('span', { class: 'n' }, mesos(p[0])), p[2] ? el('i', {}, 'cheapest ' + mesos(p[2])) : null] : [el('i', {}, !S ? (HV.asking ? 'getting prices' : 'no prices right now') : 'no shops have it')]));
+      if (line) b.replaceChildren(pic(), el('b', {}, h.name), ...(p ? [el('span', { class: 'n' }, mesos(p[0])), p[2] ? el('i', {}, 'cheapest ' + mesos(p[2])) : null] : [el('i', {}, gear ? 'by its stats' : !S ? (HV.asking ? 'getting prices' : 'no prices right now') : 'no shops have it')]));
       else b.replaceChildren(el('div', { class: 'g-hovt' }, pic(), el('b', {}, h.name)),
         ...(p ? [el('div', { class: 'g-hovn' }, el('div', { class: 'g-hovb' }, mesos(p[0]), el('small', {}, 'usual price')),
           el('dl', {}, el('dt', {}, 'Cheapest'), el('dd', {}, p[2] ? mesos(p[2]) : '·'), el('dt', {}, 'Shops'), el('dd', {}, fmt(p[1])), el('dt', {}, 'NPC'), el('dd', {}, fmt(npc))))]
-          : [el('p', { class: 'g-hovs' }, (!S ? (HV.asking ? 'Getting prices from HeneFM.' : "HeneFM's prices aren't loading right now.") : 'No shops have it right now.') + ' NPC ', el('span', { class: 'n' }, fmt(npc)))]),
+          : [el('p', { class: 'g-hovs' }, (gear ? 'Gear goes by its stats.' : !S ? (HV.asking ? 'Getting prices from HeneFM.' : "HeneFM's prices aren't loading right now.") : 'No shops have it right now.') + ' NPC ', el('span', { class: 'n' }, fmt(npc)))]),
         el('div', { class: 'g-hovf' }, credit, el('span', {}, 'Click for the shops')));
     }
     b.style.top = line ? '' : Math.round(SP.secRow.getBoundingClientRect().top - strip.getBoundingClientRect().top) + 'px';
@@ -4467,5 +4498,5 @@ function mount(root, deps) {
   return reporter;
 }
 
-window.Grind = { mount, nextTab, perFmt, perLine, runRow, railIcon, RAIL_ICONS, pixelSvg, arrowed, fmtK, clock, health, whereNow, askNext, foundNext, pickupWords, potionTile, potionTiles, expPick, killsPerMin, fmtKills, shroomLine, elapsedSecs, lifetime, lootItem, eatLines, clockLine, swapSeen, readPace };
+window.Grind = { mount, classOfJob, nextTab, perFmt, perLine, runRow, railIcon, RAIL_ICONS, pixelSvg, arrowed, fmtK, clock, health, whereNow, askNext, foundNext, pickupWords, potionTile, potionTiles, expPick, killsPerMin, fmtKills, shroomLine, elapsedSecs, lifetime, lootItem, eatLines, clockLine, swapSeen, readPace };
 })();

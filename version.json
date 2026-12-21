@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-21f",
-  "note": "Firefox players are told to share the whole screen",
+  "version": "2026-12-21i",
+  "note": "Hover gear for a price note, and a lemon that fills toward your best run",
   "past": [
+    {
+      "version": "2026-12-21f",
+      "note": "Firefox players are told to share the whole screen"
+    },
     {
       "version": "2026-12-21e",
       "note": "Sharing a window in Firefox now reads it again"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-20i",
       "note": "Download for Windows now gets Overlay 2.0"
-    },
-    {
-      "version": "2026-12-20h",
-      "note": "Your Path shows which tab you picked more clearly"
     }
   ]
 }

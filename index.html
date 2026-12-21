@@ -2006,15 +2006,17 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip[data-layout="tile"][data-open="0"]:not([data-pqtop="bonus"]) .g-el { flex-grow: .5; } .g-strip[data-layout="tile"][data-open="1"][data-wide="0"]:not([data-pqtop="bonus"]) .g-el { flex-grow: .78; } .g-strip[data-layout="tile"] .g-el:has(> .g-flip:not([hidden])) { flex-grow: 1.6; }
 /* the bag's tab lights take the map line's place, in the words' font (the mono is for clocks and the map line) */
 .g-strip[data-layout="tile"] .g-el > .g-flip { justify-content: flex-end; gap: .8em; font-family: var(--font-body); }
-/* EXP an hour's visual (Ticks, grind.js drawDial): beside the number and the time to the next level, in a run only. The marks ease to a new
-   number and rest otherwise */
+/* EXP an hour's visual (the lemon, grind.js drawDial): beside the number and the time to the next level, in a run only. A segment eases
+   on and rests otherwise */
 .g-dial { display: none; }
-.g-dial path { stroke: var(--num-big); stroke-width: 3.5; stroke-linecap: round; transition: opacity .6s; } .g-dial .mid { stroke: var(--ink); }
-.g-strip[data-layout="tile"]:not([data-ended="1"], [data-pqtop="1"], [data-pqtop="bonus"]) .g-dial { display: grid; justify-items: center; position: absolute; right: 1em; top: .7em; width: 5.25em; }
+.g-dial .rind { fill: none; stroke: var(--num-big); stroke-width: 3; }
+.g-dial path { fill: var(--hair); stroke: none; transition: fill .6s; } .g-dial path.on { fill: var(--num-big); }
+.g-strip[data-layout="tile"]:not([data-ended="1"], [data-pqtop="1"], [data-pqtop="bonus"]) .g-dial { display: grid; justify-items: center; position: absolute; right: 1em; top: .7em; width: 4.5em; }
 .g-strip[data-layout="tile"]:not([data-ended="1"], [data-pqtop="1"], [data-pqtop="bonus"]) .g-k-exp { padding-right: 6.75em; }
 .g-dial svg { display: block; width: 100%; }
-.g-dial b { position: absolute; top: 1.75em; font: 600 1.0625em/1.2 var(--font-num); font-variant-numeric: tabular-nums; color: var(--ink); }
-.g-dial small { margin-top: -.15em; font: 400 .75em/1.3 var(--font-body); color: var(--muted); white-space: nowrap; }
+.g-dialu { display: flex; flex-direction: column; align-items: center; margin-top: .15em; white-space: nowrap; }
+.g-dial b { font: 600 .75em/1.3 var(--font-num); font-variant-numeric: tabular-nums; color: var(--ink); }
+.g-dial small { font: 400 .75em/1.3 var(--font-body); color: var(--muted); }
 /* the EXP line beside the big number, in the bonus stage only: gold, a dot on now; the hover says what it is */
 .g-spark { display: none; }
 .g-strip[data-layout="tile"][data-pqtop="bonus"] .g-spark:not([hidden]) { display: block; position: absolute; right: 1em; top: 2.1em; width: 6.25em; height: 2.75em; }
@@ -2515,7 +2517,7 @@ body.g-pip .g-strip[data-layout="tile"][data-open="0"]:has(.g-l3:not([hidden])) 
 .g-strip[data-layout="bar"]:has(.g-l3:not([hidden])) :is(.g-k-lv, .g-k-profit) { display: none !important; }   /* (Flip your bag keeps its tab lights beside it) */
 .g-strip[data-layout="bar"]:has(.g-l3.ask:not([hidden])) .g-tiles { display: none; }   /* the mesos question is the long one: the potions step aside for it too, so the site's pop-out (no resize without a press) keeps its font */
 /* the ticks small without their words, and in a party its number and a small graph, the rest in the hover */
-.g-strip[data-layout="bar"]:not([data-ended="1"]) .g-dial { order: -2; display: block; align-self: center; width: 2.125em; } .g-strip[data-layout="bar"] .g-dial :is(b, small) { display: none; }
+.g-strip[data-layout="bar"]:not([data-ended="1"]) .g-dial { order: -2; display: block; align-self: center; width: 2.125em; } .g-strip[data-layout="bar"] .g-dial .g-dialu { display: none; }
 .g-strip[data-layout="bar"][data-party="1"]:not([data-ended="1"]) .g-pty { order: 6; display: flex; align-items: center; gap: .6em; padding-left: .875em; border-left: var(--u) solid var(--g-line); }
 .g-strip[data-layout="bar"] .g-ptyh { display: block; margin: 0; contain: none; } .g-strip[data-layout="bar"] .g-ptyh .g-ptyn { font-size: 1.125em; }
 .g-strip[data-layout="bar"] :is(.g-ptyh > b:first-child, .g-pty .g-ptyy, .g-ptyg > span) { display: none; }
@@ -4024,7 +4026,7 @@ const CONFIG = {
   heneFirst: true,
   discordInvite: 'https://discord.gg/nUc4QferBr',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-21h',
+  version: '2026-12-21i',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -5211,6 +5213,13 @@ function rankPanel(openHome) {
     // the app's panel can't open a window of its own: the page asks for the link, and the app hands it to the browser
     by: c ? () => el('small', { class: 'g-me-by' }, c.url ? el('a', { href: c.url, target: '_blank', rel: 'noopener', onclick: e => { if (APP) { e.preventDefault(); window.open(c.url, '_blank'); } } }, 'From ClassicRank') : 'From ClassicRank') : null };
 }
+// Grind's For you class: the first card's job while that character is the one seen on screen (nothing seen yet, or a name not tied to it,
+// says nothing about who is played, so the pick stays free). '' when it can't tell
+function rankJob() {
+  if (rankHas !== 'ready') return '';
+  const n = rankNames[0], r = n && rankKept()['c:' + n.toLowerCase()], w = rankSeen;
+  return r && r.c && w && (w.who || inkWho(w)) === n ? r.c.job : '';
+}
 function rankPanelCard(n, r, c, top, openHome) {
   return () => {
     if (!n) return el('button', { type: 'button', class: 'g-smore g-me-add', onclick: openHome }, 'Add your character');
@@ -5557,7 +5566,7 @@ function loadGrind() {
       signOut: () => api.signOut().catch(() => {}).then(() => setSession(null)), app: APP,
       // the flag on the pop out: the small report form, its pictures taken now
       report: (close, done) => loadFlag().then(() => window.Flag.quick({ api, el, config: CONFIG, view: 'grind', reporter: reporters.grind, game: window.Reader && window.Reader.grab ? window.Reader.grab() : null, gameAt: null, session: state.session, onDone: sent => { done(sent); close(); } })), appDownload: CONFIG.appDownload,
-      claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl, fmUrl: CONFIG.fmUrl, board: askBoard, character: rankPanel, playing: rankPlaying, crates: () => loadBoxes(),
+      claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl, fmUrl: CONFIG.fmUrl, board: askBoard, character: rankPanel, playing: rankPlaying, job: rankJob, crates: () => loadBoxes(),
       // recipes: the panel's Recipes section (recipes.js panel) over the data the Recipes tab loads
       recipes: box => loadRecipes().then(() => { if (box.dataset.on) return; if (!recipesData) { box.innerHTML = '<p class="g-snote">Recipes didn\'t load. Pick Recipes again to try once more.</p>'; return; } box.dataset.on = '1'; window.Recipes.panel(box, { data: recipesData, app: !!APP }); }),
       // path: the panel's Path section (builds.js panel), the Your Path page's own guide; Read stats there is its Read from game

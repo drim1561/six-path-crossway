@@ -1431,9 +1431,9 @@ function loadLoot(sheet, index) {
   // for readTip: an item's picture by its cell, as something drawImage takes
   const byCell = new Map([...sets.Equip, ...sets.Use, ...sets.Etc].map(t => [t.cell, t])), pics = new Map();
   const pic = k => { if (!pics.has(k)) { const t = byCell.get(k), g = ctx2d(t.w, t.h); g.putImageData(new ImageData(t.d, t.w, t.h), 0, 0); pics.set(k, g.canvas); } return pics.get(k); };
-  // for readHoverTip: every Use or Etc id that shares a picture, by its cell
+  // for readHoverTip: every Equip, Use or Etc id that shares a picture, by its cell
   const idsBy = new Map();
-  for (const [id, [tab, , , k]] of Object.entries(index.items)) if (tab === 'Use' || tab === 'Etc') idsBy.set(k, (idsBy.get(k) || []).concat(+id));
+  for (const [id, [tab, , , k]] of Object.entries(index.items)) if (sets[tab]) idsBy.set(k, (idsBy.get(k) || []).concat(+id));
   loot = { sets, byCell, pic, cellOf: id => (index.items[id] || [])[3], idsBy, nameOf: id => (index.items[id] || [])[1], tabOf: id => (index.items[id] || [])[0] };
   bagCache = { key: '', slots: {} };
 }
@@ -2295,6 +2295,12 @@ const blueDot = (r, g, b) => b > 200 && g > 140 && r < 170 && b - r > 70;
 let lastHover = null;
 // the dot, on the line over the square or up to three lines higher (Account-bound, Usable until and such come between):
 // which line it is on (0 the one over the square), or -1
+// The tooltip's own navy just left of a square: its share of the strip there. A window's slot has the window's light grey there
+function navyLeft(src, q, s) {
+  const d = region(src, q.x - 6 * s, q.y, 4 * s, TIP.sq * s).data;
+  let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k + 2] - d[k] > 25 && d[k + 2] < 200 && d[k] < 140 && d[k + 1] < 140) n++;
+  return n / (d.length / 4);
+}
 function hoverDot(src, q, s) {
   for (let i = 0; i < 4; i++) {
     const d = region(src, q.x + (HOVER.dotX - 5) * s, q.y + (HOVER.dotY - i * TIP.line - 5) * s, 10 * s, 10 * s);
@@ -2413,13 +2419,16 @@ function hoverTitle(src, q, s, ids) {
 function readHoverTip(src, o) {
   if (!loot) return { ok: false, reason: 'no pictures' };
   const bag = o && o.bag, wins = [];
-  if (bag && bag.ok && (bag.tab === 'Use' || bag.tab === 'Etc')) {
+  if (bag && bag.ok && loot.sets[bag.tab]) {
     const win = windowOf(bag.box), g0 = slotRect(win, 0, 0), g1 = slotRect(win, SLOT.rows - 1, SLOT.cols - 1);
-    wins.push({ rect: { x: g0.x, y: g0.y, w: g1.x + g1.w - g0.x, h: g1.y + g1.h - g0.y }, s: win.s, tabs: [bag.tab] });
+    // shortcut: on Equip it also looks 200 base px left of the bag, where the Equipment window's tooltips fall when it sits beside
+    // the bag as the game opens it; an Equipment window moved elsewhere wants a reader that finds it (as native hover.rs)
+    const left = bag.tab === 'Equip' ? 200 * win.s : 0;
+    wins.push({ rect: { x: g0.x - left, y: g0.y, w: g1.x + g1.w - g0.x + left, h: g1.y + g1.h - g0.y }, s: win.s, tabs: [bag.tab] });
   }
   if (lastShop) {
     const at = lastShop, k = region(src, at.x0 + (SHOP.lx + 20) * at.s, at.y0 + SHOP.ly * at.s, 6, Math.max(2, 2 * at.s));
-    if (isRed(k.data, 0) || isRed(k.data, (k.w * k.h - 1) * 4)) wins.push({ rect: { x: at.x0, y: at.y0 + SHOP.ly * at.s, w: 465 * at.s, h: (379 - SHOP.ly) * at.s }, s: at.s, tabs: ['Use', 'Etc'] });
+    if (isRed(k.data, 0) || isRed(k.data, (k.w * k.h - 1) * 4)) wins.push({ rect: { x: at.x0, y: at.y0 + SHOP.ly * at.s, w: 465 * at.s, h: (379 - SHOP.ly) * at.s }, s: at.s, tabs: ['Equip', 'Use', 'Etc'] });
   }
   if (o && o.win) wins.push(o.win);
   if (!wins.length) return { ok: false, reason: 'no bag or shop' };
@@ -2449,12 +2458,15 @@ function readHoverTip(src, o) {
       for (const q of tipSquares(img, ws, hoverLight)) if ((q.line = hoverDot(src, q, ws)) >= 0 && !sqs.some(o => Math.abs(o.x - q.x) < 8 && Math.abs(o.y - q.y) < 8)) { sqs.push(q); s = ws; }
     }
   }
-  if (sqs.length !== 1) return { ok: false, reason: sqs.length ? 'two tooltips' : 'no tooltip' };
+  // gear shows what you wear beside the hovered one: the hovered one comes first, on the left (Rimmah, 2026-12-21). A square cut by
+  // the edge of where it was looked at, or with no navy left of it, is a slot's grey (the Equipment window's, which shows the item
+  // worn there). As native hover.rs
+  const whole = sqs.filter(q => !q.cut && navyLeft(src, q, s) >= 0.5).sort((a, b) => a.x - b.x)[0];
+  if (!whole) return sqs.some(q => q.cut) ? { ok: false, reason: 'cut off', at: { x: sqs[0].x, y: sqs[0].y } } : { ok: false, reason: 'no tooltip' };
   // one stretch for the pictures while the window stays (a stretch measured off each square changed by a pixel's worth from
   // look to look and stretched all 900 pictures again each time)
   s = Math.round(s * 50) / 50;
-  const q = sqs[0], at = { x: q.x, y: q.y }, sq = Math.round(TIP.sq * s);
-  if (q.cut) return { ok: false, reason: 'cut off', at };
+  const q = whole, at = { x: q.x, y: q.y }, sq = Math.round(TIP.sq * s);
   const img = region(src, q.x - 4, q.y - 4, sq + 8, sq + 8); img.s = s;
   // the same square and title as the last look (every 8th pixel of them): the same answer. The title counts too: two
   // scrolls of one picture in the same slot (the bag scrolled) differ only there
@@ -2463,16 +2475,21 @@ function readHoverTip(src, o) {
   for (const px of [img.data, line.data]) { let h = 0; for (let i = 0; i < px.length; i += 32) h = (h * 31 + px[i] + px[i + 1] * 3 + px[i + 2] * 7) | 0; key += ',' + h; }
   if (lastHover && lastHover.key === key) return Object.assign({}, lastHover.r, { same: true });
   const done = r => { lastHover = { key, r }; return r; };
-  const cells = [...new Set(wins.flatMap(w => w.tabs).flatMap(t => loot.sets[t].map(x => x.cell)))].filter(c => loot.idsBy.has(c));
+  const cellsOf = tabs => [...new Set(tabs.flatMap(t => loot.sets[t].map(x => x.cell)))].filter(c => loot.idsBy.has(c));
   const pic = c => ringPic({ id: 'tip' + c, img: loot.pic(c) }, s);
   // the game draws the picture about in the square's middle across, its foot about 4 base px over the square's (measured
   // on the recording: 2 to 4 px either way), so only spots near there are looked at
   const near = t => { const cx = Math.round((sq - t.w) / 2), by = Math.round(sq * 0.956) - t.h, m = Math.round(5 * s); return { x0: cx - m, x1: cx + m, y0: Math.max(-m, by - m), y1: Math.max(by, 0) + m }; };
   // a quick look at every picture, then a full one at the dozen nearest
-  const scores = cells.map(c => { const t = pic(c); return { c, e: ringOn(img, q, t, null, 12, near(t)) }; }).sort((a, b) => a.e - b.e).slice(0, 12)
+  const rank = cells => cells.map(c => { const t = pic(c); return { c, e: ringOn(img, q, t, null, 12, near(t)) }; }).sort((a, b) => a.e - b.e).slice(0, 12)
     .map(x => { const t = pic(x.c); return { c: x.c, e: ringOn(img, q, t, null, 0, near(t)) }; }).sort((a, b) => a.e - b.e);
+  const sure = sc => sc[0] && sc[0].e <= TIP_SURE && !((sc[1] ? sc[1].e : Infinity) < sc[0].e * TIP_LEAD);
+  // Use and Etc first (556 pictures); the 1,231 gear pictures only when they aren't sure, so a shop's potion costs what it did
+  const tabs = [...new Set(wins.flatMap(w => w.tabs))], small = tabs.filter(t => t !== 'Equip');
+  let scores = small.length ? rank(cellsOf(small)) : [];
+  if (!sure(scores) && tabs.includes('Equip')) scores = rank(cellsOf(tabs));
   const top = scores[0], e2 = scores[1] ? scores[1].e : Infinity;
-  if (!top || top.e > TIP_SURE || e2 < top.e * TIP_LEAD) return done({ ok: false, reason: 'no item', at, e: top && +top.e.toFixed(1), next: +e2.toFixed(1) });
+  if (!sure(scores)) return done({ ok: false, reason: 'no item', at, e: top && +top.e.toFixed(1), next: +e2.toFixed(1) });
   const ids = loot.idsBy.get(top.c), tab = loot.tabOf(ids[0]);
   const r = { ok: true, ids, tab, stats: {}, cell: top.c, e: +top.e.toFixed(1), next: +e2.toFixed(1), at, line: q.line, s };
   // look-alikes (scrolls above all): the title picks one name among theirs, or the answer stays all of them, unsure
