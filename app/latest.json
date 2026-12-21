@@ -1,15 +1,15 @@
 {
-  "version": "1.0.9",
-  "notes": "Hands your runs and settings over to the new Six Path Overlay 2.0",
-  "pub_date": "2026-12-21T00:34:03.913Z",
+  "version": "2.0.0",
+  "notes": "Six Path Overlay 2.0: rebuilt from the ground up, much lighter, with the lemon wheel and hover prices",
+  "pub_date": "2026-12-21T01:08:30.564Z",
   "platforms": {
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWU4wSHFoWkVCL2Zhd1phdXU3VnBZVE5Bak01bFpMOW5YbzhIZmxWMkVUMmgxb2FhVTlKaDhpcEE2ZFJDVU55N2tjSG9acmVyZ3hKeFNwSUpNYmZEOFEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODEzMjQzCWZpbGU6U2l4UGF0aE92ZXJsYXlfMS4wLjlfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC45CnhESjM4bzdrWnJwek9DZCtIaTdwS3FuRVUwZkEvTFI3ZnNzK1VzbjFmYTBuUW1ZcERVZ3AzUWdEVXUzUTd0ei9PWE8yTHpUSnZ4aWd4Ymt0K2FvQkN3PT0K",
-      "url": "https://sixpathcrossway.pages.dev/app/SixPathOverlay_1.0.9_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUduSWtySnljZ2hEN1JIK1B2bjh0V2dBMmNZSGNFd1pTWlFiZkJRZWpOQ05JMHJydUEyWWgxa3E0YlNIRTZtajVrczBmUTBKKzZSMmNKalpzRzZjZWdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODE1MzA3CWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMC4wCnUyWHlNSlJ5UjZPMVJFK2lkcTVRcTlQTEE5V2JSeHl0WE5OMmFxSUJqWVhQNklkSk9uMnNTbjNVUSswT2dNTXIyWVRMQVlrOGNYNlloaVpteHRmMkFBPT0K",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.0/SixPathOverlay_2.0.0_x64-setup.exe"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWU4wSHFoWkVCL2Zhd1phdXU3VnBZVE5Bak01bFpMOW5YbzhIZmxWMkVUMmgxb2FhVTlKaDhpcEE2ZFJDVU55N2tjSG9acmVyZ3hKeFNwSUpNYmZEOFEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODEzMjQzCWZpbGU6U2l4UGF0aE92ZXJsYXlfMS4wLjlfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC45CnhESjM4bzdrWnJwek9DZCtIaTdwS3FuRVUwZkEvTFI3ZnNzK1VzbjFmYTBuUW1ZcERVZ3AzUWdEVXUzUTd0ei9PWE8yTHpUSnZ4aWd4Ymt0K2FvQkN3PT0K",
-      "url": "https://sixpathcrossway.pages.dev/app/SixPathOverlay_1.0.9_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUduSWtySnljZ2hEN1JIK1B2bjh0V2dBMmNZSGNFd1pTWlFiZkJRZWpOQ05JMHJydUEyWWgxa3E0YlNIRTZtajVrczBmUTBKKzZSMmNKalpzRzZjZWdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODE1MzA3CWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMC4wCnUyWHlNSlJ5UjZPMVJFK2lkcTVRcTlQTEE5V2JSeHl0WE5OMmFxSUJqWVhQNklkSk9uMnNTbjNVUSswT2dNTXIyWVRMQVlrOGNYNlloaVpteHRmMkFBPT0K",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.0/SixPathOverlay_2.0.0_x64-setup.exe"
     }
   }
 }
