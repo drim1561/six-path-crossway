@@ -1,0 +1,15 @@
+{
+  "version": "2.0.4",
+  "notes": "A restart button beside the power button: it turns lime and says Restart to update once an update is downloaded. After an update, Home shows what changed until you close it.",
+  "pub_date": "2026-12-21T06:19:10.869Z",
+  "platforms": {
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUFrMmxtcDVrYmhaQldlTWl3L1lCME9yTEhVL0JucmJZRlBuMVN2elprbTFOZ2RERUNxQ0RJd0l5NkRCM0MwVGkxRUxNd3J2STZ4U1dUMG9VWVkxZndnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODMzOTQ3CWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMC40CnJhUmkvTkswWCtoRjZjcldMVHA2S09JcHRSQWt2RGZmZExScFh6ZzdQaVI3UStubmFRV1ozOElDTUxaUVhydVpWTGI0VUpaRmFHVmdGbXRYNU1zQkRRPT0K",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.4/SixPathOverlay_2.0.4_x64-setup.exe"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUFrMmxtcDVrYmhaQldlTWl3L1lCME9yTEhVL0JucmJZRlBuMVN2elprbTFOZ2RERUNxQ0RJd0l5NkRCM0MwVGkxRUxNd3J2STZ4U1dUMG9VWVkxZndnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODMzOTQ3CWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMC40CnJhUmkvTkswWCtoRjZjcldMVHA2S09JcHRSQWt2RGZmZExScFh6ZzdQaVI3UStubmFRV1ozOElDTUxaUVhydVpWTGI0VUpaRmFHVmdGbXRYNU1zQkRRPT0K",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.4/SixPathOverlay_2.0.4_x64-setup.exe"
+    }
+  }
+}
