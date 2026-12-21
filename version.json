@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-20f",
-  "note": "A new front page that shows the Overlay, and the guide moved to its own link",
+  "version": "2026-12-20g",
+  "note": "Six Path Overlay 2.0 is out, the site wears its new look, and hovering an item in the pop-out shows its price",
   "past": [
+    {
+      "version": "2026-12-20f",
+      "note": "A new front page that shows the Overlay, and the guide moved to its own link"
+    },
     {
       "version": "2026-12-20e",
       "note": "Top eaters shows your character name now, and Hide my name takes it off"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-18l",
       "note": "Prices: star an item to keep it in a Favorites table, and see its sold days"
-    },
-    {
-      "version": "2026-12-18k",
-      "note": "Gear drops count at what an NPC pays"
     }
   ]
 }

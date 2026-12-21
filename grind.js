@@ -187,11 +187,25 @@ function health(f) {
   // the bag is open (f.loot.bagOpen, until Bag counted has been said): the light says so and shows the tab lights. A flip takes longer
   // than 45 s without a kill, so it wins over Idle
   return end(!lead && f.meso.unclear && !(L.on && !L.started) ? unclear : L.on && L.bagOpen ? bag
-    : f.killed && f.idle ? say('idle', 'Idle', 'No kills for a bit, so EXP an hour is waiting. It picks up at your next kill')
+    // f.where (whereNow): where the player is while not fighting, in Idle's place. The shop window shows at once, the rest once idle
+    : f.where === 'shop' ? say('idle', 'At the shop', 'At the shop. EXP an hour is waiting and picks up at your next kill')
+    : f.killed && f.idle ? say('idle', WHERE[f.where] ? WHERE[f.where][0] : 'Idle', (WHERE[f.where] ? WHERE[f.where][1] : 'No kills for a bit, so') + ' EXP an hour is waiting. It picks up at your next kill')
     // f.timing (not GrindSession.settled): kills are counting, but EXP an hour is not accurate yet. Green, with its words up
     : f.killed && f.timing ? say('ok', 'Timing your EXP', 'Reading everything. EXP an hour is still settling, give it a couple of minutes of kills', { timing: true })
     // green: everything is read. f.killed: the session has gained EXP
     : say('ok', f.killed ? 'Grinding' : 'Ready to grind', 'Reading everything'), true);
+}
+const WHERE = { repot: ['Repotted', 'Potions restocked, so'], town: ['In town', 'Looks like you are in town, so'], way: ['On the way', 'You left your map, so'] };
+// Where the player is while not fighting, from what is already read (no new reading): the shop window is open, potions went up
+// and no kill since (the town trip is open), the minimap shows no hunting map (noMap), or it shows another map than the last kill's.
+// shortcut: no map on show is a guess at a town (a closed minimap says it too) and the Free Market has no state, towns need minimap pictures to be told apart
+function whereNow(s, noMap, here) {
+  if (!s) return null;
+  if (s.shop && s.shop.open) return 'shop';
+  if (s.town && s.town.open != null) return 'repot';
+  if (noMap) return 'town';
+  let last = null; for (let i = s.minutes.length - 1; i >= 0 && last == null; i--) if (s.minutes[i].exp > 0 && s.minutes[i].map != null) last = s.minutes[i].map;
+  return here != null && last != null && +here !== +last ? 'way' : null;
 }
 // which ask is up, from one look to the next (q: the last answer, null at first; h: health's; notNow: the kind just put off).
 // since: when each one began, up: the one to show (the first that has held for ASK_HOLD), done: the one up was just seen to, said for
@@ -920,6 +934,7 @@ function mount(root, deps) {
   function toggleOpen() {
     popOpenNow = !popOpenNow; seeParty(true);
     syncOpen();
+    if (HV.shown) drawHover();   // a card on the panel or a line over it
     overlay.fit();
     if (popOpenNow && secPick === 'home') homeAsk();
     if (layout === 'bar' || strip.dataset.sec === 'pq' || endView()) render();   // the top changes with it (pqTop, endShown, the line's Level in)
@@ -1189,6 +1204,8 @@ function mount(root, deps) {
   // the reader learns them the first time the switch is on
   function loadLoot() {
     if (lootLoad) return lootLoad;
+    // the hover price's letters for look-alike titles (screen.js readHoverTip): without them a look-alike stays unsure
+    fetch('data/hover-title.json').then(r => r.json()).then(t => MS().loadHoverTitle(t)).catch(() => {});
     lootLoad = loadSheet().then(() => { MS().loadLoot(lootImg, lootIdx); lootReady = true; render(); },
       () => { lootLoad = null; setStatus("Couldn't load the item pictures for Count my loot. Turn it off and on to try again."); });
     return lootLoad;
@@ -2111,9 +2128,10 @@ function mount(root, deps) {
   // Count my loot's bag, a page at a time while the inventory is open (closing it ends the flip), and the shop's meso box
   // in both modes. quick: only where the shop already is
   function readLoot(src, S, quick) {
+    let bag = null;
     if (session && lootOn && lootReady) {
       if (st.mesoOpen) {
-        const bag = S.readBag(src);
+        bag = S.readBag(src);
         if (bag.ok) {
           // a slot it can't read (the cursor over it, a tooltip) holds its row back; an item it can't name (an event or cash
           // item) still counts as there, worth 0, so the tab can finish
@@ -2133,6 +2151,9 @@ function mount(root, deps) {
         else if (st.shopOpen && sr.reason === 'no shop') { st.shopOpen = false; GS().add(session, { t: Date.now(), shopOpen: false }); }
       }
     }
+    // the hover price: a tooltip over the bag's Use or Etc tab or the shop's lists (spec 2026-12-20-hover-price), Count my loot on
+    if (session && lootOn && lootReady && ((bag && bag.ok) || st.shopOpen)) hoverSaw(S.readHoverTip(src, { bag }), Date.now());
+    else if (HV.shown) hoverSaw({ ok: false, reason: 'no bag or shop' }, Date.now());
   }
   function saveFrame(src, info) {
     const c = document.createElement('canvas'); c.width = info.w; c.height = info.h; c.getContext('2d').drawImage(src, 0, 0);
@@ -2564,7 +2585,7 @@ function mount(root, deps) {
     const bagNow = opening && !(opening.countedT != null && Date.now() - opening.countedT >= BAG_COUNTED_MS) ? opening : null;
     const pq = pqHere() || pqTop() ? pqDoing() : null;
     const h = lastHealth = health({ t: Date.now(), pq, app: !!app, waiting: !!st.waiting, sharing: st.sharing, stopped: !!st.stopped, hasSession: going(), noGame: !st.reads && (st.noLine || 0) >= NO_GAME_TICKS, exp: st.h.exp, level: st.h.level, levelNow: st.level,
-      size: st.h.size, counts: st.h.counts, potNone: st.potNone, potCount: st.potCount, slotsHidden: !!st.slotsHidden, killed: !!s && (s.gainExp > 0 || s.gainPct > 0), idle: !!s && GS().idleNow(s), timing: !!s && !GS().settled(s), cut: !!(s && s.cut && s.cut.n >= 3) || !!(held && held.cut >= 3), jump: s && s.meso && s.meso.jump && !linesLead() && !pq ? s.meso.jump : null,
+      size: st.h.size, counts: st.h.counts, potNone: st.potNone, potCount: st.potCount, slotsHidden: !!st.slotsHidden, killed: !!s && (s.gainExp > 0 || s.gainPct > 0), idle: !!s && GS().idleNow(s), where: pq ? null : whereNow(s, !!st.mapsReady && st.mapOk === false, st.mapOk ? st.mapHere : null), timing: !!s && !GS().settled(s), cut: !!(s && s.cut && s.cut.n >= 3) || !!(held && held.cut >= 3), jump: s && s.meso && s.meso.jump && !linesLead() && !pq ? s.meso.jump : null,
       meso: { at: s && s.meso && s.meso.last ? s.meso.last.t : null, unclear: !!(st.mesoOpen && st.mesoUnclear && !st.mesoGot) },
       loot: { on: lootOn, pictures: lootReady, started: !!(s && s.bag && s.bag.startT), lead: linesLead(), quiet: GS().linesQuiet(s), bagOpen: !!bagNow } });
     // the pill over the buttons goes by what the core numbers need (mesos only ever ask)
@@ -3513,6 +3534,7 @@ function mount(root, deps) {
 
   function showMap() {
     mapMobs = mobsOf(mapId).sort((a, b) => b.count - a.count);   // the card draws a column for each
+    if (mapMobs.length) store.set('grind.groundMobs', mapMobs.slice(0, 3).map(m => m.id).join(','));   // the native look's ground walks these on the other tabs
     const a = avgExp(mapId);
     mapNote.textContent = a ? 'From the game\'s own data. Kills a minute is your EXP a minute ÷ ' + Math.round(a) + ', the average EXP a kill here. In a party it counts your own kills, from the EXP lines.' : '';
   }
@@ -3955,6 +3977,66 @@ function mount(root, deps) {
     };
     if (wait) PR.t = setTimeout(go, wait); else go();
   }
+  /* ----- the hover price (spec 2026-12-20-hover-price): hover a Use or Etc item and a card over the open tab says its HeneFM price ----- */
+  // seen: what the last look said (a key) and the answer; shown: the answer on the card; last: when a look last said it; sheet: HeneFM's prices
+  // for every Use and Etc item with a picture { at, items: { id: [usual, sellers, cheapest] } }, asked once an hour (got) on the first hover
+  const HV = { seen: null, shown: null, last: 0, sheet: null, got: 0, tried: -Infinity, asking: false, t: null };
+  const HOVER_KEEP = 6000, SHEET_AGE = 3600000;
+  HV.box = el('div', { class: 'g-hov', role: 'status', hidden: '' });
+  HV.box.addEventListener('click', e => { if (e.target.closest('a') || !HV.shown || !HV.shown.name) return; if (!popOpenNow) toggleOpen(); seeShops(HV.shown.name); });
+  strip.appendChild(HV.box);
+  // what a look says: one item (a name and its ids), look-alikes, or nothing. The title's pick among look-alikes counts as one item
+  function hoverOf(r) {
+    if (!r || !r.ok) return null;
+    const ids = r.title && r.title.name ? r.title.ids : r.ids, names = [...new Set(ids.map(id => lootIdx.items[id][1].trim()))];
+    return names.length === 1 ? { key: 'i' + ids.join(), name: names[0], ids, cell: r.cell } : { key: 'a' + r.cell, alike: names, cell: r.cell };
+  }
+  // a look's answer: the card shows once two looks in a row agree, stays while they do and HOVER_KEEP after, and the next agreed answer takes its place
+  function hoverSaw(r, now) {
+    const h = hoverOf(r), same = h && HV.seen && HV.seen.key === h.key;
+    HV.seen = h;
+    if (h && same) { HV.last = now; if (!HV.shown || HV.shown.key !== h.key) { HV.shown = h; hoverSheet(now); drawHover(); } }
+    else if (HV.shown && h && h.key === HV.shown.key) HV.last = now;
+    clearTimeout(HV.t);
+    if (HV.shown) HV.t = setTimeout(() => { HV.shown = null; drawHover(); }, Math.max(0, HV.last + HOVER_KEEP - now));
+  }
+  // HeneFM's sheet through /api/fm, for the ids it has pictures of (904, the limit is 1,000): once on the first hover and again when it's an hour
+  // old; one that didn't come is asked again a minute on at the soonest (the server gives the whole site one sheet a minute)
+  function hoverSheet(now) {
+    if (HV.asking || !deps.fmUrl || (HV.sheet && now - HV.got < SHEET_AGE) || now - HV.tried < 60000) return;
+    HV.tried = now;
+    const ids = Object.keys(lootIdx.items).filter(id => /^(Use|Etc)$/.test(lootIdx.items[id][0])).map(Number).slice(0, 1000);
+    HV.asking = true;
+    fetch(deps.fmUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids }) }).then(r => r.ok ? r.json() : null)
+      .then(j => { if (j && j.at) { HV.sheet = j; HV.got = Date.now(); } }, () => {}).then(() => { HV.asking = false; drawHover(); });
+  }
+  // the card: open, over the top of the tab with the picture, the name, the usual price big, then cheapest, shops and NPC, and HeneFM's credit.
+  // Closed or on the slim line: one line over the panel. Nothing marks a cheapest under the usual (HeneFM doesn't accept deal finding)
+  function drawHover() {
+    const h = HV.shown, b = HV.box;
+    if (!h) { b.hidden = true; b.replaceChildren(); return; }
+    const line = !popOpenNow || look() !== 'tile', src = cellPic(h.cell), pic = () => src ? el('img', { src, alt: '' }) : null;
+    b.className = 'g-hov' + (line ? ' line' : '') + (h.name ? ' go' : '');
+    b.title = h.name ? 'See the shops in Prices' : '';
+    if (h.alike) {
+      const what = h.alike.every(n => / Scroll/.test(n)) ? 'scrolls' : 'items';
+      b.replaceChildren(...(line ? [pic(), el('b', {}, 'One of ' + h.alike.length + ' look-alike ' + what)]
+        : [el('div', { class: 'g-hovt' }, pic(), el('b', {}, 'One of ' + h.alike.length + ' ' + what + ' that look the same')), el('p', { class: 'g-hovs' }, 'Hold the hover a moment.')]));
+    } else {
+      // the id with a price (two ids can share a name), the one with the most shops
+      const S = HV.sheet, rows = S ? h.ids.map(id => S.items[id]).filter(Boolean).sort((x, y) => y[1] - x[1]) : [], p = rows[0];
+      const npc = Math.max(...h.ids.map(id => +lootIdx.items[id][2] || 0)), when = S && S.at ? new Date(S.at).toTimeString().slice(0, 5) : '';
+      const credit = el('span', {}, 'Prices from ', outLink('https://henefm.com', {}, 'HeneFM'), when ? ', ' + when : '');
+      if (line) b.replaceChildren(pic(), el('b', {}, h.name), ...(p ? [el('span', { class: 'n' }, mesos(p[0])), p[2] ? el('i', {}, 'cheapest ' + mesos(p[2])) : null] : [el('i', {}, !S ? (HV.asking ? 'getting prices' : 'no prices right now') : 'no shops have it')]));
+      else b.replaceChildren(el('div', { class: 'g-hovt' }, pic(), el('b', {}, h.name)),
+        ...(p ? [el('div', { class: 'g-hovn' }, el('div', { class: 'g-hovb' }, mesos(p[0]), el('small', {}, 'usual price')),
+          el('dl', {}, el('dt', {}, 'Cheapest'), el('dd', {}, p[2] ? mesos(p[2]) : '·'), el('dt', {}, 'Shops'), el('dd', {}, fmt(p[1])), el('dt', {}, 'NPC'), el('dd', {}, fmt(npc))))]
+          : [el('p', { class: 'g-hovs' }, (!S ? (HV.asking ? 'Getting prices from HeneFM.' : "HeneFM's prices aren't loading right now.") : 'No shops have it right now.') + ' NPC ', el('span', { class: 'n' }, fmt(npc)))]),
+        el('div', { class: 'g-hovf' }, credit, el('span', {}, 'Click for the shops')));
+    }
+    b.style.top = line ? '' : Math.round(SP.secRow.getBoundingClientRect().top - strip.getBoundingClientRect().top) + 'px';
+    b.hidden = false;
+  }
   // the stats as words, the short ones of FM_STATS: ATT 8, 5 slots
   const statWord = (w, v) => /^[a-z]/.test(w) ? v + ' ' + w : w + ' ' + v;
   /* Favorites, the second sub tab: up to ten items with their stats, asked together (spec 2026-12-18-prices-favorites). HeneFM forbids finding underpriced
@@ -4271,6 +4353,8 @@ function mount(root, deps) {
   window.Grind.debug = { noteFrame, loadMaps, chat: takeChat, session: () => session, state: () => ({ reads: st.reads, ticks: st.ticks, line: st.line, m: st.m, level: st.level, slow: !!st.pickupSlow }),
     // the overlay, opened as Start opens it (the app's own test); resolves to whether it's open
     overlay: () => (overlay.win() ? Promise.resolve() : popOut()).then(() => !!overlay.win()), pop,
+    // the hover price: a readHoverTip answer as a look would give it, at now (ms); state() what the card holds
+    hover: { saw: (r, now) => { if (!lootIdx) return loadSheet().then(() => hoverSaw(r, now || Date.now())); hoverSaw(r, now || Date.now()); }, state: () => ({ shown: HV.shown, sheet: HV.sheet, got: HV.got }) },
     // By person's members as the readers would leave them: [{ ink: { w, h, a }, level, job }], me your index; hint: the quiet line up
     setByPerson,
     seeList: (inks, mine) => { if (mine) BP.myInk = mine; seeList(inks); return { me: BP.me, levels: BP.members.map(m => m.level) }; },
@@ -4329,5 +4413,5 @@ function mount(root, deps) {
   return reporter;
 }
 
-window.Grind = { mount, nextTab, perFmt, perLine, runRow, railIcon, RAIL_ICONS, pixelSvg, arrowed, fmtK, clock, health, askNext, foundNext, pickupWords, potionTile, potionTiles, expPick, killsPerMin, fmtKills, shroomLine, elapsedSecs, lifetime, lootItem, eatLines, clockLine, swapSeen };
+window.Grind = { mount, nextTab, perFmt, perLine, runRow, railIcon, RAIL_ICONS, pixelSvg, arrowed, fmtK, clock, health, whereNow, askNext, foundNext, pickupWords, potionTile, potionTiles, expPick, killsPerMin, fmtKills, shroomLine, elapsedSecs, lifetime, lootItem, eatLines, clockLine, swapSeen };
 })();

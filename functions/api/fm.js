@@ -6,7 +6,7 @@
 // whether it wants the 14 day line, and optionally the player's sign in token. The answer is { unknown, usual, common, cheapest, listed, sellers, full, sold, shops, found, past, line } or { error, slow }.
 // Or { favs: [{ id, min }] }, one to ten, for its Favorites table (2026-12-18-prices-favorites-design.md). The answer is { rows: [{ usual, common, cheapest, shops,
 // more, ago }] } in the order sent: null is a number that didn't come, 0 is really none, more is all 100 listings came so there can be more shops, ago is minutes.
-// Or { ids }, up to 1,000, for NX Crates (2026-12-18-henefm-prices-first-design.md): { at, items: { id: [usual, sellers] } } out of HeneFM's sheet of everything, kept an hour; an id
+// Or { ids }, up to 1,000, for NX Crates (2026-12-18-henefm-prices-first-design.md): { at, items: { id: [usual, sellers, cheapest] } } out of HeneFM's sheet of everything, kept an hour; an id
 // without a price is left out, and at is null when the sheet didn't come.
 import { allowed, cors, takeTurn, whoIs } from './report.js';
 
@@ -71,13 +71,14 @@ export async function handleFm(request, env, deps = {}) {
   const ip = from.includes(':') ? from.split('::')[0].split(':').concat('0', '0', '0', '0').slice(0, 4).join(':') : from;
   const over = async (who, name, cap) => (await takeTurn(env, limits, who, t, name, 0, cap, MIN)).over;
   if (ids) {
-    let sheet = await kept('sheet');
+    // sheet2 since the cheapest came as a third number (2026-12-20, the hover price card); box.js reads the first two
+    let sheet = await kept('sheet2');
     // HeneFM gives the whole app one sheet a minute. Without a turn the answer is empty and the page keeps Cozy's prices
     if (!sheet && !(await over('everyone', 'fmsheet', 1))) {
       const got = await ask('prices/sheet', 0);
       if (got && Array.isArray(got.items) && got.items.length) {
-        sheet = { at: t, items: Object.fromEntries(got.items.filter(x => x.usualPrice > 0).map(x => [x.itemId, [x.usualPrice, x.sellers || 0]])) };
-        await keep('sheet', sheet, 3600);
+        sheet = { at: t, items: Object.fromEntries(got.items.filter(x => x.usualPrice > 0).map(x => [x.itemId, [x.usualPrice, x.sellers || 0, x.cheapestPrice || null]])) };
+        await keep('sheet2', sheet, 3600);
       }
     }
     return answer(200, { at: sheet ? sheet.at : null, items: sheet ? Object.fromEntries(ids.filter(i => sheet.items[i]).map(i => [i, sheet.items[i]])) : {} }, origin);

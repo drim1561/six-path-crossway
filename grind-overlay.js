@@ -313,6 +313,7 @@ function create(o) {
     d.body.className = cls;
     for (const t of ['pointerdown', 'wheel', 'keydown', 'input']) d.addEventListener(t, hands, { capture: true, passive: true });
     d.documentElement.classList.toggle('december', document.documentElement.classList.contains('december'));   // the Christmas dress
+    d.documentElement.classList.toggle('nl', document.documentElement.classList.contains('nl'));   // the native look
     return d;
   }
   // the mouse is on the panel's window (at), or the keyboard is in it: focus it moved there itself, with the window in front

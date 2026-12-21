@@ -1,0 +1,1 @@
+import{_ as e,o,c as a,ag as s}from"./chunks/framework.Df0kCEc1.js";const g=JSON.parse('{"title":"Prices and HeneFM","description":"","frontmatter":{},"headers":[],"relativePath":"prices.md","filePath":"prices.md"}'),r={name:"prices.md"};function n(i,t,h,p,d,l){return o(),a("div",null,[...t[0]||(t[0]=[s("",11)])])}const m=e(r,[["render",n]]);export{g as __pageData,m as default};

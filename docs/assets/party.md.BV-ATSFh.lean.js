@@ -1,0 +1,1 @@
+import{_ as o,o as a,c as r,ag as e}from"./chunks/framework.Df0kCEc1.js";const u=JSON.parse('{"title":"Party","description":"","frontmatter":{},"headers":[],"relativePath":"party.md","filePath":"party.md"}'),s={name:"party.md"};function n(i,t,h,l,d,p){return a(),r("div",null,[...t[0]||(t[0]=[e("",8)])])}const g=o(s,[["render",n]]);export{u as __pageData,g as default};
