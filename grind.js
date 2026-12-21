@@ -31,11 +31,12 @@ const RESUME_MS = 30 * 60000, SAVE_MS = 60000, LEVEL_EVERY = 20, ICON_EVERY = 40
 // (a full read is every 1.4 s), SWAP_NEAR_READS when the count moved SWAP_NEAR or less. True: take the potion read
 const SWAP_READS = 3, SWAP_NEAR_READS = 30, SWAP_NEAR = 3;
 // does this tick read in full (EXP, level, potions, mesos, map)? 1.4 s after the last full read, or at once when the clock went
-// back (a replay). With ?fast=1 the ticks between peek at the EXP line, and it moving reads in full 0.5 s after the last. Never
-// while hands are on the overlay (a full read blocks the page up to 140 ms): those ticks read only the cheap lines
-function readPace({ since, fast, moved, hands }) {
+// back (a replay); since is from the last tick, a full read on the regular pace (fast's early reads don't move it). With fast the
+// ticks between peek at the EXP line, and it moving reads in full when the last full read (early, the time since it) was 0.5 s ago.
+// Never while hands are on the overlay (a full read blocks the page up to 140 ms): those ticks read only the cheap lines
+function readPace({ since, early = since, fast, moved, hands }) {
   if (hands) return false;
-  return since < 0 || since >= 1400 || (!!fast && !!moved && since >= 500);
+  return since < 0 || since >= 1400 || (!!fast && !!moved && early >= 500);
 }
 function swapSeen(k, id, value) {
   if (!k.id || !id || id === k.id) { k.swap = null; return true; }
@@ -1805,10 +1806,11 @@ function mount(root, deps) {
   // The share ticks every 0.5 s. A full read (EXP, level, potions, mesos) runs when 1.4 s have passed since the last one;
   // the ticks between only look at the bag and the shop while they're open, at the spots they were seen, so a page of the
   // bag shown for a second (Rimmah flips that fast) still reads twice and counts
-  // The ?fast=1 test (2026-12-21, the site only, off by default): 15 frames a second asked, a tick every 125 ms with the pickup
+  // The fast pace (tried live 2026-12-21 with ?fast=1, the site's default since; ?fast=0 is the old pace, which the app keeps):
+  // 15 frames a second asked, a tick every 125 ms with the pickup
   // lines and a peek at the EXP line (about 2 ms each at 2560x1440), the lines on ticks under the player's hands too, and the
   // bag, shop and full reads at today's pace. Any ?fast= logs a [pace] line every 10 s: ms a read and reads a second
-  const FAST = !app && typeof location !== 'undefined' && /[?&]fast=1(&|$)/.test(location.search);
+  const FAST = !app && !(typeof location !== 'undefined' && /[?&]fast=0(&|$)/.test(location.search));
   const PACE = !app && typeof location !== 'undefined' && /[?&]fast=/.test(location.search) ? { t: Date.now(), k: {} } : null;
   function paced(k, a) {
     const d = performance.now() - a, x = PACE.k[k] || (PACE.k[k] = { n: 0, ms: 0, max: 0 }), now = Date.now();
@@ -1834,15 +1836,16 @@ function mount(root, deps) {
     if (FAST) st.pickMs = st.pickMs == null ? performance.now() - a : st.pickMs * 0.9 + (performance.now() - a) * 0.1;
     if (PACE) paced('pickups', a);
     if (!st.mapsAsked) { st.mapsAsked = true; loadMaps(); loadBuffs(); }
-    const since = st.lastFull ? Date.now() - st.lastFull : Infinity;   // a clock set back (a replay) reads in full
+    // a clock set back (a replay) reads in full; without fast every full read is a tick, so the two are the same
+    const since = st.tickT ? Date.now() - st.tickT : Infinity, early = st.lastFull ? Date.now() - st.lastFull : Infinity;
     let moved = false;
-    if (FAST && st.line && st.peek && !info.hands && since >= 500 && since < 1400) {
+    if (FAST && st.line && st.peek && !info.hands && early >= 500 && since >= 0 && since < 1400) {
       a = PACE && performance.now();
       const e = MS().readExp(src, st.line);
       if (PACE) paced('exp peek', a);
       moved = e.ok && (e.exp !== st.peek.exp || e.pct !== st.peek.pct);
     }
-    if (!readPace({ since, fast: FAST, moved, hands: info.hands })) {
+    if (!readPace({ since, early, fast: FAST, moved, hands: info.hands })) {
       if (info.hands) { st.kind = 'hands'; return; }   // under the player's hands: the cheap lines only
       if (FAST && Date.now() - (st.quickT || 0) < 450) return;   // the bag and shop at today's pace
       st.quickT = Date.now();
