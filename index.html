@@ -3431,7 +3431,7 @@ html.nl .tabs #tab-app:hover { background: var(--key-hi); box-shadow: none; }
    id scoped pressed rules; the pop-out's icon row keeps its lit icon with no chip */
 html.nl:not(#_):not(#_) :is(.k-btn:not(.key), .k-sq)[aria-pressed="true"]:not(#g-strip *) { --face: color-mix(in srgb, var(--lime) 10%, transparent); border-color: var(--lime); color: var(--lime); }
 /* a page's own sub tabs (Crates and My Deco, Your Path's guide) press like the header's tabs */
-html.nl .b-dtabs button[aria-selected="true"], html.nl .b-dtabs button[aria-selected="true"]:hover { background-color: color-mix(in srgb, var(--lime) 10%, transparent); color: var(--lime); }
+html.nl .b-dtabs button[aria-selected="true"], html.nl .b-dtabs button[aria-selected="true"]:hover { background-color: color-mix(in srgb, var(--lime) 10%, transparent); color: var(--lime); box-shadow: inset 0 0 0 2px var(--lime); }   /* the ring keeps the chosen tab 3:1 on the glass, as the Overlay's This run chip */
 /* the forest, quieter: the glow, the trunks and the treehouse stay, the light rays and the fireflies go */
 html.nl #night-scene :is(.ns-ray-a, .ns-ray-b, .ns-fly) { display: none; }
 /* December, redressed for the flat strip and spread over the page (Dec 1 to Jan 1): flakes in the strip (the .xmas-snow layer, unchanged), a frost
@@ -3962,7 +3962,7 @@ const CONFIG = {
   heneFirst: true,
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-20g',
+  version: '2026-12-20h',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
