@@ -1,15 +1,15 @@
 {
-  "version": "2.0.6",
-  "notes": "Report a problem says your words show up in #help-and-bugs on our Discord, and they get their own post there",
-  "pub_date": "2026-12-21T09:10:07.331Z",
+  "version": "2.0.7",
+  "notes": "",
+  "pub_date": "2026-12-21T10:17:42.511Z",
   "platforms": {
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWURVekgzYlFyaWxQK1BvaWFEcjcwRHR0aUxyVk1CYnJpdWJpOVloT3pueDJNMFRjWllqOG5JVTF3T0ZpdlBscmhtQXpQU2IyaE9WQ0NzQTVvQUY0d0FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODQ0MjAzCWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMC42ClRqakRTeEl0WWxCWTUvbHExQlBLaThaUFE4bkJWV2laMjdhdUZScld6TUNJUkhaVi95Uzg0YXdOQUdOb1YzYjlQSWtSWHN1Y1pYc0EwR3hLU29weURRPT0K",
-      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.6/SixPathOverlay_2.0.6_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUdVb3JhN1pvRWVpQ09NT1lUMFpveVc1b0Rib1dZdHhBTWhNaEVwWHNNa3h6TVY2MXFycWN1M0ZwVFp4bEgwcnI4T1hWQTRzMFdjVjNidm10MWc2TEFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODQ4MjU3CWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjdfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMC43CmU0T3hoNkwyNUxpWFlTeWhIbzE0SDF1dGRaSnJzSWpndEl4Z1oxb2loYXZFL1JOTGkzYWlFQkZEZjczQ1liMEUvUWJwdnlDQm82c3BkQ0JEZXdLU0J3PT0K",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.7/SixPathOverlay_2.0.7_x64-setup.exe"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWURVekgzYlFyaWxQK1BvaWFEcjcwRHR0aUxyVk1CYnJpdWJpOVloT3pueDJNMFRjWllqOG5JVTF3T0ZpdlBscmhtQXpQU2IyaE9WQ0NzQTVvQUY0d0FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODQ0MjAzCWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMC42ClRqakRTeEl0WWxCWTUvbHExQlBLaThaUFE4bkJWV2laMjdhdUZScld6TUNJUkhaVi95Uzg0YXdOQUdOb1YzYjlQSWtSWHN1Y1pYc0EwR3hLU29weURRPT0K",
-      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.6/SixPathOverlay_2.0.6_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUdVb3JhN1pvRWVpQ09NT1lUMFpveVc1b0Rib1dZdHhBTWhNaEVwWHNNa3h6TVY2MXFycWN1M0ZwVFp4bEgwcnI4T1hWQTRzMFdjVjNidm10MWc2TEFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODQ4MjU3CWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjdfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMC43CmU0T3hoNkwyNUxpWFlTeWhIbzE0SDF1dGRaSnJzSWpndEl4Z1oxb2loYXZFL1JOTGkzYWlFQkZEZjczQ1liMEUvUWJwdnlDQm82c3BkQ0JEZXdLU0J3PT0K",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.7/SixPathOverlay_2.0.7_x64-setup.exe"
     }
   }
 }
