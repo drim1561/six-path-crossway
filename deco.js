@@ -132,7 +132,7 @@
   }
 
   // the scan's status in words: where it is (nobag, wrongtab, naming, scroll, done), n the items in the list so far
-  var SAY = { nobag: "Can't see your bag. Open it.", wrongtab: 'Open the Deco tab.', naming: 'Reading this page.', scroll: 'Scroll down slowly.', worn: 'Now open your Equipment window on its Deco tab.' };
+  var SAY = { nobag: "Can't see your bag. Open it." + (typeof navigator !== 'undefined' && /Firefox\//.test(navigator.userAgent) ? ' On Firefox, share Entire Screen, not the game window.' : ''), wrongtab: 'Open the Deco tab.', naming: 'Reading this page.', scroll: 'Scroll down slowly.', worn: 'Now open your Equipment window on its Deco tab.' };
   var items = function (n) { return n + (n === 1 ? ' item' : ' items'); };
   function statusText(st) { return !st ? '' : st.say === 'done' ? 'Done, ' + items(st.n) + '.' : SAY[st.say] || ''; }
   function statusHtml(st) {

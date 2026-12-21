@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-21e",
-  "note": "Sharing a window in Firefox now reads it again",
+  "version": "2026-12-21f",
+  "note": "Firefox players are told to share the whole screen",
   "past": [
+    {
+      "version": "2026-12-21e",
+      "note": "Sharing a window in Firefox now reads it again"
+    },
     {
       "version": "2026-12-21d",
       "note": "Report posts in #help-and-bugs get their Open and Bug or Idea tags"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-20h",
       "note": "Your Path shows which tab you picked more clearly"
-    },
-    {
-      "version": "2026-12-20g",
-      "note": "Six Path Overlay 2.0 is out, the site wears its new look, and hovering an item in the pop-out shows its price"
     }
   ]
 }

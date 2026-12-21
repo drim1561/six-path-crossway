@@ -2385,8 +2385,10 @@ function mount(root, deps) {
     const md = navigator.mediaDevices, ua = navigator.userAgent;
     const name = /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) && !/Chrom|CriOS|FxiOS|Edg|OPR\//.test(ua) ? 'Safari' : '';
     const lacks = [!window.documentPictureInPicture && 'can\'t pop out here', typeof MediaStreamTrackProcessor !== 'function' && 'may stop reading while this tab is hidden'].filter(Boolean);
+    // Firefox and Zen show a shared game window as a frozen picture (checked 2026-12-21), a whole screen is fine
+    const still = name === 'Firefox' ? 'Sharing just the game window shows a frozen picture here, so pick Entire Screen with the game full screen at 1920x1080 or bigger. ' : '';
     if (!(md && md.getDisplayMedia)) setStatus('This browser can\'t share a window. Use Chrome or Edge on a computer.');
-    else if (typeof MediaStreamTrackProcessor !== 'function') status.replaceChildren((name ? 'You\'re on ' + name + ': ' : '') + 'Grind ' + lacks.join(', and it ') + '. ', el('a', { href: '#how/browser' }, 'What to do'));
+    else if (typeof MediaStreamTrackProcessor !== 'function') status.replaceChildren((name ? 'You\'re on ' + name + ': ' : '') + 'Grind ' + lacks.join(', and it ') + '. ' + still, el('a', { href: '#how/browser' }, 'What to do'));
   }
   // before sharing, Start is the main button; once sharing it's Pop out, and Stop sits after where Start was
   for (const b of shareArea.querySelectorAll('button')) b.classList.add('k-btn');

@@ -1,1 +1,0 @@
-import{_ as e,o as a,c as o,ag as s}from"./chunks/framework.Df0kCEc1.js";const r="/docs/pq.png",g=JSON.parse('{"title":"PQ","description":"","frontmatter":{},"headers":[],"relativePath":"pq.md","filePath":"pq.md"}'),n={name:"pq.md"};function h(d,t,i,l,p,u){return a(),o("div",null,[...t[0]||(t[0]=[s("",9)])])}const b=e(n,[["render",h]]);export{g as __pageData,b as default};

@@ -3773,8 +3773,8 @@ try { if (!window.sixPathApp && !Object.keys(localStorage).some(function (k) { r
       <ol><li>Put every potion you drink on a quickslot, and drink from there.</li><li>Keep the quickslot bar open. The little arrow at the bottom right of the game opens it.</li></ol>
     </details>
     <details class="how-q" id="how-q-browser"><summary>On Safari or Firefox</summary>
-      <p>Both read the game fine, but they may stop reading while the Grind tab is hidden, and Safari can't pop out.</p>
-      <ol><li>Use Chrome or Edge for Grind. Both run on a Mac too.</li><li>Or keep the Grind tab showing, in its own window beside the game.</li></ol>
+      <p>Both read the game fine, but they may stop reading while the Grind tab is hidden, and Safari can't pop out. On Firefox (and Firefox based browsers like Zen) a shared game window shows a frozen picture, so nothing reads.</p>
+      <ol><li>On Firefox, share Entire Screen instead of the game window, with the game full screen at 1920x1080 or bigger.</li><li>Or use Chrome or Edge for Grind. Both run on a Mac too.</li><li>Or keep the Grind tab showing, in its own window beside the game.</li></ol>
     </details>
   </div>
   <p class="small">Still stuck? <button id="how-help-report" class="how-link" type="button">Report a problem</button> and it comes with a picture of what you saw.</p>
@@ -4024,7 +4024,7 @@ const CONFIG = {
   heneFirst: true,
   discordInvite: 'https://discord.gg/nUc4QferBr',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-21e',
+  version: '2026-12-21f',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
