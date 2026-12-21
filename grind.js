@@ -30,6 +30,13 @@ const RESUME_MS = 30 * 60000, SAVE_MS = 60000, LEVEL_EVERY = 20, ICON_EVERY = 40
 // goes away; a real swap stays, and nearly always shows a very different count. So SWAP_READS reads in a row must agree
 // (a full read is every 1.4 s), SWAP_NEAR_READS when the count moved SWAP_NEAR or less. True: take the potion read
 const SWAP_READS = 3, SWAP_NEAR_READS = 30, SWAP_NEAR = 3;
+// does this tick read in full (EXP, level, potions, mesos, map)? 1.4 s after the last full read, or at once when the clock went
+// back (a replay). With ?fast=1 the ticks between peek at the EXP line, and it moving reads in full 0.5 s after the last. Never
+// while hands are on the overlay (a full read blocks the page up to 140 ms): those ticks read only the cheap lines
+function readPace({ since, fast, moved, hands }) {
+  if (hands) return false;
+  return since < 0 || since >= 1400 || (!!fast && !!moved && since >= 500);
+}
 function swapSeen(k, id, value) {
   if (!k.id || !id || id === k.id) { k.swap = null; return true; }
   if (!k.swap || k.swap.id !== id) k.swap = { id, n: 0, need: Math.abs(value - k.v) <= SWAP_NEAR ? SWAP_NEAR_READS : SWAP_READS };
@@ -1798,13 +1805,47 @@ function mount(root, deps) {
   // The share ticks every 0.5 s. A full read (EXP, level, potions, mesos) runs when 1.4 s have passed since the last one;
   // the ticks between only look at the bag and the shop while they're open, at the spots they were seen, so a page of the
   // bag shown for a second (Rimmah flips that fast) still reads twice and counts
+  // The ?fast=1 test (2026-12-21, the site only, off by default): 15 frames a second asked, a tick every 125 ms with the pickup
+  // lines and a peek at the EXP line (about 2 ms each at 2560x1440), the lines on ticks under the player's hands too, and the
+  // bag, shop and full reads at today's pace. Any ?fast= logs a [pace] line every 10 s: ms a read and reads a second
+  const FAST = !app && typeof location !== 'undefined' && /[?&]fast=1(&|$)/.test(location.search);
+  const PACE = !app && typeof location !== 'undefined' && /[?&]fast=/.test(location.search) ? { t: Date.now(), k: {} } : null;
+  function paced(k, a) {
+    const d = performance.now() - a, x = PACE.k[k] || (PACE.k[k] = { n: 0, ms: 0, max: 0 }), now = Date.now();
+    x.n++; x.ms += d; if (d > x.max) x.max = d;
+    if (now - PACE.t < 10000) return;
+    const s = (now - PACE.t) / 1000;
+    console.log('[pace] ' + (FAST ? 'fast' : 'today') + ' · ' + Object.entries(PACE.k).map(([n, v]) => n + ' ' + (v.n / s).toFixed(1) + '/s ' + (v.ms / v.n).toFixed(1) + ' ms (max ' + v.max.toFixed(0) + ')').join(' · '));
+    PACE.t = now; PACE.k = {};
+  }
   function frame(src, info) {
+    if (!PACE) return readFrame(src, info);
+    const a = performance.now();
+    st.kind = 'between';
+    try { readFrame(src, info); } finally { paced(st.kind, a); }
+  }
+  function readFrame(src, info) {
     if (chat) chat.feed(src, info);   // the chat box, read on its own clock (one frame at a time)
     if (!picturesReady) return;
+    // under the hands only while the pickup lines read in about 10 ms (their average so far); slower, the tick waits as today
+    if (info.hands && st.pickMs > 10) { st.kind = 'hands waited'; return; }
+    let a = FAST || PACE ? performance.now() : 0;
     readPickups(src, info);
+    if (FAST) st.pickMs = st.pickMs == null ? performance.now() - a : st.pickMs * 0.9 + (performance.now() - a) * 0.1;
+    if (PACE) paced('pickups', a);
     if (!st.mapsAsked) { st.mapsAsked = true; loadMaps(); loadBuffs(); }
     const since = st.lastFull ? Date.now() - st.lastFull : Infinity;   // a clock set back (a replay) reads in full
-    if (since >= 0 && since < 1400) {
+    let moved = false;
+    if (FAST && st.line && st.peek && !info.hands && since >= 500 && since < 1400) {
+      a = PACE && performance.now();
+      const e = MS().readExp(src, st.line);
+      if (PACE) paced('exp peek', a);
+      moved = e.ok && (e.exp !== st.peek.exp || e.pct !== st.peek.pct);
+    }
+    if (!readPace({ since, fast: FAST, moved, hands: info.hands })) {
+      if (info.hands) { st.kind = 'hands'; return; }   // under the player's hands: the cheap lines only
+      if (FAST && Date.now() - (st.quickT || 0) < 450) return;   // the bag and shop at today's pace
+      st.quickT = Date.now();
       // a bag missed a moment ago (a tooltip over its mesos) is still looked for at every tick: a page shown for a
       // second right after can come and go between two full reads
       const bagNear = st.mesoOpen || Date.now() - (st.mesoSeen || -Infinity) < BAG_NEAR_MS;
@@ -1813,10 +1854,15 @@ function mount(root, deps) {
       if (session && info.w === st.fw && info.h === st.fh && ((lootOn && lootReady && bagNear) || st.shopOpen)) quick(src);
       return;
     }
-    st.lastFull = Date.now();
+    st.lastFull = Date.now(); st.kind = 'full';
     if (st.wantSnap) { st.wantSnap = false; saveFrame(src, info); }
-    st.ticks++; st.sharing = true;
-    if (PICKUPS) guard('the chat box lines', () => readChatBoxes(src, info));
+    // a tick is a full read 1.4 s on: an early one (fast, the EXP line moved) doesn't count, so everything paced in ticks below
+    // (the searches, icons, level, a potion swap's reads) keeps today's pace
+    const sinceTick = Date.now() - (st.tickT || 0);
+    st.newTick = !FAST || !(sinceTick >= 0 && sinceTick < 1300);
+    if (st.newTick) { st.ticks++; st.tickT = Date.now(); }
+    st.sharing = true;
+    if (PICKUPS && st.newTick) guard('the chat box lines', () => readChatBoxes(src, info));
     const S = MS(), w = info.w, h = info.h;
     if (w !== st.fw || h !== st.fh) { st.fw = w; st.fh = h; st.line = null; S.mesoHome(null); st.homeTried = false; }   // the window changed size
     // the inventory's meso box: checked every tick where it last opened (a few ms, kept on this device for next time);
@@ -1829,7 +1875,7 @@ function mount(root, deps) {
     let mesos = null;
     const home = S.mesoHome(), lost = lootOn && home && !st.mesoOpen && Date.now() - (st.mesoSeen || -Infinity) < LOST_MS,
       seen = session && session.meso && session.meso.last, asking = !seen || Date.now() - seen.t > STALE_MS,
-      search = st.ticks % (home && !lost && !asking && !st.mesoUnclear ? MESO_SEARCH_EVERY : 3) === 1;   // unclear at its spot: look around soon
+      search = st.newTick && st.ticks % (home && !lost && !asking && !st.mesoUnclear ? MESO_SEARCH_EVERY : 3) === 1;   // unclear at its spot: look around soon
     if (home || search) {
       const mr = S.readMesos(src, { search });
       sawBag(mr);
@@ -1852,6 +1898,7 @@ function mount(root, deps) {
     }
     st.noLine = 0;
     let exp = S.readExp(src, st.line);
+    st.peek = exp.ok ? { exp: exp.exp, pct: exp.pct } : null;   // what the fast peek compares with
     // past 1,000,000 the line shows only the percent: the number comes from the level (the level box, read before this
     // tick or on an earlier one)
     if (exp.ok && exp.exp == null) {
@@ -1947,6 +1994,8 @@ function mount(root, deps) {
           // dragged, the cursor, the inventory over the quickslots) might be another item: the key is left out of this read,
           // as covered, rather than counted against the potion it held
           const changed = !!known && known.v !== c.value;
+          // a new count on an early read waits for the next tick as covered, so its picture is looked at on tick pace
+          if (changed && !st.newTick) { (reading.held = reading.held || []).push(c.key); continue; }
           if (!known || changed || st.ticks >= known.at) {
             const ic = S.readIcon(src, c, st.m), id = ic.diff < 75 && data.potions[ic.id] ? +ic.id : null;
             if (changed && known.id && !id) continue;
@@ -2145,7 +2194,7 @@ function mount(root, deps) {
     }
     if (session) {
       const shome = S.shopHome();
-      if (quick ? shome && st.shopOpen : shome || st.ticks % (st.mapOk || (session.lastKillT && Date.now() - session.lastKillT < SHOP_QUIET_MS) ? SHOP_SEARCH_EVERY : SHOP_SEARCH_TOWN) === 0) {
+      if (quick ? shome && st.shopOpen : shome || st.newTick && st.ticks % (st.mapOk || (session.lastKillT && Date.now() - session.lastKillT < SHOP_QUIET_MS) ? SHOP_SEARCH_EVERY : SHOP_SEARCH_TOWN) === 0) {
         const sr = S.readShop(src, { search: !quick && (!shome || st.ticks % MESO_SEARCH_EVERY === 2) });
         if (sr.ok) { GS().add(session, { t: Date.now(), shop: sr.value, shopOpen: true }); if (!st.shopOpen) found('shop', 'Reading the shop'); st.shopOpen = true; }
         else if (st.shopOpen && sr.reason === 'no shop') { st.shopOpen = false; GS().add(session, { t: Date.now(), shopOpen: false }); }
@@ -2354,7 +2403,7 @@ function mount(root, deps) {
   const LOST = 'Lost the game window. Press Start to try again.';
   // the site's line while a share starts; the first EXP line read clears it (frame)
   const WATCHING = 'Watching. Pick the Window tab and MapleStory if you haven\'t.';
-  const capture = window.Reader.capture(shareArea, { el, prefix: 'g-', join: true, raw: true, limit: 0, keepWhenHidden: true, full: true, drop: false, every: 500,
+  const capture = window.Reader.capture(shareArea, { el, prefix: 'g-', join: true, raw: true, limit: 0, keepWhenHidden: true, full: true, drop: false, every: FAST ? 125 : 500, fps: FAST ? 15 : 5, lightHands: FAST,
     // failed: the reader's own note when a share won't start would talk about pasting a screenshot, which the app hasn't
     copy: app ? { share: 'Start', stop: 'Stop', failed: LOST } : { share: 'Start', stop: 'Stop' },
     beforeStart: app ? findGame : null,
@@ -4352,7 +4401,7 @@ function mount(root, deps) {
   if (PICKUPS) dataFile('loot-worth.json').then(w => { GS().setWorth(w); allMemo.key = undefined; render(); }, () => {});
   loadSheet().then(renderSecHome, () => {});   // Eaten's pictures
   if (going()) setStatus('Carrying on your session from ' + timeOfDay(session.t0) + '. Press Start to carry on.');
-  window.Grind.debug = { noteFrame, loadMaps, chat: takeChat, session: () => session, state: () => ({ reads: st.reads, ticks: st.ticks, line: st.line, m: st.m, level: st.level, slow: !!st.pickupSlow }),
+  window.Grind.debug = { noteFrame, loadMaps, chat: takeChat, session: () => session, state: () => ({ reads: st.reads, ticks: st.ticks, line: st.line, m: st.m, level: st.level, slow: !!st.pickupSlow, peek: st.peek }),
     // the overlay, opened as Start opens it (the app's own test); resolves to whether it's open
     overlay: () => (overlay.win() ? Promise.resolve() : popOut()).then(() => !!overlay.win()), pop,
     // the hover price: a readHoverTip answer as a look would give it, at now (ms); state() what the card holds
@@ -4415,5 +4464,5 @@ function mount(root, deps) {
   return reporter;
 }
 
-window.Grind = { mount, nextTab, perFmt, perLine, runRow, railIcon, RAIL_ICONS, pixelSvg, arrowed, fmtK, clock, health, whereNow, askNext, foundNext, pickupWords, potionTile, potionTiles, expPick, killsPerMin, fmtKills, shroomLine, elapsedSecs, lifetime, lootItem, eatLines, clockLine, swapSeen };
+window.Grind = { mount, nextTab, perFmt, perLine, runRow, railIcon, RAIL_ICONS, pixelSvg, arrowed, fmtK, clock, health, whereNow, askNext, foundNext, pickupWords, potionTile, potionTiles, expPick, killsPerMin, fmtKills, shroomLine, elapsedSecs, lifetime, lootItem, eatLines, clockLine, swapSeen, readPace };
 })();

@@ -628,7 +628,8 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
   // 'stop' | 'ended' | 'hidden' | 'denied' | 'failed'); opts.say(text) gets the area's own notes.
   // For a long share (the Grind tab), all off by default: raw hands onImage(src, { from, w, h }) the live frame itself
   // instead of a copy; limit 0 means no time limit; keepWhenHidden keeps sharing while the area is hidden; full asks the
-  // browser for the window at full size; drop false leaves out the paste and drop area.
+  // browser for the window at full size; drop false leaves out the paste and drop area; fps is the frame rate asked of the share;
+  // lightHands (raw only) still ticks while hands are on the overlay, with info.hands true, for reads cheap enough not to stall it.
   // opts.beforeStart (the Windows app finding the game itself): awaited before the browser is asked for the window; false,
   // or a rejection, puts the buttons back with no onState call.
   // opts.join (the Grind tab and NX Crates): captures that join share one stream. One that starts while another is
@@ -683,7 +684,7 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
     f.stream.getTracks().forEach(function (t) { t.stop(); });
   }
   function capture(root, opts) {
-    var o = Object.assign({ prefix: 'r-', every: 500, limit: 120000, onState: function () {}, say: function () {} }, opts);
+    var o = Object.assign({ prefix: 'r-', every: 500, fps: 5, limit: 120000, onState: function () {}, say: function () {} }, opts);
     var copy = Object.assign({}, CAPTURE_COPY, o.copy), E = o.el, id = function (n) { return o.prefix + n; };
     var md = navigator.mediaDevices, canShare = !!(md && md.getDisplayMedia);
     var share = E('button', { id: id('share'), type: 'button', onclick: function () { start(); } }, copy.share);
@@ -724,7 +725,7 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
         if (o.join && joinFeed) return begin(joinFeed);
         // Firefox crops and scales a shared window to the asked size's 16:9 (a window isn't 16:9, so the bag's edges are cut
         // off and the readers find nothing; a whole screen is 16:9 and was fine), so it is asked for no size
-        var video = o.full && !/Firefox\//.test(navigator.userAgent) ? { frameRate: 5, width: { ideal: 7680 }, height: { ideal: 4320 } } : { frameRate: 5 };
+        var video = o.full && !/Firefox\//.test(navigator.userAgent) ? { frameRate: o.fps, width: { ideal: 7680 }, height: { ideal: 4320 } } : { frameRate: o.fps };
         // the picker opens on its Window list, where the game is, and leaves this tab out (a page can't pick the window
         // itself: the browser makes the player choose). Entire screen stays, as some games only share that way in full screen
         video.displaySurface = 'window';
@@ -804,16 +805,17 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
       var src = frameOf(cur.feed);
       if (!src) return;
       var now = Date.now();
-      if (now - window.Reader.handsT < HANDS_MS && now - (cur.waitT = cur.waitT || now) < HANDS_MAX) return;
-      cur.waitT = 0;
+      var hands = now - window.Reader.handsT < HANDS_MS && now - (cur.waitT = cur.waitT || now) < HANDS_MAX;
+      if (hands && !o.lightHands) return;
+      if (!hands) cur.waitT = 0;
       cur.busy = true;
-      give(src, 'share').then(function (done) { cur.busy = false; if (done && s === cur) stop('done'); });
+      give(src, 'share', hands).then(function (done) { cur.busy = false; if (done && s === cur) stop('done'); });
     }
     // one picture to the consumer; resolves true when it says it has everything
-    function give(src, from) {
+    function give(src, from, hands) {
       return Promise.resolve().then(function () {
         if (!o.raw) return o.onImage(imageOf(src), { from: from });
-        return o.onImage(src, { from: from, w: src.displayWidth || src.videoWidth || src.width, h: src.displayHeight || src.videoHeight || src.height });
+        return o.onImage(src, { from: from, w: src.displayWidth || src.videoWidth || src.width, h: src.displayHeight || src.videoHeight || src.height, hands: !!hands });
       })
         .then(function (r) { return !!(r && r.done); }, function (e) { stop('stop'); setTimeout(function () { throw e; }); return false; });
     }
