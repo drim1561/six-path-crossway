@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-20i",
-  "note": "Download for Windows now gets Overlay 2.0",
+  "version": "2026-12-20j",
+  "note": "Signed out, the bar is short and the front page reads cleaner. Signed in, a new Updates tab tells each big release",
   "past": [
+    {
+      "version": "2026-12-20i",
+      "note": "Download for Windows now gets Overlay 2.0"
+    },
     {
       "version": "2026-12-20h",
       "note": "Your Path shows which tab you picked more clearly"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-19c",
       "note": "The PQ tab groups what your boxes gave, and the Overlay opens with fresh numbers"
-    },
-    {
-      "version": "2026-12-19b",
-      "note": "PQ tab follows the bonus stage, and the new Party tab shows how your party is doing"
     }
   ]
 }

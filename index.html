@@ -699,7 +699,10 @@ body.g-pip .credit, body.g-ov .credit, body.g-setwin .credit { display: none; }
 
 /* Grind tab (grind.js) */
 /* the tester link (?only=grind): just the Grind tab */
-body.only-grind #tab-app, body.only-grind #tab-home, body.only-grind #tab-timer, body.only-grind #tab-builds, body.only-grind #tab-appraiser, body.only-grind #tab-boxes, body.only-grind #tab-recipes { display: none; }
+/* signed out (2026-12-20): the bar holds Guide and Download, plus the tab you are on; nothing is locked, only offered */
+body.out:not(.in-app, .only-grind) :is(#tab-home, #tab-grind, #tab-boxes, #tab-builds, #tab-recipes, #tab-updates):not([aria-selected="true"]),
+body.out:not(.in-app, .only-grind) :is(#dock-home, #dock-grind, #dock-boxes, #dock-builds, #dock-recipes):not([aria-current="page"]) { display: none; }
+body.only-grind #tab-updates, body.only-grind #tab-app, body.only-grind #tab-home, body.only-grind #tab-timer, body.only-grind #tab-builds, body.only-grind #tab-appraiser, body.only-grind #tab-boxes, body.only-grind #tab-recipes { display: none; }
 /* the Timer is off for now (window.BT_TIMER turns it on): its tab and its parts of How it works go */
 body.timer-off #tab-timer, body.timer-off .timer-only { display: none; }
 /* the Appraiser is closed while it gets its new look (window.BT_APPRAISER turns it on): its sign fades, its view is one
@@ -2995,9 +2998,24 @@ a.cozy:hover { border-color: var(--muted); }
 #view-recipes .lr-n.up { color: var(--lime); }
 #view-recipes .lr-n small { color: var(--muted); font: 600 var(--fs-xs) var(--font-body); }
 #view-recipes .rc-note { padding-top: 6px; max-width: 760px; }
-:is(#view-how, #view-app) { --how-gap: 40px; max-width: 720px; width: calc(100% - 2 * var(--gap)); margin: 28px auto var(--how-gap); padding: 0; font-weight: 400; line-height: 1.55; }
+:is(#view-how, #view-app, #view-updates) { --how-gap: 40px; max-width: 720px; width: calc(100% - 2 * var(--gap)); margin: 28px auto var(--how-gap); padding: 0; font-weight: 400; line-height: 1.55; }
 /* Get the app (#app): the download, the two pictures, why, and how to install */
 #view-app { max-width: 900px; }
+/* Updates (#updates): one window per release, newest on top, all open */
+#view-updates { max-width: 820px; }
+.ups-page { display: grid; gap: var(--how-gap); min-width: 0; }
+.ups-rel { display: grid; gap: var(--gap); min-width: 0; padding: 20px 24px; }
+#view-updates .ups-kick { font: 600 var(--fs-sm) var(--font-body); color: var(--lime); }
+#view-updates .small { font-size: var(--fs-sm); color: var(--muted); }
+#view-updates ul, #view-updates ol { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 20px; }
+#view-updates a.k-btn { color: var(--key-ink); text-decoration: none; margin: 0; }
+.ups-tiles, .ups-two, .ups-pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap) 20px; min-width: 0; align-items: start; }
+.ups-now { font: 700 var(--tt-l) / 1.1 var(--font-num); color: var(--num-big); }
+.ups-was { font-size: var(--fs-sm); color: var(--muted); }
+.ups-pics img { display: block; width: 100%; height: auto; border-radius: var(--r-card); }
+.ups-before { display: grid; gap: 6px; padding: 12px 16px; border: 1px solid var(--hair); border-radius: var(--r-win); background: var(--card); }
+.ups-get { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap); }
+@media (max-width: 760px) { .ups-tiles, .ups-two, .ups-pics { grid-template-columns: minmax(0, 1fr); } }
 .app-get { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap); }
 #view-app a.k-btn { color: var(--ink); text-decoration: none; margin: 0; }
 #view-app a.k-btn.key { color: var(--key-ink); }
@@ -3007,23 +3025,19 @@ a.cozy:hover { border-color: var(--muted); }
 .app-pitch .lead { color: var(--ink); }
 .app-risk { padding: 10px 14px; border-radius: var(--r-card); background: var(--warn); font-size: var(--fs-sm); }
 #view-app .app-risk { color: var(--warn-ink); }
-.app-clip { position: relative; margin: 0; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--hair); border-radius: var(--r-card); background: var(--page); }
+.app-clip { margin: 0; justify-self: center; }   /* the real panel at its own size, no box around it (2026-12-20) */
 .app-clip video { display: block; width: 100%; height: 100%; object-fit: cover; }
-.app-still-line { position: absolute; left: 4%; top: 5%; width: 62%; height: auto; border-radius: var(--r-card); }
-.app-still-pan { position: absolute; right: 3%; top: 5%; width: 30%; height: auto; border-radius: var(--r-card); }
-.app-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; min-width: 0; }
-.app-cards .how-card { align-items: start; }
-.app-cards .how-card:nth-child(-n+3) { padding-top: 0; }
-.app-doors { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-#view-app a.how-card { color: var(--ink); text-decoration: none; }
-#view-app a.how-card:hover b { color: var(--focus); }
+.app-still-pan { display: block; width: 320px; max-width: 100%; height: auto; border-radius: var(--r-win); box-shadow: 0 12px 40px var(--lift); }
+.app-trail { display: grid; gap: var(--how-gap); min-width: 0; }
+.app-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); min-width: 0; }
+.app-card { display: grid; gap: 4px; align-content: start; padding: 10px 14px; border: 1px solid var(--hair); border-radius: var(--r-win); background: var(--card); }
+.app-card p { font-size: var(--fs-sm); color: var(--muted); }
 .app-n { font: 700 var(--n-s) var(--font-num); color: var(--num-big); }
 .app-two { width: 100%; border-collapse: collapse; }
 .app-two :is(th, td) { padding: 10px 14px 10px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--at-line); }
 .app-two th { font-weight: 600; color: var(--ink); }
 .app-two td { color: var(--muted); }
 .app-two tr:last-child > * { border-bottom: 0; }
-.app-credit { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--gap); }
 .app-link { padding: 0; border: 0; background: none; font: inherit; color: var(--focus); text-decoration: underline; cursor: pointer; }
 .app-shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); min-width: 0; }
 .app-shot { display: grid; gap: 6px; margin: 0; min-width: 0; }
@@ -3032,21 +3046,21 @@ a.cozy:hover { border-color: var(--muted); }
 .app-shot figcaption b { color: var(--ink); font-weight: 600; }
 .app-steps { display: grid; gap: 6px; margin: 0; padding-left: 22px; }
 .app-steps img { display: block; max-width: 100%; height: auto; margin: 6px 0; border: 2px solid var(--hair); border-radius: var(--r-card); }
-@media (max-width: 760px) { .how-hero.app-hero, .app-cards, .app-shots { grid-template-columns: minmax(0, 1fr); } .app-cards .how-card:nth-child(-n+3) { padding-top: var(--gap); } .app-cards .how-card:first-child { padding-top: 0; } }
+@media (max-width: 760px) { .how-hero.app-hero, .app-cards, .app-shots { grid-template-columns: minmax(0, 1fr); } }
 .how-page, .how-hero { display: grid; min-width: 0; }
 .how-page { gap: var(--how-gap); }
 .how-hero { gap: var(--gap); }
-:is(#view-how, #view-app) h2 { margin: 0; font: var(--tt-w) var(--tt-logo) / 1.15 var(--font-title); color: var(--ink); text-wrap: balance; }
+:is(#view-how, #view-app, #view-updates) h2 { margin: 0; font: var(--tt-w) var(--tt-logo) / 1.15 var(--font-title); color: var(--ink); text-wrap: balance; }
 .how-hero .lead { color: var(--muted); }
 .how-trail { display: grid; gap: var(--how-gap); min-width: 0; margin-left: 8px; padding-left: 30px; border-left: 2px dotted var(--hair); }
-:is(#view-how, #view-app) section { position: relative; display: grid; gap: var(--gap); min-width: 0; }
-:is(#view-how, #view-app) section::before { content: ""; position: absolute; left: -38px; top: 9px; box-sizing: border-box; width: 14px; height: 14px; border-radius: 50%; background: var(--page); border: 2px solid var(--hair); box-shadow: 0 0 10px var(--hair-see); }
+:is(#view-how, #view-app, #view-updates) section { position: relative; display: grid; gap: var(--gap); min-width: 0; }
+#view-how section::before { content: ""; position: absolute; left: -38px; top: 9px; box-sizing: border-box; width: 14px; height: 14px; border-radius: 50%; background: var(--page); border: 2px solid var(--hair); box-shadow: 0 0 10px var(--hair-see); }
 body:not(.timer-off) #view-how .timer-only, body:not(.appraiser-off) #view-how .appraiser-only, body:not(.guides-off) #view-how .guides-only { display: contents; }
-:is(#view-how, #view-app) h3 { margin: 0; font: var(--tt-w) var(--tt-m) var(--font-title); }
-:is(#view-how, #view-app) :is(p, li) { margin: 0; color: var(--ink); }
-:is(#view-how, #view-app) .lead { font-size: var(--fs-lg); }
-:is(#view-how, #view-app) code { font: 600 var(--n-s) var(--font-num); background: var(--card); border: 2px solid var(--hair); border-radius: var(--r-card); padding: 0 6px; }
-:is(#view-how, #view-app) a { color: var(--focus); text-decoration: underline; }
+:is(#view-how, #view-app, #view-updates) h3 { margin: 0; font: var(--tt-w) var(--tt-m) var(--font-title); }
+:is(#view-how, #view-app, #view-updates) :is(p, li) { margin: 0; color: var(--ink); }
+:is(#view-how, #view-app, #view-updates) .lead { font-size: var(--fs-lg); }
+:is(#view-how, #view-app, #view-updates) code { font: 600 var(--n-s) var(--font-num); background: var(--card); border: 2px solid var(--hair); border-radius: var(--r-card); padding: 0 6px; }
+:is(#view-how, #view-app, #view-updates) a { color: var(--focus); text-decoration: underline; }
 .legend, .examples { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .legend li { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: center; }
 .examples li { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: baseline; }
@@ -3074,7 +3088,7 @@ body:not(.timer-off) #view-how .timer-only, body:not(.appraiser-off) #view-how .
 .how-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto 1fr auto; gap: var(--gap) 20px; min-width: 0; }
 .how-step { display: grid; grid-row: span 3; grid-template-rows: subgrid; min-width: 0; }
 .how-n { font: 700 var(--fs-xs) var(--font-num); color: var(--num-big); }
-:is(#view-how, #view-app) h4 { margin: 0; font: 600 var(--fs-md) var(--font-body); color: var(--ink); }
+:is(#view-how, #view-app, #view-updates) h4 { margin: 0; font: 600 var(--fs-md) var(--font-body); color: var(--ink); }
 .how-step .how-mock { align-content: center; max-width: none; }
 .how-step p, .how-card p, .how-from span { font-size: var(--fs-sm); color: var(--muted); }
 .how-btn { justify-self: center; padding: 6px 14px; font: 700 var(--fs-sm) var(--font-body); color: var(--key-ink); background: var(--accent); border: 2px solid var(--key-lo); border-radius: var(--r-card); }
@@ -3492,6 +3506,8 @@ html.scene-still :is(.nl-pip, .nl-pip *, .nl-walk) { animation-play-state: pause
 </style>
 </head>
 <body>
+<script>/* signed out (2026-12-20): the short bar from the first paint; a kept sign in waits for setSession. Not in the old app's window */
+try { if (!window.sixPathApp && !Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-token$/.test(k); })) document.body.classList.add('out'); } catch (e) { if (!window.sixPathApp) document.body.classList.add('out'); }</script>
 <div id="night-scene" aria-hidden="true"><i class="ns-far-left"></i><i class="ns-far-right"></i><i class="ns-ray-a"></i><i class="ns-ray-b"></i><i class="ns-trunk-left"></i><i class="ns-trunk-right"></i><i class="ns-trunk-inner-left"></i><i class="ns-trunk-inner-right"></i><i class="ns-treehouse"><i class="ns-glow"></i></i>
   <i class="ns-fly" style="left:120px;top:90px;--x:40px;--y:-30px;--t:8s"></i><i class="ns-fly" style="right:200px;top:260px;--x:-36px;--y:44px;--t:11s"></i><i class="ns-fly" style="left:48%;top:14px;--x:24px;--y:12px;--t:7s"></i><i class="ns-fly" style="left:90px;bottom:150px;--x:44px;--y:-26px;--t:10s"></i><i class="ns-fly" style="right:130px;bottom:90px;--x:-20px;--y:-50px;--t:9s"></i>
   <i class="xw xw-flakes"></i><i class="xw xw-art xw-wreath"></i><i class="xw xw-art xw-fence"></i><i class="xw xw-art xw-snowman"></i><i class="xw xw-art xw-tree"></i><i class="xw xw-art xw-lantern"></i><i class="xw xw-art xw-snowlog"></i>
@@ -3507,6 +3523,7 @@ html.scene-still :is(.nl-pip, .nl-pip *, .nl-walk) { animation-play-state: pause
     <button id="tab-boxes" type="button" role="tab" aria-controls="view-boxes" aria-selected="false">NX Crates</button>
     <button id="tab-builds" type="button" role="tab" aria-controls="view-builds" aria-selected="false">Your Path</button>
     <button id="tab-recipes" type="button" role="tab" aria-controls="view-recipes" aria-selected="false">Recipes</button>
+    <button id="tab-updates" type="button" role="tab" aria-controls="view-updates" aria-selected="false">Updates</button>
     <button id="tab-appraiser" type="button" role="tab" aria-controls="view-appraiser" aria-selected="false">Appraiser</button>
     <button id="tab-timer" type="button" role="tab" aria-controls="view-timer" aria-selected="false">Timer</button>
     <button id="tab-how" type="button" role="tab" aria-controls="view-how" aria-selected="true">Guide<i class="xmas xmas-elf" aria-hidden="true"></i></button>
@@ -3849,7 +3866,7 @@ html.scene-still :is(.nl-pip, .nl-pip *, .nl-walk) { animation-play-state: pause
   <div class="how-page">
 
   <div class="how-hero app-hero">
-    <div class="app-pitch">
+    <div class="app-pitch k-win">
       <h2>A companion for MapleStory Classic</h2>
       <p class="lead">A free, fan made overlay that sits on your game and shows EXP an hour, loot, profit and Free Market prices while you train.</p>
       <div class="app-get">
@@ -3861,29 +3878,28 @@ html.scene-still :is(.nl-pip, .nl-pip *, .nl-walk) { animation-play-state: pause
     </div>
     <figure class="app-clip">
       <!-- the clip (spec task 4): cut the recording to shots/overlay.webm, overlay.mp4 and overlay-poster.png, put the poster and the two
-           sources in, drop the hidden, preload="none" (it would hold autoplay back once the script sets it) and the two stills below. The start script plays it, or gives it controls under reduced motion -->
+           sources in, drop the hidden, preload="none" (it would hold autoplay back once the script sets it) and the still below. The start script plays it, or gives it controls under reduced motion -->
       <video id="app-clip" muted loop playsinline preload="none" hidden aria-label="The Overlay over the game during a grind: kills, a pickup, Drops, Loot and the slim line">
         <!-- <source src="shots/overlay.webm" type="video/webm"><source src="shots/overlay.mp4" type="video/mp4"> -->
       </video>
-      <img class="app-still-line" src="shots/panel-line.png" width="1200" height="88" alt="The slim line: EXP an hour, time to level and mesos an hour in one row">
       <img class="app-still-pan" src="shots/panel-run.png" width="640" height="818" alt="The Overlay's Run tab: EXP an hour, time to level, profit and kills a minute">
     </figure>
   </div>
 
-  <div class="how-trail">
+  <div class="app-trail">
   <section>
   <h3>What it does</h3>
   <div class="app-cards">
-    <div class="how-card"><div class="how-what"><b>EXP an hour and time to level</b><p>Read off your screen as you train. Nothing to type.</p></div></div>
-    <div class="how-card"><div class="how-what"><b>Loot and profit</b><p>Every pickup counted, potions taken off, so you know what a run paid.</p></div></div>
-    <div class="how-card"><div class="how-what"><b>Free Market prices</b><p>What an item sells for and which shops have it, by HeneFM.</p></div></div>
-    <div class="how-card"><div class="how-what"><b>Party quests</b><p>Your pace, the bonus stage and what the boxes gave.</p></div></div>
-    <div class="how-card"><div class="how-what"><b>NX Crates</b><p>The odds of every crate and what your pulls were worth.</p></div></div>
-    <div class="how-card"><div class="how-what"><b>Light on your PC</b><p><span class="app-n">130 MB</span> and <span class="app-n">3 to 6%</span> of one core. Measured on one PC with the game open.</p></div></div>
+    <div class="app-card"><b>EXP an hour and time to level</b><p>Read off your screen as you train. Nothing to type.</p></div>
+    <div class="app-card"><b>Loot and profit</b><p>Every pickup counted, potions taken off, so you know what a run paid.</p></div>
+    <div class="app-card"><b>Free Market prices</b><p>What an item sells for and which shops have it, by HeneFM.</p></div>
+    <div class="app-card"><b>Party quests</b><p>Your pace, the bonus stage and what the boxes gave.</p></div>
+    <div class="app-card"><b>NX Crates</b><p>The odds of every crate and what your pulls were worth.</p></div>
+    <div class="app-card"><b>Light on your PC</b><p><span class="app-n">130 MB</span> and <span class="app-n">3 to 6%</span> of one core. Measured on one PC with the game open.</p></div>
   </div>
   </section>
 
-  <section>
+  <section id="app-inside" class="k-win">
   <h3>A look inside</h3>
   <div class="app-shots">
     <figure class="app-shot"><img src="shots/panel-run.png" width="640" height="818" loading="lazy" alt="The Run tab with EXP an hour, time to level, mesos an hour, profit and kills a minute"><figcaption><b>Run.</b> Your pace against your best on this map.</figcaption></figure>
@@ -3892,7 +3908,7 @@ html.scene-still :is(.nl-pip, .nl-pip *, .nl-walk) { animation-play-state: pause
   </div>
   </section>
 
-  <section>
+  <section id="app-ways" class="k-win">
   <h3>Two ways to use it</h3>
   <table class="app-two">
     <tr><td></td><th scope="col">The Overlay</th><th scope="col">In your browser</th></tr>
@@ -3903,26 +3919,7 @@ html.scene-still :is(.nl-pip, .nl-pip *, .nl-walk) { animation-play-state: pause
   </table>
   </section>
 
-  <section>
-  <h3>Also on the site</h3>
-  <div class="app-cards app-doors">
-    <a class="how-card" href="#home"><div class="how-what"><b>Home</b><p>Your record and the top eaters.</p></div></a>
-    <a class="how-card" href="#grind"><div class="how-what"><b>Grind</b><p>The tracker, in your browser.</p></div></a>
-    <a class="how-card" href="#boxes"><div class="how-what"><b>NX Crates</b><p>Odds and what a crate is worth.</p></div></a>
-    <a class="how-card" href="#recipes"><div class="how-what"><b>Recipes</b><p>What to craft and what it costs.</p></div></a>
-    <a class="how-card path-only" href="#builds"><div class="how-what"><b>Your Path</b><p>Where to train next.</p></div></a>
-  </div>
-  </section>
-
-  <section>
-  <h3>Prices by HeneFM</h3>
-  <div class="app-credit">
-    <p class="small">Free Market prices come from henefm.com. Cozy Market fills in where HeneFM has none.</p>
-    <a class="k-btn" href="https://henefm.com" target="_blank" rel="noopener">Visit henefm.com</a>
-  </div>
-  </section>
-
-  <section>
+  <section id="app-install" class="k-win">
   <h3>Install it</h3>
   <ol class="app-steps">
     <li>Press Download for Windows.</li>
@@ -3940,7 +3937,65 @@ html.scene-still :is(.nl-pip, .nl-pip *, .nl-walk) { animation-play-state: pause
   </section>
   </div>
 
-  <p class="small smallprint app-foot"><a href="#how">Guide</a> · <a href="https://discord.gg/sHupB2U7tD" target="_blank" rel="noopener">Join our Discord</a> · <button id="app-report" class="app-link" type="button">Report a problem</button> · Fan made. Not affiliated with Nexon.</p>
+  <p class="small smallprint app-foot"><a href="#how">Guide</a> · <a href="https://discord.gg/sHupB2U7tD" target="_blank" rel="noopener">Join our Discord</a> · <a href="/docs/whats-new">What's new</a> · <button id="app-report" class="app-link" type="button">Report a problem</button> · Prices by <a href="https://henefm.com" target="_blank" rel="noopener">henefm.com</a> · Fan made. Not affiliated with Nexon.</p>
+  </div>
+</main>
+<!-- Updates (#updates, 2026-12-20): one window per release that had an #updates post, newest on top, the post's words without the emoji.
+     A release that gets an #updates post gets its window here at the ship, same words, same pictures (boss-timer/README.md). Small fixes stay in the guide's What's new -->
+<main id="view-updates" role="tabpanel" aria-labelledby="tab-updates" hidden>
+  <div class="ups-page">
+  <article class="k-win ups-rel">
+    <p class="ups-kick">Overlay 2.0.1 · December 20, 2026</p>
+    <h2>Prices is in the Overlay</h2>
+    <p class="lead">Look up any item's shops without leaving the panel.</p>
+    <div class="ups-two">
+      <div><h3>What's new</h3><ul><li>A <b>Prices</b> tab in the panel, with stats for gear</li><li>Click the hover price card to open that item's shops</li></ul></div>
+      <div><h3>Get it</h3><ul><li>The Overlay updates itself. Close it and open it again</li></ul></div>
+    </div>
+  </article>
+
+  <article class="k-win ups-rel">
+    <p class="ups-kick">Overlay 2.0 · December 20, 2026</p>
+    <h2>Six Path Overlay 2.0 is here</h2>
+    <p class="lead">We rebuilt the Overlay from the ground up. It looks like the one you know, but it's much lighter on your PC.</p>
+    <div class="ups-tiles">
+      <div class="app-card"><b>Memory</b><span class="ups-now">130 MB</span><span class="ups-was">about 800 MB before</span></div>
+      <div class="app-card"><b>CPU</b><span class="ups-now">3 to 6%</span><span class="ups-was">of one core. About half a core before</span></div>
+    </div>
+    <p class="small">Measured on one PC with the game open. Yours will differ a little.</p>
+    <div class="ups-two">
+      <div><h3>What's new</h3><ul>
+        <li>A <b>lemon wheel</b> on Run shows your last 5 minutes against your best run on that map</li>
+        <li>Hover an Etc or Use item in your bag or a shop and its <b>Free Market price</b> from HeneFM shows up, in the Overlay and in the website's pop-out</li>
+        <li>The website wears the Overlay's look, and there's a <a href="/docs/">guide</a> for every tab</li>
+      </ul></div>
+      <div><h3>What's better</h3><ul>
+        <li>Settings is shorter. Press a name with an arrow to read more</li>
+        <li>The panel is only as tall as what's in it</li>
+        <li>Drag it by any empty spot</li>
+        <li>The slim line and the panel swap with one button</li>
+        <li>Click through lets your clicks reach the game behind it</li>
+      </ul></div>
+    </div>
+    <div class="ups-pics">
+      <img src="shots/post-1-lighter.png" width="1600" height="967" loading="lazy" alt="Memory went from 800 MB to 130 MB and CPU from about half a core to 3 to 6%, beside the new panel">
+      <img src="shots/post-2-inside.png" width="1600" height="1289" loading="lazy" alt="The new panel on Run, PQ and Settings">
+    </div>
+    <div class="ups-before">
+      <h3>Had the Overlay before? Do this once</h3>
+      <ol>
+        <li>Close the Overlay and open it again. It updates itself to 2.0.</li>
+        <li>Open Settings (the gear at the top), scroll to You and press <b>Sign in with Discord</b>. Your browser opens; say yes there and come back.</li>
+        <li>On Home, press <b>Add your character</b> and type your name, if it asks.</li>
+        <li>Open MapleStory and press Start, the same as before.</li>
+      </ol>
+      <p class="small">If you opened the Overlay since the small update earlier on December 20, your runs and settings come along.</p>
+    </div>
+    <div class="ups-get"><a class="k-btn key" href="#app/install">Download for Windows</a><span class="small">New here? This is the one to get.</span></div>
+    <p class="small">Good to know: Crates, Recipes and Path open on the website for now. They move into the panel one at a time. Something look off? Settings, then Report a problem.</p>
+  </article>
+
+  <p class="small smallprint ups-foot">Every small change is in the guide's <a href="/docs/whats-new">What's new</a>.</p>
   </div>
 </main>
 <p id="credit" class="credit">Fan project, not affiliated with or endorsed by Nexon. MapleStory belongs to Nexon. · Prices from <a href="https://cozy.markets" target="_blank" rel="noopener">Cozy Markets</a> · Drops from <a href="https://meowdb.com" target="_blank" rel="noopener">NiaMeowDB</a> · <span id="credit-ver"></span><span id="credit-onwrap" hidden> · <span id="credit-on"></span></span><span id="credit-appwrap" hidden> · <span id="credit-app"></span></span></p>
@@ -3962,7 +4017,7 @@ const CONFIG = {
   heneFirst: true,
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-20i',
+  version: '2026-12-20j',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4722,8 +4777,10 @@ function comeBack() {
 
 async function setSession(s) {
   state.session = s;
+  document.body.classList.toggle('out', !s && !APP);
+  if (s) comeBack();   // back to the tab sign in started from first, so Home doesn't paint on the way
+  if (!location.hash && $('view-' + viewNow()).hidden) showView();   // the plain address follows: the front page signed out, Home signed in
   state.admin = s ? await api.isAdmin().catch(() => false) : false;
-  if (s) comeBack();
   if (viewNow() === 'home') paintHomeTabs();   // Claims comes and goes with the admin
   if (!state.admin || viewNow() === 'home') loadClaims();   // signed out on any tab: the claims leave the page
   try { if (s && sessionStorage.getItem('bt.signing')) { sessionStorage.removeItem('bt.signing'); window.track('sign_in_done', {}); } } catch { /* fine */ }
@@ -4800,18 +4857,14 @@ document.body.classList.toggle('path-off', !PATH_ON);
 document.body.classList.toggle('path-on', PATH_ON);
 // a closed tab is not in the bar at all (2026-11-30 header): Your Path closed hides its tab, Guides has none (#guides still opens it when switched on)
 if (!PATH_ON) document.querySelectorAll('[data-path-off]').forEach(e => { e.textContent = e.dataset.pathOff; });
-// the plain address (2026-12-20): a first visit lands on the front page (#app), a player with a saved run or a sign in on Home.
-// Read each time, so a first run or a sign in moves the plain address to Home. The tester link opens Grind wherever it lands, How it works aside
-function firstVisit() {
-  if (state.session) return false;
-  try { return !(JSON.parse(localStorage.getItem('grind.local')) || []).length && !Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k)); }
-  catch { return false; }   // storage blocked or a broken run list: Home
-}
+// the plain address (2026-12-20, signed out design): the front page (#app) signed out, Home signed in. body.out is set before the
+// first paint from the kept sign in and kept right by setSession. The tester link opens Grind wherever it lands, How it works aside
+const firstVisit = () => document.body.classList.contains('out');
 function viewNow() {
   const how = /^#how(\/|$)/.test(location.hash);
   // the app opens on Home when no tab is asked for; the installed app's own start is site#grind (grind-app main.js START), so its
   // first load in a window's session is sent to #home below, and a #grind after that (a restored hash, a reload) is a real #grind
-  const view = how ? 'how' : APP && !location.hash ? 'home' : { '#home': 'home', '#app': 'app', '#builds': PATH_ON ? 'builds' : 'how', '#appraiser': 'appraiser', '#grind': 'grind' }[location.hash]
+  const view = how ? 'how' : APP && !location.hash ? 'home' : { '#home': 'home', '#app': 'app', '#app/install': 'app', '#updates': 'updates', '#builds': PATH_ON ? 'builds' : 'how', '#appraiser': 'appraiser', '#grind': 'grind' }[location.hash]
     || (/^#boxes(\/|$)/.test(location.hash) ? 'boxes' : /^#recipes(\/|$)/.test(location.hash) ? 'recipes' : GUIDES_ON && /^#guides(\/|$)/.test(location.hash) ? 'guides' : TIMER_ON ? 'timer' : location.hash && !/^#(access_token|error)=/.test(location.hash) ? 'how' : firstVisit() ? 'app' : 'home');   // the sign in's own # part is the plain address
   const tabs = appTabs();
   return tabs && !how && !tabs.includes(view) ? 'grind' : view;
@@ -4919,7 +4972,7 @@ const nlFun = (() => {
 })();
 function showView() {
   const view = viewNow();
-  for (const v of ['home', 'app', 'timer', 'builds', 'guides', 'appraiser', 'grind', 'boxes', 'recipes', 'how']) {
+  for (const v of ['home', 'app', 'updates', 'timer', 'builds', 'guides', 'appraiser', 'grind', 'boxes', 'recipes', 'how']) {
     $('view-' + v).hidden = v !== view;
     if ($('tab-' + v)) $('tab-' + v).setAttribute('aria-selected', String(v === view));
     if ($('dock-' + v)) $('dock-' + v).setAttribute('aria-current', v === view ? 'page' : 'false');
@@ -4935,7 +4988,7 @@ function showView() {
   // Home borrows Grind's All time window while it shows (one window, so the two pages can't disagree) and gives it back to Grind's fold after
   if (view !== 'home') giveBackRecord();
   if (view === 'home') showHome();
-  if (view === 'app') freshDownload();
+  if (view === 'app') { freshDownload(); if (location.hash === '#app/install') requestAnimationFrame(() => $('app-install').scrollIntoView({ block: 'start' })); }
   if (view === 'grind') loadGrind();
   if (view === 'boxes') loadBoxes().then(() => boxesView && boxesView.show(boxesCrate()));
   if (view === 'recipes') loadRecipes().then(() => recipesView && recipesView.show(recipesItem()));
@@ -5549,7 +5602,8 @@ $('flag').addEventListener('click', () => {
     .catch(() => { $('flag').disabled = false; });
 });
 $('tab-appraiser').addEventListener('click', () => { if (location.hash !== '#appraiser') location.hash = '#appraiser'; });
-$('tab-app').addEventListener('click', () => { if (location.hash !== '#app') location.hash = '#app'; });
+$('tab-app').addEventListener('click', () => { if (location.hash !== '#app/install') location.hash = '#app/install'; else $('app-install').scrollIntoView({ block: 'start' }); });   // Download opens the front page at Install it
+$('tab-updates').addEventListener('click', () => { if (location.hash !== '#updates') location.hash = '#updates'; });
 $('tab-home').addEventListener('click', () => { if (location.hash !== '#home') location.hash = '#home'; });
 $('home-boxes').addEventListener('click', () => { if (!state.session) signIn(); });
 $('home-boxes').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !state.session) { e.preventDefault(); signIn(); } });
