@@ -1,0 +1,15 @@
+{
+  "version": "2.0.2",
+  "notes": "Uses far less CPU while the game's bag is open",
+  "pub_date": "2026-12-21T04:14:17.892Z",
+  "platforms": {
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUZ1aFRsY1Arc0NGcXpRelhUbm9rdXRZbmxOMU93eDk1WHovMEh0NVBtcy95VjIvUDhKdGtRYWE4d2pMQjl3ZE1VK2lkbUsxNGxZbmFTYmNVSW1BdGdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODI2NDU0CWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMC4yCjduL1p3Zk9NNXFQbWwzUGRlNjV6V2dwVnpSUjVvQWVQWFlEYXNEZVB2eXJIWGl0MEgvdE1yOU9NazZCSVhzSHRmMTVvbndQeHRtU0FoZHpmKzQrY0J3PT0K",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.2/SixPathOverlay_2.0.2_x64-setup.exe"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUZ1aFRsY1Arc0NGcXpRelhUbm9rdXRZbmxOMU93eDk1WHovMEh0NVBtcy95VjIvUDhKdGtRYWE4d2pMQjl3ZE1VK2lkbUsxNGxZbmFTYmNVSW1BdGdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODI2NDU0CWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMC4yCjduL1p3Zk9NNXFQbWwzUGRlNjV6V2dwVnpSUjVvQWVQWFlEYXNEZVB2eXJIWGl0MEgvdE1yOU9NazZCSVhzSHRmMTVvbndQeHRtU0FoZHpmKzQrY0J3PT0K",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.2/SixPathOverlay_2.0.2_x64-setup.exe"
+    }
+  }
+}
