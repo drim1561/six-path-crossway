@@ -24,7 +24,7 @@ const COLOR = { wrong: 0xE0525A, idea: 0x6CBF3F };
 const NAME = 'Six Path Crossway';
 const NO_PINGS = { parse: [] };   // nothing a reporter types can ping @everyone or anyone else
 // #help-and-bugs tag ids (the forum's Open, Fixed, Bug and Idea tags); an empty one is left off the post
-export const THREAD_TAGS = { open: '', fixed: '', wrong: '', idea: '' };
+export const THREAD_TAGS = { open: '1584488834203127839', fixed: '1584488906236371024', wrong: '1584489915574657086', idea: '1584490009828921386' };
 const SAY = {
   origin: 'Reports only come from the site.',
   notReport: "That isn't a report.",

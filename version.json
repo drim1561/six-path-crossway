@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-21c",
-  "note": "A mention typed in a report stays plain text in its public post",
+  "version": "2026-12-21d",
+  "note": "Report posts in #help-and-bugs get their Open and Bug or Idea tags",
   "past": [
+    {
+      "version": "2026-12-21c",
+      "note": "A mention typed in a report stays plain text in its public post"
+    },
     {
       "version": "2026-12-21b",
       "note": "A report's words get their own post in #help-and-bugs on our Discord"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-20f",
       "note": "A new front page that shows the Overlay, and the guide moved to its own link"
-    },
-    {
-      "version": "2026-12-20e",
-      "note": "Top eaters shows your character name now, and Hide my name takes it off"
     }
   ]
 }
