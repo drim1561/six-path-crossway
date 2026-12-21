@@ -3013,7 +3013,12 @@ a.cozy:hover { border-color: var(--muted); }
 .ups-now { font: 700 var(--tt-l) / 1.1 var(--font-num); color: var(--num-big); }
 .ups-was { font-size: var(--fs-sm); color: var(--muted); }
 .ups-pics img { display: block; width: 100%; height: auto; border-radius: var(--r-card); }
-.ups-before { display: grid; gap: 6px; padding: 12px 16px; border: 1px solid var(--hair); border-radius: var(--r-win); background: var(--card); }
+.ups-before { display: grid; gap: 6px; padding: 14px 18px; border: 2px solid var(--lime); border-radius: var(--r-win); background: var(--card); box-shadow: 0 0 18px color-mix(in srgb, var(--lime) 25%, transparent); }   /* the one thing an old player has to do: first and lit */
+#view-updates .ups-before h3 { color: var(--lime); }
+.ups-pics img { cursor: zoom-in; }
+#ups-big { max-width: 96vw; max-height: 96vh; padding: 0; border: 0; background: none; cursor: zoom-out; }
+#ups-big::backdrop { background: rgba(0, 0, 0, .8); }
+#ups-big img { display: block; max-width: 96vw; max-height: 92vh; width: auto; height: auto; border-radius: var(--r-card); }
 .ups-get { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap); }
 @media (max-width: 760px) { .ups-tiles, .ups-two, .ups-pics { grid-template-columns: minmax(0, 1fr); } }
 .app-get { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap); }
@@ -3959,6 +3964,16 @@ try { if (!window.sixPathApp && !Object.keys(localStorage).some(function (k) { r
     <p class="ups-kick">Overlay 2.0 · December 20, 2026</p>
     <h2>Six Path Overlay 2.0 is here</h2>
     <p class="lead">We rebuilt the Overlay from the ground up. It looks like the one you know, but it's much lighter on your PC.</p>
+    <div class="ups-before">
+      <h3>Had the Overlay before? Do this once</h3>
+      <ol>
+        <li>Close the Overlay and open it again. It updates itself to 2.0.</li>
+        <li>Open Settings (the gear at the top), scroll to You and press <b>Sign in with Discord</b>. Your browser opens; say yes there and come back.</li>
+        <li>On Home, press <b>Add your character</b> and type your name, if it asks.</li>
+        <li>Open MapleStory and press Start, the same as before.</li>
+      </ol>
+      <p class="small">If you opened the Overlay since the small update earlier on December 20, your runs and settings come along.</p>
+    </div>
     <div class="ups-tiles">
       <div class="app-card"><b>Memory</b><span class="ups-now">130 MB</span><span class="ups-was">about 800 MB before</span></div>
       <div class="app-card"><b>CPU</b><span class="ups-now">3 to 6%</span><span class="ups-was">of one core. About half a core before</span></div>
@@ -3982,20 +3997,11 @@ try { if (!window.sixPathApp && !Object.keys(localStorage).some(function (k) { r
       <img src="shots/post-1-lighter.png" width="1600" height="967" loading="lazy" alt="Memory went from 800 MB to 130 MB and CPU from about half a core to 3 to 6%, beside the new panel">
       <img src="shots/post-2-inside.png" width="1600" height="1289" loading="lazy" alt="The new panel on Run, PQ and Settings">
     </div>
-    <div class="ups-before">
-      <h3>Had the Overlay before? Do this once</h3>
-      <ol>
-        <li>Close the Overlay and open it again. It updates itself to 2.0.</li>
-        <li>Open Settings (the gear at the top), scroll to You and press <b>Sign in with Discord</b>. Your browser opens; say yes there and come back.</li>
-        <li>On Home, press <b>Add your character</b> and type your name, if it asks.</li>
-        <li>Open MapleStory and press Start, the same as before.</li>
-      </ol>
-      <p class="small">If you opened the Overlay since the small update earlier on December 20, your runs and settings come along.</p>
-    </div>
     <div class="ups-get"><a class="k-btn key" href="#app/install">Download for Windows</a><span class="small">New here? This is the one to get.</span></div>
     <p class="small">Good to know: Crates, Recipes and Path open on the website for now. They move into the panel one at a time. Something look off? Settings, then Report a problem.</p>
   </article>
 
+  <dialog id="ups-big" aria-label="The picture, big"><img alt="" loading="lazy"></dialog>
   <p class="small smallprint ups-foot">Every small change is in the guide's <a href="/docs/whats-new">What's new</a>.</p>
   </div>
 </main>
@@ -4018,7 +4024,7 @@ const CONFIG = {
   heneFirst: true,
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-20k',
+  version: '2026-12-20l',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -5604,6 +5610,12 @@ $('flag').addEventListener('click', () => {
 });
 $('tab-appraiser').addEventListener('click', () => { if (location.hash !== '#appraiser') location.hash = '#appraiser'; });
 $('tab-app').addEventListener('click', () => { if (location.hash !== '#app/install') location.hash = '#app/install'; else $('app-install').scrollIntoView({ block: 'start' }); });   // Download opens the front page at Install it
+// Updates: a picture opens big in a dialog; a click anywhere or Esc closes it
+{ const big = $('ups-big'), im = big.querySelector('img');
+  document.querySelectorAll('#view-updates .ups-pics img').forEach(i => { i.tabIndex = 0; i.setAttribute('role', 'button');
+    const go = () => { im.src = i.getAttribute('src'); im.alt = i.alt; big.showModal(); };
+    i.addEventListener('click', go); i.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); });
+  big.addEventListener('click', () => big.close()); }
 $('tab-updates').addEventListener('click', () => { if (location.hash !== '#updates') location.hash = '#updates'; });
 $('tab-home').addEventListener('click', () => { if (location.hash !== '#home') location.hash = '#home'; });
 $('home-boxes').addEventListener('click', () => { if (!state.session) signIn(); });

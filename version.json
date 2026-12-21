@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-20k",
-  "note": "Install it has its own Download button, no scrolling back up",
+  "version": "2026-12-20l",
+  "note": "Updates: what to do if you had the Overlay before comes first, and pictures open big",
   "past": [
+    {
+      "version": "2026-12-20k",
+      "note": "Install it has its own Download button, no scrolling back up"
+    },
     {
       "version": "2026-12-20j",
       "note": "Signed out, the bar is short and the front page reads cleaner. Signed in, a new Updates tab tells each big release"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-20a",
       "note": "Prices reads better: whole item names, average price, open dropdowns stay. Fresh prices and patch maps"
-    },
-    {
-      "version": "2026-12-19d",
-      "note": "Loot and mesos keep counting through the whole run, and long map names fit in the panel"
     }
   ]
 }
