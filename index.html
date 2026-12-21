@@ -3853,10 +3853,10 @@ html.scene-still :is(.nl-pip, .nl-pip *, .nl-walk) { animation-play-state: pause
       <h2>A companion for MapleStory Classic</h2>
       <p class="lead">A free, fan made overlay that sits on your game and shows EXP an hour, loot, profit and Free Market prices while you train.</p>
       <div class="app-get">
-        <a id="app-dl" class="k-btn key" href="https://sixpathcrossway.pages.dev/app/SixPathOverlay_1.0.8_x64-setup.exe">Download for Windows</a>
+        <a id="app-dl" class="k-btn key" href="https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.0/SixPathOverlay_2.0.0_x64-setup.exe">Download for Windows</a>
         <a id="app-web" class="k-btn" href="#grind">Use it in your browser</a>
       </div>
-      <p class="small"><span id="app-ver">Version 1.0.8</span>. Windows 10 or 11, free. The browser version needs nothing installed.</p>
+      <p class="small"><span id="app-ver">Version 2.0.0</span>. Windows 10 or 11, free. The browser version needs nothing installed.</p>
       <p class="app-risk">It only looks at your game window, the way a screen share does. Nexon hasn't approved it and their rules are broad, so use it at your own risk.</p>
     </div>
     <figure class="app-clip">
@@ -3962,7 +3962,7 @@ const CONFIG = {
   heneFirst: true,
   discordInvite: 'https://discord.gg/sHupB2U7tD',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-20h',
+  version: '2026-12-20i',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4864,7 +4864,7 @@ function freshDownload() {
   askedDownload = true;
   fetch('app/latest.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
     const url = j && j.platforms && j.platforms['windows-x86_64-nsis'] && j.platforms['windows-x86_64-nsis'].url;
-    if (!url || !/^https:\/\/sixpathcrossway\.pages\.dev\/app\/[\w.-]+\.exe$/.test(url)) return;
+    if (!url || !/^https:\/\/(sixpathcrossway\.pages\.dev\/app\/|github\.com\/drim1561\/six-path-crossway\/releases\/download\/overlay-[\d.]+\/)[\w.-]+\.exe$/.test(url)) return;   // 2.0 and later live in GitHub release files
     $('app-dl').href = url;
     if (/^[\d.]+$/.test(j.version)) $('app-ver').textContent = 'Version ' + j.version;
   }).catch(() => { /* the written one stays */ });
