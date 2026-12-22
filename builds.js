@@ -229,7 +229,10 @@ const mastery = level => (level / 10 + 0.1) * 0.7;
 function physRange({ S, W, P, sec, mult, M, ap }) {
   return [S * W * (0.8 + (P * M * mult + sec) / 100 + ap / 50), S * W * (1 + (P * mult + sec) / 100 + ap / 50)];
 }
-// Spells: MAX = S·Magic·(1 + INT/125), MIN = S·Magic·(1 + INT·M/125).
+// Spells: MAX = S·Magic·(1 + INT/125), MIN = S·Magic·(1 + INT·M/125). VERIFIED on osmsdataexplorer.com's Formulas page,
+// Dealing Damage, 2026-12-22: Magical Damage, mastery's 0.7, Physical & Magical Accuracy (hitChance), Magic Defense (defend),
+// Elemental Modifier, Level Difference Penalty (levelScale) and Critical Hit (physical and magic) all read the same as here.
+// Not mirrored: a hit that lands does at least 1.
 function spellRange({ S, magic, int, M }) {
   return [S * magic * (1 + int * M / 125), S * magic * (1 + int / 125)];
 }
@@ -439,6 +442,10 @@ function validateStats(raw, clsId) {
       errors.push('Put at least 1 point in ' + need.map(id => DATA && DATA.skills[id] ? DATA.skills[id].name : 'your attack skill').join(' or ') + ' for a guide.');
   }
   if (cls && cls.family === 'spell') {
+    // no crit box on the mage form: a read crit counts, a blank one is the game's base and not listed as a guess
+    // Past 40% or 140% it's another class's crit, saved here before mages counted it (gear alone can't get a mage there)
+    const crit = [raw.critRate, raw.critDmg].map(x => blank(x) ? NaN : Number(x)), odd = !(crit[0] >= 0) || crit[0] > 40 || crit[1] < 100 || crit[1] > 140;
+    stats.critRate = odd ? 5 : crit[0]; stats.critDmg = odd || !(crit[1] >= 100) ? 120 : crit[1];
     take('magic', () => Math.floor(stats.int / 2) + bestWeapon(cls.weaponSlot, lv, 'mad'));
     take('acc', () => lv + 60);
     if (!errors.length && !(stats.magic > 0)) errors.push('That Magic looks too low.');
@@ -503,8 +510,8 @@ const CROWD = 8;
 const crowdHits = (count, mobCount, cap = Infinity) => Math.min(mobCount, cap, Math.max(1, Math.floor(count / CROWD)));
 const groupGap = k => KILL_GAP + (k - 1);
 
-// Heal (Clerics): hurts undead monsters only. HEAL_SOURCE: meowdb.com/msclassic/formulas/damage, the Heal section, which
-// it marks Unconfirmed: pool = ((INT·r + LUK)/1000 + 2.5) · Magic · S · (1 + 0.5(t - 1)) with r from 0.1 to 1.2 and S the
+// Heal (Clerics): hurts undead monsters only. HEAL_SOURCE: osmsdataexplorer.com's Formulas page, Dealing Damage, Heal (read
+// 2026-12-22), marked PARTLY VERIFIED: the damage to undead is confirmed, which targets it picks isn't. pool = ((INT·r + LUK)/1000 + 2.5) · Magic · S · (1 + 0.5(t - 1)) with r from 0.1 to 1.2 and S the
 // recovery rate; each undead takes trunc(trunc(pool) / t / 1.5), t = you plus every undead hit (6 slots, you take one).
 // Not checked against a real Heal hit yet, so the card says Estimated.
 const HEAL = 2301001;
@@ -527,7 +534,7 @@ function attackModel(s, cls, Wover, skillId) {
   const P = phaseOf(cls, s.level), id = skillId || mainAttack(cls, P, s.skills), targets = Math.max(1, num(sk(id).mobCount));
   if (id === HEAL) {
     const h = sk(HEAL), heal = n => healRange({ int: s.int, luk: s.luk, magic: s.magic, x: num(h.x), targets: n });
-    return { range: heal(1), rangeFor: heal, hits: 1, crit: { rate: 0, dmg: 0 }, def: 'mdd', element: null, skill: HEAL,
+    return { range: heal(1), rangeFor: heal, hits: 1, crit: { rate: s.critRate / 100, dmg: s.critDmg / 100 - 1 }, def: 'mdd', element: null, skill: HEAL,
       targets: Math.max(1, targets - 1), undeadOnly: true, estimated: true };
   }
   if (cls.family === 'phys') {
@@ -542,7 +549,7 @@ function attackModel(s, cls, Wover, skillId) {
   // the class element is its own 2nd job attack's (Cold Beam's Ice); Magic Claw and other 1st job spells have none
   const ha = sk(id), el = SKILL_ELEMENT[id] || (P.phase === 2 && id === cls.attack ? cls.element : null);
   return { range: spellRange({ S: (ha.mad || 0) / 100, magic: s.magic, int: s.int, M: mastery(num(ha.mastery)) }), hits: num(ha.attackCount) || 1,
-    crit: { rate: 0, dmg: 0 }, def: 'mdd', element: el, skill: id, targets };
+    crit: { rate: s.critRate / 100, dmg: s.critDmg / 100 - 1 }, def: 'mdd', element: el, skill: id, targets };
 }
 // Time between kills (walking to the next monster, respawns, loot) in casts. Without it, anything one cast kills
 // looked as good as a monster three levels of EXP richer, so a level 49 Cleric was sent to Zombie Mushrooms.
@@ -1150,8 +1157,8 @@ function withGain(s, cls, d) {
 
 // How a gain plays at your spot: the Train tab's simulation rerun on the few monsters that matter, with the dice
 // pinned to your stats as they are now, so the only thing that changes is the gain.
-function spotModel(s, cls, rank) {
-  const ids = new Set(rank.slice(0, 6).map(m => m.id)), mobs = DATA.mobs.filter(m => ids.has(m.id)), seed = hash(JSON.stringify(s));
+function spotModel(s, cls, rank, seed = hash(JSON.stringify(s))) {
+  const ids = new Set(rank.slice(0, 6).map(m => m.id)), mobs = DATA.mobs.filter(m => ids.has(m.id));
   const memo = {}, at = d => memo[JSON.stringify(d)] || (memo[JSON.stringify(d)] = rankWith(withGain(s, cls, d), cls, { ...DATA, mobs }, 150, seed));
   // Your spot is the Train tab's pick; the gains are measured on it, so both tabs name the same monster.
   const base = at({}), here = rank[0] && base.find(m => m.id === rank[0].id);
@@ -1194,8 +1201,8 @@ function standing(s, cls, spot) {
 // How to get there: leveling on the AP plan, then the scrolls (planScrolls' rows), each with the levels where the best step
 // lands half the time and every time, and the cheapest rows that reach it together marked.
 const BRACKET_N = 500, SQUARES = 13, SQUARE = 5, SURE = 0.98, LEVELS_AHEAD = 20;
-function bracket(s, cls, scrolls, ap, swaps = []) {
-  const stat = physical(cls) ? 'wat' : 'mad', alt = cls.mainStat, seed = hash(JSON.stringify(s)), memo = new Map(), lvMemo = new Map();
+function bracket(s, cls, scrolls, ap, swaps = [], seed = hash(JSON.stringify(s))) {
+  const stat = physical(cls) ? 'wat' : 'mad', alt = cls.mainStat, memo = new Map(), lvMemo = new Map();
   const statsFor = lv => lv === s.level ? s : lvMemo.get(lv) || (lvMemo.set(lv, statsAt(s, cls, lv, ap)), lvMemo.get(lv));
   // one monster at a level with a gain: the kills per cast count and the pace (dice pinned to your stats now)
   const sim = (mob, d = {}, lv = s.level) => {
@@ -1896,11 +1903,15 @@ function setOpen(id, open, key) {
   if (key) ui.deps.store.set(key, open ? '1' : '');
 }
 const toggle = (id, key) => setOpen(id, ui.root.querySelector('#' + id).hidden, key);
+// A mage's form has no crit box, so another class's typed crit would count unseen: dropped. A read one is the character's own.
+function dropHiddenCrit(id) {
+  if (CLASSES[id].family === 'spell') for (const k of ['critRate', 'critDmg']) if (!ui.read.has('v:' + k)) delete ui.form.v[k];
+}
 // Switching class keeps the numbers but drops a weapon the new class can't hold.
 function pickClass(id) {
   if (!CLASSES[id]) return;
   if (window.track && ui.form.cls !== id) window.track('class_picked', { cls: id });
-  if (ui.form.cls !== id) { delete ui.form.gear; delete ui.form.gearDone; }
+  if (ui.form.cls !== id) { delete ui.form.gear; delete ui.form.gearDone; dropHiddenCrit(id); }
   ui.form.cls = id;
   const w = ui.form.v.weapon && ui.data.gear.find(x => x.id === Number(ui.form.v.weapon));
   if (w && !(CLASSES[id].weapons || []).includes(w.slot)) { delete ui.form.v.weapon; delete ui.form.v.wat; }
@@ -2990,7 +3001,7 @@ function readOk(keys, vals) {
 // skill level above its max is skipped. Boxes the form doesn't show are kept for when the class changes. Filled boxes are marked.
 function take({ cls, values = {}, skills = {} } = {}) {
   const filled = [], skipped = [];
-  if (CLASSES[cls] && cls !== ui.form.cls) { ui.form.cls = cls; delete ui.form.gear; delete ui.form.gearDone; }
+  if (CLASSES[cls] && cls !== ui.form.cls) { ui.form.cls = cls; delete ui.form.gear; delete ui.form.gearDone; dropHiddenCrit(cls); }
   const c = CLASSES[ui.form.cls], shown = formKeys(c), vals = {};
   for (const [k, x] of Object.entries(values)) if (LABEL[k] && !blank(x)) vals[k] = x;
   if ('atkMin' in vals || 'atkMax' in vals) {
@@ -3522,5 +3533,6 @@ const estimatedNote = () => E('p', { id: 'b-estimated', class: 'k-foot b-badge',
 
 window.Builds = { panel, bracket, planSkills, skillsFor, skillsAt, slotOf, comparePaths, resetLine, roadBar, modelRoads, MODEL_ATTACKS, roadLine, ROADS, roadIds, roadState, recognize, ZERO_OK, REACH, HOLD, ROAD_KILLS, roadTarget, mainAttack, crowdHits, rankWith, attackModel, statsAt, planAP, pathClass, firstJobSkills, indieMagic, roadStats, tuneSeconds, expMinOf, EXP_TABLE, STEP_SEC, expHour, hoursTo, healRange, HEAL, standingText, KILL_GAP, CLASSES, BRANCHES, branchOf, weaponsFor, mastery, physRange, spellRange, weaponAttackFromMax, WEAPONS, CHECKED_WEAPONS, windowRange, levelScale, hitChance, defend, elemMult, makeRng, castsToKill,
   validateStats, rankMobs, rankMaps, mapRuns, whereList, buildGuide, pointsPlan, mount, fill, refresh, signedOut, shrinkImage, take, classOf,
-  dropGroups, findItems, droppers, meowMap, wearers, kindOf, gainRange, trusted, bestScroll, money, plural, mobFit, wornFrom, keepWorn, wearable, wornSlots, wornCount, nextSet, swapRows };
+  dropGroups, findItems, droppers, meowMap, wearers, kindOf, gainRange, trusted, bestScroll, money, plural, mobFit, wornFrom, keepWorn, wearable, wornSlots, wornCount, nextSet, swapRows,
+  fightModels, fightOf, killCounts, spotModel, planScrolls, sureScroll, planGear, typicalSkills };
 })();
