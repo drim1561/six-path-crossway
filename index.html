@@ -4026,7 +4026,7 @@ const CONFIG = {
   heneFirst: true,
   discordInvite: 'https://discord.gg/nUc4QferBr',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-22a',
+  version: '2026-12-22b',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4957,7 +4957,7 @@ const nlFun = (() => {
     const top = Math.min(...wins.map(r => r.top)), row = wins.filter(r => r.top - top < 4), left = Math.min(...row.map(r => r.left));
     // 60px between the strip and the row for Pip in its hat: a tab with less gets the rest above it, once
     const room = top - document.querySelector('.topbar').getBoundingClientRect().bottom, main = document.getElementById('view-' + view);
-    if (room < 60 && !main.dataset.room) { main.dataset.room = ''; main.style.marginTop = parseFloat(getComputedStyle(main).marginTop) + 60 - room + 'px'; return place(); }
+    if (room < 60 && !('room' in main.dataset)) { main.dataset.room = ''; main.style.marginTop = parseFloat(getComputedStyle(main).marginTop) + 60 - room + 'px'; return place(); }
     pip.style.left = left + scrollX + 'px'; pip.style.top = top + scrollY - 50 + 'px';   // its legs end 2px above its box's foot, so they stand on the edge
     pip.style.setProperty('--run', Math.max(0, Math.max(...row.map(r => r.right)) - left - 64) + 'px');
     pip.dataset.on = '1';

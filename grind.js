@@ -2837,7 +2837,8 @@ function mount(root, deps) {
     panelLoot(s, saved);
     renderSecParty(po, o); renderPartyFold(po);
     // Kills a minute (opened): EXP an hour's number, over the EXP of each kill of yours (GrindSession.expPerKill). No map known, or party lines that can't say: a dot. A saved run has no window
-    const avg = s ? perKill(s, mapOfNow(s)) : null, kp = !saved && s ? killsPerMin(ep.win === '5' ? o.pace[5].earnHr : o.earnHr, perKill(s, mapOfNow(s), ep.win === '5' ? 5 : null)) : null;
+    const avg = s ? perKill(s, mapOfNow(s)) : null, five = ep.win === '5' && o.pace[5],   // (in a bonus stage ep is the stage's, and the run can be younger than 5 minutes)
+      kp = !saved && s ? killsPerMin(five ? five.earnHr : o.earnHr, perKill(s, mapOfNow(s), five ? 5 : null)) : null;
     show(SP.killsBox, !saved && !isEnd);
     put(SP.kills, kp ? fmtKills(kp.perMin) : '·');
     put(SP.killsSub, kp ? '1 every ' + (kp.every < 100 ? Math.max(1, Math.round(kp.every)) + ' s' : Math.round(kp.every / 60) + ' min') : '');
