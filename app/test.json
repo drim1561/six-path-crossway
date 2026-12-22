@@ -1,15 +1,15 @@
 {
-  "version": "2.0.9",
-  "notes": "Settings is shorter: Look and You, then every other switch folded under More. Anonymous takes the place of My name on Top eaters, and your class comes from your character's job.",
-  "pub_date": "2026-12-21T14:29:24.680Z",
+  "version": "2.0.10",
+  "notes": "",
+  "pub_date": "2026-12-22T02:33:03.671Z",
   "platforms": {
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUJqSzNlOWlMK3dVOHZzckEvVlhsMDlLVWVrS3VFSzUreUpYdkdEYUJWMlp1em1kSXJ5TGJNcHVIT0QybmdlVyt5QkJNNjNpZXI3elpmMGFHenIxeWdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODYzMzYwCWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjlfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMC45CjJkdXQraHBXbHVUMW4wc0pvWCthRFQ5UVBuTmFlYk9xTjFoOWhpbjhTUGF5WGpjOHQvUkJSejF4d2c4blkyK0U3YytUbmlmak5TTkZZOU96eW1GUkRRPT0K",
-      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.9/SixPathOverlay_2.0.9_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWU1CZE56MXNlcWp0MzJPVEZhOEFMYm5WUTNTQXY1R3VaRDNESkFoVEF4eG5IcFgxdGZMOWRFUUJQRW9CSjNwVnc4SGw5N0tNc0tSdEhCbnZqbEpzelF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTA2NzgwCWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjEwX3g2NC1zZXR1cC5leGUJdmVyc2lvbjoyLjAuMTAKZURFOG9pckFHV3lFajBqY2MyLzlMZkUyT3FMYU5nQnZoRTlBQmxrQTlvbHBKQmJqNTU1TUNaVmxFZGxkY1FMaWZhVTJNdHBoZHpqVjZaRGZZRmZaQ1E9PQo=",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.10/SixPathOverlay_2.0.10_x64-setup.exe"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUJqSzNlOWlMK3dVOHZzckEvVlhsMDlLVWVrS3VFSzUreUpYdkdEYUJWMlp1em1kSXJ5TGJNcHVIT0QybmdlVyt5QkJNNjNpZXI3elpmMGFHenIxeWdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODYzMzYwCWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjlfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMC45CjJkdXQraHBXbHVUMW4wc0pvWCthRFQ5UVBuTmFlYk9xTjFoOWhpbjhTUGF5WGpjOHQvUkJSejF4d2c4blkyK0U3YytUbmlmak5TTkZZOU96eW1GUkRRPT0K",
-      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.9/SixPathOverlay_2.0.9_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWU1CZE56MXNlcWp0MzJPVEZhOEFMYm5WUTNTQXY1R3VaRDNESkFoVEF4eG5IcFgxdGZMOWRFUUJQRW9CSjNwVnc4SGw5N0tNc0tSdEhCbnZqbEpzelF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTA2NzgwCWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjEwX3g2NC1zZXR1cC5leGUJdmVyc2lvbjoyLjAuMTAKZURFOG9pckFHV3lFajBqY2MyLzlMZkUyT3FMYU5nQnZoRTlBQmxrQTlvbHBKQmJqNTU1TUNaVmxFZGxkY1FMaWZhVTJNdHBoZHpqVjZaRGZZRmZaQ1E9PQo=",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.10/SixPathOverlay_2.0.10_x64-setup.exe"
     }
   }
 }
