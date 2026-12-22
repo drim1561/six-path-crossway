@@ -2416,8 +2416,34 @@ function hoverTitle(src, q, s, ids) {
 // look's readBag answer (its box places the window); the shop is where readShop last found it. Nothing else is searched.
 // win: { rect, s, tabs } one more place to look (the tests' crops)
 // { ok, ids (every Use and Etc id with that picture), tab, stats: {}, cell, e, next, at, s } or { ok: false, reason, at }
+// The places a look reads, as one number from every 2nd pixel each way, the 2 lowest bits of each colour dropped against a stream's noise (a tooltip or the pointer changes far more than that),
+// and how long they've stood just so (the Overlay's HOVER_STILL_MS, live.rs): hovering an item moves the pointer over them, and
+// its tooltip comes up right away, so with none found for 2 s none comes and the next looks are skipped. A capture without the
+// pointer wouldn't show it moving, so one look a second is made anyway (3 ms a second)
+const HOVER_STILL_MS = 2000, HOVER_RECHECK_MS = 1000;
+let hoverStill = null;
+function hoverSig(src, wins) {
+  const { w: FW, h: FH } = sizeOf(src); let h = 7;
+  for (const w of wins) {
+    const x = Math.max(0, Math.round(w.rect.x)), y = Math.max(0, Math.round(w.rect.y)), W = Math.min(FW - x, Math.round(w.rect.w)), H = Math.min(FH - y, Math.round(w.rect.h));
+    if (W < 1 || H < 1) continue;
+    const g = ctx2d(W, H); g.drawImage(src, x, y, W, H, 0, 0, W, H);
+    const D = new Uint32Array(g.getImageData(0, 0, W, H).data.buffer);
+    for (let j = 0; j < H; j += 2) for (let i = 0, o = j * W; i < W; i += 2) h = Math.imul(h ^ (D[o + i] & 0xfcfcfcfc), 16777619);
+  }
+  return h;
+}
+// a tooltip's square and the title line under it (every 8th pixel of them), its place and the tabs looked at: two scrolls of
+// one picture in the same slot (the bag scrolled) differ only in the title
+function hoverKey(src, q, s, where) {
+  const { w: FW } = sizeOf(src), sq = Math.round(TIP.sq * s);
+  const img = region(src, q.x - 4, q.y - 4, sq + 8, sq + 8), line = region(src, q.x, q.y + (HOVER.dotY - q.line * TIP.line - 6) * s, Math.min(300 * s, FW - q.x), 12 * s);
+  let key = q.x + ',' + q.y + ',' + where;
+  for (const px of [img.data, line.data]) { let h = 0; for (let i = 0; i < px.length; i += 32) h = (h * 31 + px[i] + px[i + 1] * 3 + px[i + 2] * 7) | 0; key += ',' + h; }
+  return key;
+}
 function readHoverTip(src, o) {
-  if (!loot) return { ok: false, reason: 'no pictures' };
+  if (!loot) { hoverStill = null; return { ok: false, reason: 'no pictures' }; }
   const bag = o && o.bag, wins = [];
   if (bag && bag.ok && loot.sets[bag.tab]) {
     const win = windowOf(bag.box), g0 = slotRect(win, 0, 0), g1 = slotRect(win, SLOT.rows - 1, SLOT.cols - 1);
@@ -2431,7 +2457,13 @@ function readHoverTip(src, o) {
     if (isRed(k.data, 0) || isRed(k.data, (k.w * k.h - 1) * 4)) wins.push({ rect: { x: at.x0, y: at.y0 + SHOP.ly * at.s, w: 465 * at.s, h: (379 - SHOP.ly) * at.s }, s: at.s, tabs: ['Equip', 'Use', 'Etc'] });
   }
   if (o && o.win) wins.push(o.win);
-  if (!wins.length) return { ok: false, reason: 'no bag or shop' };
+  if (!wins.length) { hoverStill = null; return { ok: false, reason: 'no bag or shop' }; }
+  // the places as they were: no tooltip for 2 s, no look; a tooltip found stays the same answer while its square and title are
+  // what they were (o.now: the clock a test sets)
+  const now = (o && o.now) || Date.now(), sig = hoverSig(src, wins), where = wins.map(w => w.tabs.join()).join('/');
+  const st = hoverStill && hoverStill.sig === sig ? hoverStill : (hoverStill = { sig, since: now, none: false, tip: null, at: -Infinity });
+  if (st.none && now - st.since >= HOVER_STILL_MS && now - st.at < HOVER_RECHECK_MS) return { ok: false, reason: 'no tooltip', still: true };
+  if (st.tip && lastHover && hoverKey(src, st.tip.q, st.tip.s, where) === lastHover.key) return Object.assign({}, lastHover.r, { same: true });
   // the tooltip opens just right of and under the pointer, or is pushed left and up by the game's edges, so it lies on the
   // window or a tooltip's width right of it and some way under. Rows 1.5 base px apart find any light square there (the
   // picture breaks every row through it, so only the square's few clear rows over and under it show a long run); only
@@ -2462,6 +2494,7 @@ function readHoverTip(src, o) {
   // the edge of where it was looked at, or with no navy left of it, is a slot's grey (the Equipment window's, which shows the item
   // worn there). As native hover.rs
   const whole = sqs.filter(q => !q.cut && navyLeft(src, q, s) >= 0.5).sort((a, b) => a.x - b.x)[0];
+  st.none = !whole; st.at = now;
   if (!whole) return sqs.some(q => q.cut) ? { ok: false, reason: 'cut off', at: { x: sqs[0].x, y: sqs[0].y } } : { ok: false, reason: 'no tooltip' };
   // one stretch for the pictures while the window stays (a stretch measured off each square changed by a pixel's worth from
   // look to look and stretched all 900 pictures again each time)
@@ -2470,9 +2503,8 @@ function readHoverTip(src, o) {
   const img = region(src, q.x - 4, q.y - 4, sq + 8, sq + 8); img.s = s;
   // the same square and title as the last look (every 8th pixel of them): the same answer. The title counts too: two
   // scrolls of one picture in the same slot (the bag scrolled) differ only there
-  let key = q.x + ',' + q.y + ',' + wins.map(w => w.tabs.join()).join('/');
-  const line = region(src, q.x, q.y + (HOVER.dotY - q.line * TIP.line - 6) * s, Math.min(300 * s, FW - q.x), 12 * s);
-  for (const px of [img.data, line.data]) { let h = 0; for (let i = 0; i < px.length; i += 32) h = (h * 31 + px[i] + px[i + 1] * 3 + px[i + 2] * 7) | 0; key += ',' + h; }
+  const key = hoverKey(src, q, s, where);
+  st.tip = { q: { x: q.x, y: q.y, line: q.line }, s };
   if (lastHover && lastHover.key === key) return Object.assign({}, lastHover.r, { same: true });
   const done = r => { lastHover = { key, r }; return r; };
   const cellsOf = tabs => [...new Set(tabs.flatMap(t => loot.sets[t].map(x => x.cell)))].filter(c => loot.idsBy.has(c));

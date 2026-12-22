@@ -38,6 +38,11 @@ function readPace({ since, early = since, fast, moved, hands }) {
   if (hands) return false;
   return since < 0 || since >= 1400 || (!!fast && !!moved && early >= 500);
 }
+// does this fast tick look at the hover price? While the bag (its last read) or a shop is open, 100 ms after the last look at
+// the least, never under the hands. Today's pace looks once in readLoot, on the 0.5 s tick
+function hoverDue({ fast, hands, since, bag, shop }) {
+  return !!fast && !hands && !!(bag || shop) && (since < 0 || since >= 100);
+}
 function swapSeen(k, id, value) {
   if (!k.id || !id || id === k.id) { k.swap = null; return true; }
   if (!k.swap || k.swap.id !== id) k.swap = { id, n: 0, need: Math.abs(value - k.v) <= SWAP_NEAR ? SWAP_NEAR_READS : SWAP_READS };
@@ -1865,6 +1870,8 @@ function mount(root, deps) {
     if (FAST) st.pickMs = st.pickMs == null ? performance.now() - a : st.pickMs * 0.9 + (performance.now() - a) * 0.1;
     if (PACE) paced('pickups', a);
     if (!st.mapsAsked) { st.mapsAsked = true; loadMaps(); loadBuffs(); }
+    // the hover price looks on every fast tick, at the bag's last read or the shop (the same look readLoot makes, sooner)
+    if (session && lootOn && lootReady && info.w === st.fw && info.h === st.fh && hoverDue({ fast: FAST, hands: info.hands, since: Date.now() - (st.hoverT || 0), bag: !!st.hbag, shop: st.shopOpen })) hoverLook(src, st.hbag);
     // a clock set back (a replay) reads in full; without fast every full read is a tick, so the two are the same
     const since = st.tickT ? Date.now() - st.tickT : Infinity, early = st.lastFull ? Date.now() - st.lastFull : Infinity;
     let moved = false;
@@ -2233,8 +2240,17 @@ function mount(root, deps) {
       }
     }
     // the hover price: a tooltip over the bag's Use or Etc tab or the shop's lists (spec 2026-12-20-hover-price), Count my loot on
-    if (session && lootOn && lootReady && ((bag && bag.ok) || st.shopOpen)) hoverSaw(S.readHoverTip(src, { bag }), Date.now());
+    // the bag's last good read places the hover looks, the fast ticks between and the ones a tooltip makes: a gear tooltip over the
+    // meso box reads as no inventory, and the bag is only gone once it has been for BAG_NEAR_MS (the other tab's find, 2026-12-21)
+    const bagNear = st.mesoOpen || Date.now() - (st.mesoSeen || -Infinity) < BAG_NEAR_MS;
+    st.hbag = bag && bag.ok ? bag : bagNear ? st.hbag : null;
+    if (session && lootOn && lootReady && (st.hbag || st.shopOpen)) { if (!FAST || hoverDue({ fast: true, since: Date.now() - (st.hoverT || 0), bag: true })) hoverLook(src, st.hbag); }
     else if (HV.shown) hoverSaw({ ok: false, reason: 'no bag or shop' }, Date.now());
+  }
+  function hoverLook(src, bag) {
+    const a = PACE && performance.now(); st.hoverT = Date.now();
+    hoverSaw(MS().readHoverTip(src, { bag }), st.hoverT);
+    if (PACE) paced('hover', a);
   }
   function saveFrame(src, info) {
     const c = document.createElement('canvas'); c.width = info.w; c.height = info.h; c.getContext('2d').drawImage(src, 0, 0);
@@ -4498,5 +4514,5 @@ function mount(root, deps) {
   return reporter;
 }
 
-window.Grind = { mount, classOfJob, nextTab, perFmt, perLine, runRow, railIcon, RAIL_ICONS, pixelSvg, arrowed, fmtK, clock, health, whereNow, askNext, foundNext, pickupWords, potionTile, potionTiles, expPick, killsPerMin, fmtKills, shroomLine, elapsedSecs, lifetime, lootItem, eatLines, clockLine, swapSeen, readPace };
+window.Grind = { mount, classOfJob, nextTab, perFmt, perLine, runRow, railIcon, RAIL_ICONS, pixelSvg, arrowed, fmtK, clock, health, whereNow, askNext, foundNext, pickupWords, potionTile, potionTiles, expPick, killsPerMin, fmtKills, shroomLine, elapsedSecs, lifetime, lootItem, eatLines, clockLine, swapSeen, readPace, hoverDue };
 })();
