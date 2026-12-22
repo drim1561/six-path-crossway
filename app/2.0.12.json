@@ -1,0 +1,15 @@
+{
+  "version": "2.0.12",
+  "notes": "",
+  "pub_date": "2026-12-22T22:58:51.227Z",
+  "platforms": {
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUhTTlNwNk4wWUwrVGhtWEo4QlpqelptTDZhaWw2TktLMWZpSER2dHZZYUJhcHhleW1tOWxQTUcrSWJpdmwvVmhXdHl6ZG9vV3g5VGliK2pBOUlkR2dVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTgwMzI3CWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjEyX3g2NC1zZXR1cC5leGUJdmVyc2lvbjoyLjAuMTIKRDJUNmt0ckpkUytpZXhFWFNnODhTV09LVW9raVBYYzVsaVRCUjN2dUpGckVQM0djUkZmaGZJcElqbnhteEwyc2h4ZEZQR3R1dW9ScmExQ1BZTG9UQ0E9PQo=",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.12/SixPathOverlay_2.0.12_x64-setup.exe"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUhTTlNwNk4wWUwrVGhtWEo4QlpqelptTDZhaWw2TktLMWZpSER2dHZZYUJhcHhleW1tOWxQTUcrSWJpdmwvVmhXdHl6ZG9vV3g5VGliK2pBOUlkR2dVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTgwMzI3CWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjEyX3g2NC1zZXR1cC5leGUJdmVyc2lvbjoyLjAuMTIKRDJUNmt0ckpkUytpZXhFWFNnODhTV09LVW9raVBYYzVsaVRCUjN2dUpGckVQM0djUkZmaGZJcElqbnhteEwyc2h4ZEZQR3R1dW9ScmExQ1BZTG9UQ0E9PQo=",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.12/SixPathOverlay_2.0.12_x64-setup.exe"
+    }
+  }
+}
