@@ -45,7 +45,7 @@ export function allowed(origin) {
   try { u = new URL(origin); } catch (e) { return false; }
   if (u.protocol !== 'https:' || u.origin !== origin) return false;
   const h = u.hostname;
-  return h === 'sixpathcrossway.pages.dev' || h.endsWith('.sixpathcrossway.pages.dev') || h === 'drim1561.github.io';
+  return h === 'sixpathcrossway.pages.dev' || h.endsWith('.sixpathcrossway.pages.dev');
 }
 export const cors = origin => ({ 'access-control-allow-origin': origin, vary: 'Origin' });
 const answer = (status, body, origin) => Response.json(body, { status, headers: origin ? cors(origin) : {} });

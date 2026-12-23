@@ -18,7 +18,7 @@ jobs:
           SUPABASE_KEY: sb_publishable_jrTt8oA1GJxSyPmK-64MZQ_hHZ6R4by  # public by design, it is in index.html too
         run: |
           curl -fsS "$SUPABASE_URL/rest/v1/sightings?select=id&limit=1" -H "apikey: $SUPABASE_KEY" -o /dev/null
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - name: Monthly stamp so GitHub keeps this schedule on
         run: |
           if [ "$(date -u +%d)" -le 3 ]; then

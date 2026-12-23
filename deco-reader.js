@@ -23,9 +23,9 @@
   var SURE = 30, LEAD = 1.5;
   // the matcher's rough first pass keeps this many pictures for the full slide (crate-reader.js Matcher, keep). On the
   // fixtures at five game sizes (295 slots) 24 gave every name the full slide gives and 16 lost three (40 costs a
-  // third more at 1080p, where every pixel is looked at). A slot left with no name gets the full slide after all, so
-  // the rough pass can cost time but never a name
-  var KEEP = 24;
+  // third more at 1080p, where every pixel is looked at). A slot left with no name gets the full slide over the FULL nearest
+  // instead: far past any place a right picture has had, and a look stays under 200 ms however many crates there are
+  var KEEP = 24, FULL = 300;
 
   function grab(src, x, y, w, h) {
     x = Math.max(0, Math.round(x)); y = Math.max(0, Math.round(y)); w = Math.round(w); h = Math.round(h);
@@ -66,7 +66,7 @@
         if (!got || !sure(got)) {
           // the full slide is long, so on a budget it waits for a look of its own
           if (got && until && did) { slow[key] = true; return { pending: true }; }
-          got = m.match(r, area, s, skip);
+          got = m.match(r, area, s, skip, keep && FULL);
         }
         did++; delete slow[key];
         var out = { id: sure(got) ? got.id : null, e: +got.e.toFixed(1), next: +got.next.toFixed(1), top: got.top };
