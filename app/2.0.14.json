@@ -1,0 +1,15 @@
+{
+  "version": "2.0.14",
+  "notes": "The three dots menu opens over the panel, a test build is blue, and Get test versions early is easier to find and works right away",
+  "pub_date": "2026-12-23T02:41:49.197Z",
+  "platforms": {
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUNFRXBVYldDRThDZVBsL1BVWkhWL3NVN3pMVVhIQUtaTW94Zm9IS3JJU1AxR1JwNmVwdEIvWTlvMTkyOFVyTmZLR2MrbUVXcUk0c3NtZDFyL2ZFM1E4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTkzNzA1CWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjE0X3g2NC1zZXR1cC5leGUJdmVyc2lvbjoyLjAuMTQKdU1WQ1dOSjZlVFIwMkpqREc3NW5VSlFZUjRUM1kvUitDd3VpOXZ5bzZvZ1lQa2hqRHdCUlNxN0JpckRsdGJPa0xrcUR6N3VXZW5DZys0N1B5dldhRHc9PQo=",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.14/SixPathOverlay_2.0.14_x64-setup.exe"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUNFRXBVYldDRThDZVBsL1BVWkhWL3NVN3pMVVhIQUtaTW94Zm9IS3JJU1AxR1JwNmVwdEIvWTlvMTkyOFVyTmZLR2MrbUVXcUk0c3NtZDFyL2ZFM1E4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTkzNzA1CWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjE0X3g2NC1zZXR1cC5leGUJdmVyc2lvbjoyLjAuMTQKdU1WQ1dOSjZlVFIwMkpqREc3NW5VSlFZUjRUM1kvUitDd3VpOXZ5bzZvZ1lQa2hqRHdCUlNxN0JpckRsdGJPa0xrcUR6N3VXZW5DZys0N1B5dldhRHc9PQo=",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.14/SixPathOverlay_2.0.14_x64-setup.exe"
+    }
+  }
+}
