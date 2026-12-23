@@ -1,5 +1,5 @@
 {
-  "made": "2026-12-20",
+  "made": "2026-12-23",
   "guides": {
     "mage": {
       "id": "mage",
@@ -26,8 +26,8 @@
               {
                 "id": "qchaos",
                 "name": "Fire Arrow, then Teleport",
-                "hours": 57.9,
-                "lemons": 33909
+                "hours": 56.8,
+                "lemons": 33182
               }
             ]
           },
@@ -41,13 +41,13 @@
                 "id": "qchaos",
                 "name": "Beam, then Teleport",
                 "hours": 56.2,
-                "lemons": 25333
+                "lemons": 25305
               },
               {
                 "id": "beam",
                 "name": "Beam first",
-                "hours": 57,
-                "lemons": 29723
+                "hours": 57.1,
+                "lemons": 30108
               }
             ]
           },
@@ -58,28 +58,28 @@
             "line": "Heal hits the undead and keeps a party up, so Clerics are wanted everywhere.",
             "roads": [
               {
-                "id": "arrow",
-                "name": "Holy Arrow first",
-                "hours": 56.8,
-                "lemons": 32883
-              },
-              {
                 "id": "heal",
                 "name": "Heal first",
-                "hours": 57,
-                "lemons": 31893
+                "hours": 56.7,
+                "lemons": 31660
+              },
+              {
+                "id": "arrow",
+                "name": "Holy Arrow first",
+                "hours": 58.1,
+                "lemons": 35134
               },
               {
                 "id": "meso",
                 "name": "Meso saver",
-                "hours": 60.9,
-                "lemons": 27705
+                "hours": 60.2,
+                "lemons": 28305
               },
               {
                 "id": "teleport",
                 "name": "Teleport first",
-                "hours": 62.5,
-                "lemons": 29531
+                "hours": 61.8,
+                "lemons": 28827
               }
             ]
           }
@@ -103,7 +103,7 @@
                     "mob": "Jr. Necki",
                     "map": "Warning Street : The Swamp of Despair III",
                     "mapId": 10003092,
-                    "expHour": 21200
+                    "expHour": 21800
                   }
                 ],
                 "tryNext": {
@@ -322,7 +322,7 @@
                     "mob": "Raffle",
                     "map": "Shallow Passage : Forgotten Entrance II",
                     "mapId": 10006050,
-                    "expHour": 99100
+                    "expHour": 98600
                   },
                   {
                     "from": 40,
@@ -330,7 +330,7 @@
                     "mob": "Tortie",
                     "map": "Florina Road : Hot Sand",
                     "mapId": 10007040,
-                    "expHour": 102700
+                    "expHour": 103900
                   }
                 ],
                 "tryNext": {
@@ -418,7 +418,7 @@
                 }
               ],
               "hours": 21.2,
-              "lemons": 9087
+              "lemons": 9032
             }
           ]
         },
@@ -441,19 +441,19 @@
                 "stages": [
                   {
                     "from": 40,
-                    "to": 43,
+                    "to": 42,
                     "mob": "Tortie",
                     "map": "Florina Road : Hot Sand",
                     "mapId": 10007040,
-                    "expHour": 107400
+                    "expHour": 106800
                   },
                   {
-                    "from": 44,
+                    "from": 43,
                     "to": 46,
                     "mob": "Rafflesia",
                     "map": "Hidden Street : Hanging Gardens of Rot",
                     "mapId": 10006022,
-                    "expHour": 134600
+                    "expHour": 126900
                   },
                   {
                     "from": 47,
@@ -461,7 +461,7 @@
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 142200
+                    "expHour": 142800
                   },
                   {
                     "from": 49,
@@ -469,7 +469,7 @@
                     "mob": "Croco",
                     "map": "Warning Street : Dangerous Croko II",
                     "mapId": 10003094,
-                    "expHour": 145200
+                    "expHour": 147500
                   }
                 ],
                 "tryNext": {
@@ -563,8 +563,8 @@
                   "cozy": 1491
                 }
               ],
-              "hours": 36.7,
-              "lemons": 24822
+              "hours": 35.6,
+              "lemons": 24150
             }
           ]
         },
@@ -592,7 +592,7 @@
                     "mob": "Zombie Mushroom",
                     "map": "Dungeon : Ant Tunnel III",
                     "mapId": 10005062,
-                    "expHour": 129200
+                    "expHour": 128700
                   }
                 ],
                 "tryNext": {
@@ -672,8 +672,8 @@
                   "cozy": 1467
                 }
               ],
-              "hours": 21,
-              "lemons": 8191
+              "hours": 21.2,
+              "lemons": 8633
             },
             {
               "road": "qchaos",
@@ -701,7 +701,7 @@
                     "mob": "Glowshroom",
                     "map": "Hidden Street : Hanging Gardens of Rot",
                     "mapId": 10006022,
-                    "expHour": 91500
+                    "expHour": 90900
                   },
                   {
                     "from": 40,
@@ -709,7 +709,7 @@
                     "mob": "Tortie",
                     "map": "Florina Road : Hot Sand",
                     "mapId": 10007040,
-                    "expHour": 103900
+                    "expHour": 104500
                   }
                 ],
                 "tryNext": {
@@ -797,7 +797,7 @@
                 }
               ],
               "hours": 20.4,
-              "lemons": 6303
+              "lemons": 6297
             }
           ]
         },
@@ -825,7 +825,7 @@
                     "mob": "Jr. Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 1>",
                     "mapId": 10003066,
-                    "expHour": 170600
+                    "expHour": 171700
                   },
                   {
                     "from": 45,
@@ -833,7 +833,7 @@
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 220700
+                    "expHour": 224900
                   }
                 ],
                 "tryNext": {
@@ -913,8 +913,8 @@
                   "cozy": 1491
                 }
               ],
-              "hours": 36,
-              "lemons": 21532
+              "hours": 35.9,
+              "lemons": 21475
             },
             {
               "road": "qchaos",
@@ -934,23 +934,23 @@
                     "mob": "Tortie",
                     "map": "Florina Road : Hot Sand",
                     "mapId": 10007040,
-                    "expHour": 106200
+                    "expHour": 106800
                   },
                   {
                     "from": 46,
-                    "to": 49,
+                    "to": 48,
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 134600
+                    "expHour": 133400
                   },
                   {
-                    "from": 50,
+                    "from": 49,
                     "to": 50,
                     "mob": "Duskmander",
                     "map": "Deep Passage : Rotting Shaft II",
                     "mapId": 10006142,
-                    "expHour": 157000
+                    "expHour": 145800
                   }
                 ],
                 "tryNext": {
@@ -1045,7 +1045,7 @@
                 }
               ],
               "hours": 35.8,
-              "lemons": 19030
+              "lemons": 19008
             }
           ]
         },
@@ -1068,27 +1068,19 @@
                 "stages": [
                   {
                     "from": 30,
-                    "to": 36,
+                    "to": 37,
                     "mob": "Jr. Necki",
                     "map": "Warning Street : The Swamp of Despair III",
                     "mapId": 10003092,
                     "expHour": 76700
                   },
                   {
-                    "from": 37,
-                    "to": 39,
-                    "mob": "Jr. Wraith",
-                    "map": "Kerning City Subway : Line 2 <Area 1>",
-                    "mapId": 10003066,
-                    "expHour": 88500
-                  },
-                  {
-                    "from": 40,
+                    "from": 38,
                     "to": 40,
                     "mob": "Zombie Mushroom",
                     "map": "Dungeon : Ant Tunnel III",
                     "mapId": 10005062,
-                    "expHour": 95000
+                    "expHour": 89100
                   }
                 ],
                 "tryNext": {
@@ -1291,8 +1283,8 @@
                   "cozy": 1467
                 }
               ],
-              "hours": 20.3,
-              "lemons": 9634
+              "hours": 20.2,
+              "lemons": 9550
             },
             {
               "road": "arrow",
@@ -1400,8 +1392,8 @@
                   "cozy": 1467
                 }
               ],
-              "hours": 19.5,
-              "lemons": 7224
+              "hours": 20.9,
+              "lemons": 9557
             },
             {
               "road": "meso",
@@ -1418,19 +1410,11 @@
                 "stages": [
                   {
                     "from": 30,
-                    "to": 32,
+                    "to": 34,
                     "mob": "Jr. Necki",
                     "map": "Warning Street : The Swamp of Despair III",
                     "mapId": 10003092,
                     "expHour": 76700
-                  },
-                  {
-                    "from": 33,
-                    "to": 34,
-                    "mob": "Zombie Mushroom",
-                    "map": "Dungeon : Ant Tunnel III",
-                    "mapId": 10005062,
-                    "expHour": 93800
                   },
                   {
                     "from": 35,
@@ -1631,7 +1615,7 @@
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 121000
+                    "expHour": 120400
                   }
                 ],
                 "tryNext": {
@@ -1711,8 +1695,8 @@
                   "cozy": 1491
                 }
               ],
-              "hours": 40.2,
-              "lemons": 23671
+              "hours": 39.5,
+              "lemons": 22967
             },
             {
               "road": "heal",
@@ -1740,7 +1724,7 @@
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 174700
+                    "expHour": 172300
                   }
                 ],
                 "tryNext": {
@@ -1820,8 +1804,8 @@
                   "cozy": 1491
                 }
               ],
-              "hours": 36.7,
-              "lemons": 22259
+              "hours": 36.5,
+              "lemons": 22110
             },
             {
               "road": "arrow",
@@ -1936,8 +1920,8 @@
                   "cozy": 1491
                 }
               ],
-              "hours": 37.3,
-              "lemons": 25659
+              "hours": 37.2,
+              "lemons": 25577
             },
             {
               "road": "meso",
@@ -1954,19 +1938,11 @@
                 "stages": [
                   {
                     "from": 40,
-                    "to": 43,
+                    "to": 45,
                     "mob": "Jr. Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 1>",
                     "mapId": 10003066,
-                    "expHour": 105600
-                  },
-                  {
-                    "from": 44,
-                    "to": 45,
-                    "mob": "Mummydog",
-                    "map": "Victoria Road : Remains <Tomb> III",
-                    "mapId": 10004136,
-                    "expHour": 109200
+                    "expHour": 107400
                   },
                   {
                     "from": 46,
@@ -1974,7 +1950,7 @@
                     "mob": "Wraith",
                     "map": "Kerning City Subway : Line 2 <Area 3>",
                     "mapId": 10003068,
-                    "expHour": 125100
+                    "expHour": 128100
                   }
                 ],
                 "tryNext": {
@@ -2075,8 +2051,8 @@
                   "cozy": 1491
                 }
               ],
-              "hours": 40,
-              "lemons": 21325
+              "hours": 39.3,
+              "lemons": 21925
             }
           ]
         }
@@ -2088,8 +2064,8 @@
       },
       "pick": {
         "cleric": [
-          "arrow",
-          "heal"
+          "heal",
+          "arrow"
         ]
       },
       "foot": "Estimates from the game's numbers at the typical pace the Planner uses before a Grind run tunes it. The Planner gives the same guide for your own stats."

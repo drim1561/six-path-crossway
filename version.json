@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-23b",
-  "note": "A privacy page, and a question before counting visits",
+  "version": "2026-12-23c",
+  "note": "Fresh prices, and the Dec 23 crate shows what each prize is worth",
   "past": [
+    {
+      "version": "2026-12-23b",
+      "note": "A privacy page, and a question before counting visits"
+    },
     {
       "version": "2026-12-23a",
       "note": "The Dec 23 Mystery Fashion Crate is on NX Crates"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-21d",
       "note": "Report posts in #help-and-bugs get their Open and Bug or Idea tags"
-    },
-    {
-      "version": "2026-12-21c",
-      "note": "A mention typed in a report stays plain text in its public post"
     }
   ]
 }
