@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-23a",
-  "note": "The Dec 23 Mystery Fashion Crate is on NX Crates",
+  "version": "2026-12-23b",
+  "note": "A privacy page, and a question before counting visits",
   "past": [
+    {
+      "version": "2026-12-23a",
+      "note": "The Dec 23 Mystery Fashion Crate is on NX Crates"
+    },
     {
       "version": "2026-12-22c",
       "note": "Blue Snail no longer shows Gloves Attack Scroll as a drop"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-21c",
       "note": "A mention typed in a report stays plain text in its public post"
-    },
-    {
-      "version": "2026-12-21b",
-      "note": "A report's words get their own post in #help-and-bugs on our Discord"
     }
   ]
 }

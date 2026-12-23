@@ -7,11 +7,12 @@
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<!-- Google Tag Manager (anonymous usage stats; GA4 is configured inside the container) -->
+<!-- Google Tag Manager (usage stats; GA4 is configured inside the container). Loads only after a Yes in the cookie bar (consent.js). -->
 <script>
 window.dataLayer = window.dataLayer || [];
-window.track = function (name, params) { try { var e = { event: name }; for (var k in (params || {})) e[k] = params[k]; window.dataLayer.push(e); } catch (x) {} };
-(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-MDNKTKB5');
+window.track = function (name, params) { try { if (localStorage.getItem('bt.analytics') !== 'yes') return; var e = { event: name }; for (var k in (params || {})) e[k] = params[k]; window.dataLayer.push(e); } catch (x) {} };
+window.btLoadGtm = function () { if (window.btGtm || window.sixPathApp) return; window.btGtm = 1; (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-MDNKTKB5'); };
+try { if (localStorage.getItem('bt.analytics') === 'yes') window.btLoadGtm(); } catch (x) { /* storage blocked: no analytics */ }
 </script>
 <script>
 // the native look (spec 2026-12-20-native-look-design.md): on since 2.0 (class on <html>), ?look=native kept so old links work; on <html> so the pop-out copies it
@@ -64,6 +65,7 @@ window.BT_ERRORS = [];
 </script>
 <script src="pixel-icons.js"></script>
 <script src="update-line.js"></script>
+<script src="consent.js"></script>
 <style>
 :root {
   color-scheme: dark;
@@ -3520,7 +3522,6 @@ try { if (!window.sixPathApp && !Object.keys(localStorage).some(function (k) { r
   <i class="ns-fly" style="left:120px;top:90px;--x:40px;--y:-30px;--t:8s"></i><i class="ns-fly" style="right:200px;top:260px;--x:-36px;--y:44px;--t:11s"></i><i class="ns-fly" style="left:48%;top:14px;--x:24px;--y:12px;--t:7s"></i><i class="ns-fly" style="left:90px;bottom:150px;--x:44px;--y:-26px;--t:10s"></i><i class="ns-fly" style="right:130px;bottom:90px;--x:-20px;--y:-50px;--t:9s"></i>
   <i class="xw xw-flakes"></i><i class="xw xw-art xw-wreath"></i><i class="xw xw-art xw-fence"></i><i class="xw xw-art xw-snowman"></i><i class="xw xw-art xw-tree"></i><i class="xw xw-art xw-lantern"></i><i class="xw xw-art xw-snowlog"></i>
   </div><i class="xw xw-ground" aria-hidden="true"></i>
-<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MDNKTKB5" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <div id="testing" class="testing"><p data-path-off="Trail under construction. Grind is in testing, nothing is fully launched. See something odd?">Trail under construction. Grind and Your Path are in testing, nothing is fully launched. See something odd?</p><button id="testing-report" class="k-btn sm" type="button">Report a problem</button></div>
 <div id="update-line" class="upd" role="status" hidden><p><i class="upd-dot" aria-hidden="true"></i><span id="upd-t"></span></p><button id="upd-reload" class="k-btn sm key" type="button">Reload</button><p id="upd-small" class="upd-small" hidden></p></div>
 <header class="topbar" id="topbar"><i class="xmas xmas-snow" aria-hidden="true"></i><i class="xmas xmas-tree" aria-hidden="true"></i><div class="in">
@@ -4007,7 +4008,7 @@ try { if (!window.sixPathApp && !Object.keys(localStorage).some(function (k) { r
   <p class="small smallprint ups-foot">Every small change is in the guide's <a href="/docs/whats-new">What's new</a>.</p>
   </div>
 </main>
-<p id="credit" class="credit">Fan project, not affiliated with or endorsed by Nexon. MapleStory belongs to Nexon. · Prices from <a href="https://cozy.markets" target="_blank" rel="noopener">Cozy Markets</a> · Drops from <a href="https://meowdb.com" target="_blank" rel="noopener">NiaMeowDB</a> · <span id="credit-ver"></span><span id="credit-onwrap" hidden> · <span id="credit-on"></span></span><span id="credit-appwrap" hidden> · <span id="credit-app"></span></span></p>
+<p id="credit" class="credit">© 2026 Six Path Crossway, all rights reserved. Fan project, not affiliated with or endorsed by Nexon. MapleStory belongs to Nexon. · <a href="/privacy.html">Privacy</a> · <a href="#" onclick="if(window.btCookieChoice){btCookieChoice();}return false;">Cookies</a> · Prices from <a href="https://cozy.markets" target="_blank" rel="noopener">Cozy Markets</a> · Drops from <a href="https://meowdb.com" target="_blank" rel="noopener">NiaMeowDB</a> · <span id="credit-ver"></span><span id="credit-onwrap" hidden> · <span id="credit-on"></span></span><span id="credit-appwrap" hidden> · <span id="credit-app"></span></span></p>
 <button id="nl-pip" class="nl-pip" type="button" aria-label="Pip the pig: click to say hi"><span class="flip" aria-hidden="true"><span class="bod"><i class="ear l"></i><i class="ear r"></i><i class="eye l"></i><i class="eye r"></i><i class="snout"></i><i class="leg a"></i><i class="leg b"></i><i class="tail"></i></span></span><span class="bub" aria-live="polite"></span></button>
 <div class="nl-ground" aria-hidden="true"></div>
 <button id="flag" class="flag k-btn key" type="button" aria-label="Report a problem"><span class="flag-ico" aria-hidden="true"></span><span class="flag-txt">Report a problem</span></button>
@@ -4026,7 +4027,7 @@ const CONFIG = {
   heneFirst: true,
   discordInvite: 'https://discord.gg/nUc4QferBr',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-23a',
+  version: '2026-12-23b',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
