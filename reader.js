@@ -756,9 +756,10 @@ var SEEDS = {"glyphs":{"0":[{"g":[21,83,153,177,177,164,115,22,90,154,206,222,22
           feed.track.addEventListener('ended', function () { if (s === cur) stop('ended'); });
           // ticks from a worker, since a hidden tab slows the page's own timers down to once a minute
           try {
-            var url = URL.createObjectURL(new Blob(['setInterval(function () { postMessage(0); }, ' + o.every + ');'], { type: 'text/javascript' }));
+            var url = URL.createObjectURL(new Blob(['var out = 0; onmessage = function () { out = 0; }; setInterval(function () { if (!out) { out = 1; postMessage(0); } }, ' + o.every + ');'], { type: 'text/javascript' }));
             cur.worker = new Worker(url); URL.revokeObjectURL(url);
-            cur.worker.onmessage = tick;
+            // one tick out at a time: on a PC slower than the pace they piled up and the page stopped answering (2026-12-23)
+            cur.worker.onmessage = function () { try { tick(); } finally { cur.worker.postMessage(0); } };
           } catch (e) { cur.interval = setInterval(tick, o.every); }
           if (o.limit) cur.limit = setTimeout(function () { if (s === cur) stop('time'); }, o.limit);
           share.hidden = true; share.disabled = false; stopBtn.hidden = false;

@@ -1,1 +1,0 @@
-import{_ as t,o as a,c as o,ag as s}from"./chunks/framework.Df0kCEc1.js";const f=JSON.parse('{"title":"Install","description":"","frontmatter":{},"headers":[],"relativePath":"install.md","filePath":"install.md"}'),r={name:"install.md"};function n(i,e,l,h,d,c){return a(),o("div",null,[...e[0]||(e[0]=[s("",8)])])}const g=t(r,[["render",n]]);export{f as __pageData,g as default};

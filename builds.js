@@ -1336,7 +1336,7 @@ function planScrolls(s, cls, gear, spot, worn) {
       const expect = Math.round(cur.slots * t.rate / 100 * t.gain * 10) / 10, dmg = gainPct(s, cls, { [f.stat]: expect });
       const cost = t.price ? cur.slots * t.price : null;
       const range = gainRange(cur.slots, t.rate, t.gain);
-      return { tier: t.tier, rate: t.rate, cozy: t.cozy, price: t.price, sales: t.sales, src: t.src, expect, lo: range.lo, hi: range.hi, trusted: trusted(t), dmg, exp: spot.gain({ [f.stat]: expect }),
+      return { tier: t.tier, rate: t.rate, cozy: t.cozy, price: t.price, sales: t.sales, src: t.src, hene: t.hene, expect, lo: range.lo, hi: range.hi, trusted: trusted(t), dmg, exp: spot.gain({ [f.stat]: expect }),
         cost, per1: cost && dmg > 0 ? Math.round(cost / dmg) : null };
     });
     // The deal and the sort rest on trusted prices only; per1 stays on every priced tier for the Compare table.
@@ -1489,6 +1489,20 @@ function gainRange(slots, rate, gain) {
 }
 const FEW_SALES = 5;
 const trusted = t => t.price != null && (t.src !== 'sold3d' || t.sales >= FEW_SALES);
+// The scrolls' prices by the source picked: each tier keeps the file's own (Cozy's) and gets HeneFM's usual price in its place.
+// One HeneFM hasn't got has no price: Cozy's never stands in. rows: /api/fm's items, icons: loot-icons' items
+function reprice(data, hene, rows, icons) {
+  const byName = new Map();
+  if (hene && rows && icons) for (const id in rows) {
+    const [price, shops] = rows[id], name = icons[id] && icons[id][1].trim(), was = byName.get(name);
+    if (name && price > 0 && (!was || shops > was.sales)) byName.set(name, { price, sales: shops, src: 'hene', hene: id });
+  }
+  for (const f of data.scrolls) for (const t of f.tiers) {
+    t.was = t.was || { price: t.price, sales: t.sales, src: t.src, hene: null };
+    Object.assign(t, hene ? byName.get(f.family + ' Scroll: ' + t.tier) || { price: null, sales: 0, src: 'hene', hene: null } : t.was);
+  }
+}
+const FEW_SHOPS = 3;
 const bestScroll = scrolls => scrolls.find(c => c.deal) || scrolls.reduce((a, b) => !a || b.top > a.top ? b : a, null);
 const money = n => n >= 999500 ? +(n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n);
 const plural = n => /y$/.test(n) ? n.slice(0, -1) + 'ies' : /(ch|sh|x)$/.test(n) ? n + 'es' : /s$/.test(n) ? n : n + 's';
@@ -2087,14 +2101,14 @@ function renderOverview(g, cls) {
   const paid = route.rows.map(r => r.swap ? plainRow([E('b', {}, 'Swap to ' + aItem(r.item)), ...(r.marked ? [' ', tag.cloneNode(true)] : [])], money(r.cost),
     'In place of your ' + r.from + ': ' + changeText(r.gain) + ', clean. ' + money(r.price) + ' on Cozy. ' + sooner(r.sooner))
     : plainRow([E('b', {}, r.item + ', ' + plain(r.slots, 'slot') + ' left'), ...(r.marked ? [' ', tag.cloneNode(true)] : [])], money(r.cost),
-    (r.read ? '' : 'Guessing a clean ' + r.item + '. ') + r.slots + ' ' + r.tier + ' ' + shortFam(r.family) + (r.slots === 1 ? ' scroll, ' : ' scrolls, ') + gainText(r, r) + (r.sure ? ' for sure' : '') + '. ' + money(r.price) + ' each on Cozy.'
+    (r.read ? '' : 'Guessing a clean ' + r.item + '. ') + r.slots + ' ' + r.tier + ' ' + shortFam(r.family) + (r.slots === 1 ? ' scroll, ' : ' scrolls, ') + gainText(r, r) + (r.sure ? ' for sure' : '') + '. ' + money(r.price) + ' each on ' + (onHene() ? 'HeneFM' : 'Cozy') + '.'
     + (physical(cls) && r.per1 ? ' About ' + money(r.per1) + ' per 1% damage.' : '') + ' ' + sooner(r.sooner)));
   const set = route.set && plainRow([E('b', {}, 'All the marked ones and leveling')], route.set.sooner > 0 ? plain(route.set.sooner, 'level') + ' sooner' : money(route.set.cost),
     money(route.set.cost) + ' for all of them. ' + lands(route.set.levels), true);
   const getBlock = E('div', { class: 'b-block' }, sec('How to get there'), levelRow, ...paid, ...(set ? [set] : []),
     E('p', { class: 'small' }, route.rows.length ? (route.rows.every(r => r.read) ? 'These are your own items, read from their tooltips.'
       : (route.rows.some(r => r.read) ? 'The guessed ones are the usual item for that slot, clean.' : "Your gear isn't read yet, so the scrolls go on the usual items, clean.") + ' Press Read from game, open your Equipment window and hover each item to use your own.')
-      + ' Every number here moves as your stat window is read.' : g.worn && !g.scrolls.length ? 'No slots left on the gear you hovered.' : g.scrolls.length ? 'No recent Cozy prices for the scrolls your gear takes.' : 'No damage scrolls for your gear yet.'));
+      + ' Every number here moves as your stat window is read.' : g.worn && !g.scrolls.length ? 'No slots left on the gear you hovered.' : g.scrolls.length ? noScrollPrices() : 'No damage scrolls for your gear yet.'));
 
   const gearBlock = gearSetBlock(g.nextSet, g, sec);
   const a = g.ap[0], st = g.skills.steps.find(x => x.id), sk = g.skills;
@@ -2105,7 +2119,7 @@ function renderOverview(g, cls) {
   const pw = priceWhen(g.prices);
   box.replaceChildren(trainBlock, getBlock, gearBlock, quiet,
     E('div', { class: 'b-ovgo' }, go('train', 'Train tab'), ...(g.paths ? [go('paths', 'Skill paths tab')] : []), go('points', 'Points tab')),
-    E('p', { class: 'small b-foot' }, 'EXP an hour: ' + tuneText(g.tune) + (pw ? ' Prices from Cozy Markets, ' + pw + '.' : '')));
+    E('p', { class: 'small b-foot' }, 'EXP an hour: ' + tuneText(g.tune) + (pw ? (onHene() ? ' Gear prices' : ' Prices') + ' from Cozy Markets, ' + pw + '.' : '')), ...priceFoot('overview'));
   loadMobPics(); loadPics();
 }
 
@@ -2143,13 +2157,26 @@ function readStats() {
     if (!b) { rd.status = "The reader didn't load. Press Read stats to try again."; drawPanel(); } else if (!b.hidden && !b.disabled) b.click();
   });
 }
+// The one next step, the page's own order: the next gear when it's worth it, then the scroll or swap marked in How to get there, then leveling
+function nextStep(g) {
+  const b = g.bracket, r = b && b.route && (b.route.rows.find(x => x.marked) || b.route.rows[0]), up = g.nextSet && g.nextSet.best, pct = d => '+' + d.toFixed(1) + '%';
+  if (up) return { id: up.next.id, title: 'Upgrade to ' + aItem(up.next.name), line: 'Beats your ' + up.wearing.name + ' once finished, ' + money(up.cost), gain: '' };
+  if (r && r.swap) return { id: r.itemId, title: 'Swap to ' + aItem(r.item), line: 'You wear ' + aItem(r.from) + ', ' + money(r.cost), gain: pct(r.dmg) };
+  if (r) return { id: r.itemId, title: 'Scroll your ' + r.item, line: plain(r.slots, 'slot') + ', ' + money(r.cost), gain: pct(r.dmg) };
+  return { title: 'Level up', line: 'Nothing to buy takes a cast off yet.', gain: '' };
+}
 function drawPanel() {
   const box = ui.panelBox;
-  if (!box || !ui.pg) return;
-  const [g, cls] = ui.pg, read = ui.form.from !== 'friend' && ui.form.from !== 'community', note = ui.panelAsk && panelNote();
+  if (!ui.pg) return;
+  const [g, cls] = ui.pg, read = ui.form.from !== 'friend' && ui.form.from !== 'community';
+  // for Home in Grind's panel, which shows it without loading this file. A friend's build leaves yours there, and so does
+  // a page still without HeneFM's scroll prices: its step would leave the scrolls out
+  if (read && !(g.ok && onHene() && !fm.rows)) ui.deps.store.set('grind.pathStep', g.ok ? JSON.stringify(nextStep(g)) : '');
+  if (!box) return;
+  const note = ui.panelAsk && panelNote();
   const btn = E('button', { type: 'button', class: 'g-smore', 'data-read': '', onclick: readStats }, 'Read stats');
   const head = E('h3', { class: 'g-sh' }, E('span', {}, 'Your Path'), E('small', {}, g.ok && read ? 'Lv ' + g.stats.level + ' ' + cls.name : ''));
-  if (!g.ok || !read) return box.replaceChildren(head, E('p', { class: 'g-snote' }, note || 'Open your stat window and press Read stats.'), E('div', { class: 'g-sfoot' }, E('span'), btn));
+  if (!g.ok || !read) return box.replaceChildren(head, E('p', { class: 'g-snote' }, note || 'Open your stat window and press Read stats.'), E('div', { class: 'g-sfoot' }, E('span'), btn), ...priceFoot('panel'));
   const b = g.bracket, skill = b.rows[0] ? ui.data.skills[b.rows[0].skill].name : 'cast', word = STRIP_WORD[b.stat];
   const hr = pace => perHour(expHour(pace, g.sec)).replace('/hr', '');
   const best = b.best ? ['Best step: +' + b.best.add + ' ' + word + ' gets ' + b.best.name + ' in ' + castWord(b.best.target, skill) + ', ', E('b', {}, hr(b.best.pace))]
@@ -2161,7 +2188,7 @@ function drawPanel() {
   box.replaceChildren(head, E('p', { class: 'g-snote' }, ...best),
     ...(b.rows.length ? b.rows.slice(0, 3).map(row) : [E('p', { class: 'g-snote' }, 'Nothing you can kill yet.')]),
     ...(note ? [E('p', { class: 'g-snote' }, note)] : []),
-    E('div', { class: 'g-sfoot' }, E('span', {}, 'Next gear set: ', E('b', {}, verdict)), btn));
+    E('div', { class: 'g-sfoot' }, E('span', {}, 'Next gear set: ', E('b', {}, verdict)), btn), ...priceFoot('panel'));
 }
 
 // EXP an hour in short: 118K/hr.
@@ -2562,9 +2589,44 @@ function paintPic(e) {
   e.style.width = e.style.height = L.cell + 'px';
 }
 function loadPics() {
-  if (ui.pics !== undefined) return;
+  if (ui.pics !== undefined) return ui.picsLoad;
   ui.pics = null;
-  fetch('data/loot-icons.json').then(r => r.json()).then(L => { ui.pics = L; ui.root.querySelectorAll('.b-icon').forEach(paintPic); }, () => {});
+  return ui.picsLoad = fetch('data/loot-icons.json').then(r => r.json()).then(L => { ui.pics = L; ui.root.querySelectorAll('.b-icon').forEach(paintPic); }, () => { ui.pics = undefined; });   // (asked again the next time)
+}
+
+// ---------- the scrolls' prices from HeneFM or Cozy, the one choice the page keeps (index.html priceFrom) ----------
+// HeneFM is asked at most once an hour, a minute after no answer, and not while on Cozy. fm.is is what its foot says of it
+const HOUR = 3600000, fm = { next: 0, rows: null, is: { of: null, came: null, down: false }, feet: {}, hooked: false };
+const onHene = () => !!(ui.deps && ui.deps.prices && ui.deps.prices.on() === 'hene');
+const noScrollPrices = () => !onHene() ? 'No recent Cozy prices for the scrolls your gear takes.' : fm.rows ? 'No HeneFM prices for the scrolls your gear takes.'
+  : fm.is.down ? "HeneFM isn't answering." : "Getting HeneFM's prices.";
+const setPrices = () => reprice(ui.data, onHene(), fm.rows, ui.pics && ui.pics.items);
+async function askHene() {
+  if (!onHene() || !ui.deps.fmUrl || Date.now() < fm.next) return;
+  fm.next = Date.now() + 60000;
+  let got = null;
+  try {
+    await loadPics();
+    const names = new Set(ui.data.scrolls.flatMap(f => f.tiers.map(t => f.family + ' Scroll: ' + t.tier)));
+    const ids = Object.keys(ui.pics.items).filter(id => names.has(ui.pics.items[id][1].trim())).map(Number);
+    const r = await fetch(ui.deps.fmUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids }) });
+    if (r.ok) got = await r.json();
+  } catch { /* said on the foot, asked again in a minute */ }
+  if (got && got.at && got.items) { fm.rows = got.items; fm.is = { of: got.asOf ?? null, came: got.at, down: false }; fm.next = Date.now() + HOUR; }
+  else fm.is = { ...fm.is, down: true };
+  setPrices(); renderGuide(); ui.deps.prices.drawFeet();
+}
+// The foot under a list of prices, one for each place it shows: the same element goes back in on every render
+function priceFoot(where) {
+  const P = ui.deps && ui.deps.prices;
+  return P ? [fm.feet[where] = fm.feet[where] || P.foot({ cozy: () => ui.data.prices && ui.data.prices.date, hene: () => fm.is })] : [];
+}
+function hookPrices() {
+  setPrices(); askHene();
+  if (fm.hooked || !ui.deps.prices) return;
+  fm.hooked = true;
+  ui.deps.prices.onSwitch(() => { setPrices(); askHene(); renderGuide(); });
+  setInterval(askHene, 60000);
 }
 
 // Monster pictures for the Overview's Where to train rows: the client's own walk sprite, scaled down to fit the
@@ -2609,17 +2671,19 @@ function loadSkillPics() {
 // A tier's Each cell when it isn't the shown deal: a price (maybe thin on sales), or none seen at all.
 function tierEach(t) {
   if (t.price == null) return t.src === 'sold3d' ? 'none in 3 days' : 'no price';
-  return money(t.price) + ' each' + (trusted(t) ? '' : ', few sales');
+  return money(t.price) + ' each' + (t.src === 'hene' ? (t.sales < FEW_SHOPS ? ', few shops' : '') : trusted(t) ? '' : ', few sales');
 }
 // The Compare table's compact You'd expect cell: a range or a flat number, the stat, then the damage it's worth.
 function compactGain(c, t) {
   return (t.lo === t.hi ? '+' + t.lo : '+' + t.lo + ' to +' + t.hi + ', avg +' + t.expect) + ' ' + STAT_NAME[c.stat] + ' · ' + t.dmg + '%';
 }
+// a scroll's own page where its price is from
+const scrollLink = (t, words) => t.hene || t.cozy ? E('a', { href: t.hene ? 'https://henefm.com/items/' + t.hene : 'https://cozy.markets/items/' + t.cozy, target: '_blank', rel: 'noopener' }, words) : words;
 function compareCard(c) {
   const row = t => E('tr', { class: c.deal && t === c.deal ? 'best' : '' },
-    E('td', {}, t.cozy ? E('a', { href: 'https://cozy.markets/items/' + t.cozy, target: '_blank', rel: 'noopener' }, t.tier) : t.tier),
+    E('td', {}, scrollLink(t, t.tier)),
     E('td', { class: 'n' }, t.rate + '%'),
-    E('td', { class: 'n', title: t.sales + ' sales on Cozy' }, tierEach(t)),
+    E('td', { class: 'n', title: t.src === 'hene' ? plain(t.sales, 'shop') + ' on HeneFM' : t.sales + ' sales on Cozy' }, tierEach(t)),
     E('td', { class: 'n' }, compactGain(c, t)),
     E('td', { class: 'n' }, t.exp > 0 ? '+' + t.exp + '%' : 'no change'),
     E('td', { class: 'n' }, t.cost ? money(t.cost) : ''),
@@ -2642,7 +2706,7 @@ function renderScrolls(g) {
   const row = (c, i) => {
     const t = c.deal || c.show;
     const right = c.deal
-      ? E('a', { href: 'https://cozy.markets/items/' + t.cozy, target: '_blank', rel: 'noopener' }, money(t.cost))
+      ? scrollLink(t, money(t.cost))
       : tierEach(t);
     return E('div', { class: 'k-row b-srow' },
       itemPic(c.itemId),
@@ -2668,7 +2732,8 @@ function renderScrolls(g) {
   const worthBox = E('div', { id: 'b-worthbox' }, worth, verdict);
 
   const credit = priceCredit(g.prices), footKids = ['A 60% scroll fails about 4 in 10, so if you want a clean item, plan on rebuying it. '];
-  if (credit) {
+  if (onHene()) footKids.push("Scroll prices are HeneFM's usual price, what shops ask.");
+  else if (credit) {
     const idx = credit.indexOf('Cozy Markets');
     footKids.push(credit.slice(0, idx), E('a', { href: 'https://cozy.markets', target: '_blank', rel: 'noopener' }, 'Cozy Markets'), credit.slice(idx + 'Cozy Markets'.length));
   }
@@ -2679,7 +2744,7 @@ function renderScrolls(g) {
       ...(g.scrolls.length ? g.scrolls.map(row) : [E('p', { class: 'small' }, 'No damage scrolls for your gear yet.')])),
     E('div', { class: 'b-ovgo' }, fold('Compare Lesser, 60% and 10%', compareBox), fold('What a stat is worth', worthBox)),
     compareBox, worthBox,
-    E('p', { class: 'small b-foot' }, ...footKids));
+    E('p', { class: 'small b-foot' }, ...footKids), ...priceFoot('scrolls'));
   loadPics();
 }
 
@@ -3513,6 +3578,7 @@ function mount(root, deps) {
           E('p', { id: 'b-tickstatus', class: 'k-sr', role: 'status' }), estimatedNote())))));
   showTab(savedTab());
   buildForm();
+  hookPrices();
   renderGuide();
   refresh();
   // what a Something off? report carries from this tab (index.html keeps it)
@@ -3533,6 +3599,6 @@ const estimatedNote = () => E('p', { id: 'b-estimated', class: 'k-foot b-badge',
 
 window.Builds = { panel, bracket, planSkills, skillsFor, skillsAt, slotOf, comparePaths, resetLine, roadBar, modelRoads, MODEL_ATTACKS, roadLine, ROADS, roadIds, roadState, recognize, ZERO_OK, REACH, HOLD, ROAD_KILLS, roadTarget, mainAttack, crowdHits, rankWith, attackModel, statsAt, planAP, pathClass, firstJobSkills, indieMagic, roadStats, tuneSeconds, expMinOf, EXP_TABLE, STEP_SEC, expHour, hoursTo, healRange, HEAL, standingText, KILL_GAP, CLASSES, BRANCHES, branchOf, weaponsFor, mastery, physRange, spellRange, weaponAttackFromMax, WEAPONS, CHECKED_WEAPONS, windowRange, levelScale, hitChance, defend, elemMult, makeRng, castsToKill,
   validateStats, rankMobs, rankMaps, mapRuns, whereList, buildGuide, pointsPlan, mount, fill, refresh, signedOut, shrinkImage, take, classOf,
-  dropGroups, findItems, droppers, meowMap, wearers, kindOf, gainRange, trusted, bestScroll, money, plural, mobFit, wornFrom, keepWorn, wearable, wornSlots, wornCount, nextSet, swapRows,
-  fightModels, fightOf, killCounts, spotModel, planScrolls, sureScroll, planGear, typicalSkills };
+  dropGroups, findItems, droppers, meowMap, wearers, kindOf, gainRange, trusted, bestScroll, money, plural, mobFit, wornFrom, keepWorn, wearable, wornSlots, wornCount, nextSet, nextStep, swapRows,
+  fightModels, fightOf, killCounts, spotModel, planScrolls, reprice, sureScroll, planGear, typicalSkills };
 })();

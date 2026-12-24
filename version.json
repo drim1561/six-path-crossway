@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-23c",
-  "note": "Fresh prices, and the Dec 23 crate shows what each prize is worth",
+  "version": "2026-12-24a",
+  "note": "The hover price, the lemon wheel and HeneFM or Cozy, now in your browser's Grind too",
   "past": [
+    {
+      "version": "2026-12-23c",
+      "note": "Fresh prices, and the Dec 23 crate shows what each prize is worth"
+    },
     {
       "version": "2026-12-23b",
       "note": "A privacy page, and a question before counting visits"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-21e",
       "note": "Sharing a window in Firefox now reads it again"
-    },
-    {
-      "version": "2026-12-21d",
-      "note": "Report posts in #help-and-bugs get their Open and Bug or Idea tags"
     }
   ]
 }

@@ -122,18 +122,18 @@ function pickedRows(loot, wanted, L, limit = 5, D = null) {
 // Home's item search (spec 2026-12-16-home-look-and-item-search). itemList: every item there is, one for each name (P = data/item-prices.json,
 // X = data/nx-icons.json, the NX items, pets and Setup the loot sheet leaves out):
 // { name, find: its words as findItems compares them, also: the same of its short name, ids: its game ids, more than one where items share a name (mostly his and hers), none for
-// the few names only Cozy has, cell: its picture, 'nx' and the number on X's sheet, or null, npc, price, cozy, sold: the price comes from sales, mobs: ids }
+// the few names only Cozy has, cell: its picture, 'nx' and the number on X's sheet, or null, npc, price, cozy, sold: the price comes from sales, sales: how many this week, mobs: ids }
 const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 function itemList(L, D, P, X) {
   const by = new Map(), key = n => plain(n) || String(n).trim();   // (Cozy spells some names with other marks)
   const add = (name, cell, npc, p, id) => {
     const k = key(name), had = by.get(k);
-    if (!had) by.set(k, { name: String(name).trim(), find: plain(name), also: plain(shortName(name)), cell, npc: npc || 0, price: p ? p[0] : null, cozy: p ? p[1] : null, sold: !!(p && p[2]), mobs: [], ids: id ? [+id] : [] });
+    if (!had) by.set(k, { name: String(name).trim(), find: plain(name), also: plain(shortName(name)), cell, npc: npc || 0, price: p ? p[0] : null, cozy: p ? p[1] : null, sold: !!(p && p[2]), sales: p ? p[3] : null, mobs: [], ids: id ? [+id] : [] });
     else {
       if (id && !had.ids.includes(+id)) had.ids.push(+id);
       if (had.cell == null) had.cell = cell;
       if (!had.npc && npc) had.npc = npc;
-      if (!had.price && p) [had.price, had.cozy, had.sold] = [p[0], p[1], !!p[2]];
+      if (!had.price && p) [had.price, had.cozy, had.sold, had.sales] = [p[0], p[1], !!p[2], p[3]];
     }
   };
   for (const [id, [, name, npc, cell]] of Object.entries(L.items)) add(name, cell, npc, P.fm[id], id);

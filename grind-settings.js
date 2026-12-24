@@ -87,6 +87,9 @@ function build(o) {
   const byPerson = el('button', { type: 'button', id: 'g-set-person', class: 'g-set-sw', 'aria-pressed': 'false', 'aria-label': 'Party by person',
     onclick: () => o.onByPerson(byPerson.getAttribute('aria-pressed') !== 'true') });
 
+  // Playful lines (the light's little cheers, as the Overlay's)
+  const playful = sw('g-set-playful', 'Playful lines', () => o.onPlayful(flip(playful)));
+
   // Share my drops (spec 2026-12-18-community-drop-rates): a finished run's kills and pickups go into everyone's drop rates; Remove mine takes them back out
   const shareDrops = sw('g-set-drops', 'Share my drops', () => o.onShareDrops(flip(shareDrops)));
   const dropSay = el('small', {}, 'Your kills and pickups help fill in the drop rates. No names are sent');
@@ -130,6 +133,7 @@ function build(o) {
       section('g-set-tr', 'Tracking',
         el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Count my loot', el('small', {}, 'Counts your drops and mesos as you pick them up')), loot),
         el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Party by person', el('small', {}, 'Who counts in your EXP split right now')), byPerson),
+        el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Playful lines', el('small', {}, 'A little cheer beside the light when you level up, find a new map or fill a stamp.')), playful),
         el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Share my drops', dropSay), dropRm, shareDrops)),
       chatRow,
       section('g-set-you', 'You', who,
@@ -144,6 +148,7 @@ function build(o) {
     for (const p of pics) p.setAttribute('aria-pressed', String(p.dataset.l === s.layout));
     loot.setAttribute('aria-pressed', String(!!s.loot));
     byPerson.setAttribute('aria-pressed', String(s.byPerson !== false));
+    playful.setAttribute('aria-pressed', String(s.playful !== false));
     shareDrops.setAttribute('aria-pressed', String(s.shareDrops !== false));
     const key = s.user ? s.user.name + '\n' + (s.user.avatar || '') : '';
     if (key !== userKey) { userKey = key; drawYou(s.user); }

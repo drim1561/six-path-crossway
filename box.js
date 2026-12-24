@@ -146,7 +146,7 @@
     '<p class="bx-foot">Rates from Nexon\'s rate pages, pictures from the game\'s own files. Your log is kept with your Discord sign in.</p>' +
     '</div>' +
     '<section class="bx-deco" id="bx-deco" role="tabpanel" aria-labelledby="bx-tab-deco" hidden></section>' +
-    '<p class="bx-foot" id="bx-deco-hene" hidden>' + HENE_LINK + '</p>' +
+    '<div class="bx-foot" id="bx-deco-hene" hidden>' + HENE_LINK + '</div>' +
     '</div>';
 
   function mount(root, o) {
@@ -167,28 +167,41 @@
 
     // HeneFM's usual prices, for every item in every crate: asked as the tab opens and again after an hour. Cozy's price shows
     // until they land, and stays when they don't
-    var hene = { at: null, next: 0 };
+    var hene = { at: null, next: 0, of: null, down: false };
+    var onCozy = function () { return !!o.prices && o.prices.on() === 'cozy'; };
+    // HeneFM's prices go on the items while it's the source picked, and off them on Cozy
+    function setPrices() { CRATES.forEach(function (c) { c.items.forEach(function (i) { i.hene = onCozy() ? null : i.heneP || null; }); }); }
+    // the foot under the prices, as Prices and Your Path have it: which source, how old, and the switch
+    function priceFoot() {
+      return o.prices.foot({ cozy: function () { var ms = Date.parse(data.priced); return isFinite(ms) ? new Date(ms).toLocaleDateString('en-CA') : ''; },
+        hene: function () { return { of: hene.of, came: hene.at, down: hene.down }; } });
+    }
+    if (o.prices) { $('bx-hene').parentNode.prepend(priceFoot()); $('bx-deco-hene').replaceChildren(priceFoot()); o.prices.onSwitch(redraw); }
+    function redraw() {
+      setPrices(); render();
+      if (deco) deco.draw();
+      if (!$('bx-sub').hidden) $('bx-deco-hene').hidden = $('bx-deco').hidden;
+      if (o.prices) o.prices.drawFeet();
+    }
     function askHene() {
-      if (!o.fmUrl || Date.now() < hene.next) return;
+      if (!o.fmUrl || onCozy() || Date.now() < hene.next) return;
       hene.next = Date.now() + 60000;
       var ids = {};
       CRATES.forEach(function (c) { c.items.forEach(function (i) { ids[i.id] = 1; }); });
       // shortcut: one question of 1,000 items at most (functions/api/fm.js), 426 today. Split it when the crates pass that
       fetch(o.fmUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: Object.keys(ids).map(Number).slice(-1000) }) })
         .then(function (r) { return r.ok ? r.json() : null; }).then(function (got) {
-          if (!got || !got.at || !got.items) return;
-          hene.at = got.at; hene.next = Date.now() + 3600000;
-          CRATES.forEach(function (c) { c.items.forEach(function (i) { i.hene = henePrice(got.items[i.id], i.fm); }); });
-          render();
-          if (deco) deco.draw();
-          if (!$('bx-sub').hidden) $('bx-deco-hene').hidden = $('bx-deco').hidden;
-        }).catch(function () { /* Cozy's prices stand */ });
+          if (!got || !got.at || !got.items) throw new Error('no answer');
+          hene.at = got.at; hene.of = got.asOf == null ? null : got.asOf; hene.down = false; hene.next = Date.now() + 3600000;
+          CRATES.forEach(function (c) { c.items.forEach(function (i) { i.heneP = henePrice(got.items[i.id], i.fm); }); });
+          redraw();
+        }).catch(function () { hene.down = true; if (o.prices) o.prices.drawFeet(); /* Cozy's prices stand */ });
     }
 
     // Crates or My Deco, the open one remembered on the device
     function sub(k) {
       if (!$('bx-sub') || $('bx-sub').hidden) return;
-      $('bx-panel').hidden = k === 'deco'; $('bx-deco').hidden = k !== 'deco'; $('bx-deco-hene').hidden = k !== 'deco' || !hene.at;
+      $('bx-panel').hidden = k === 'deco'; $('bx-deco').hidden = k !== 'deco'; $('bx-deco-hene').hidden = k !== 'deco' || (!o.prices && !hene.at);
       $('bx-tab-crates').setAttribute('aria-selected', String(k !== 'deco')); $('bx-tab-deco').setAttribute('aria-selected', String(k === 'deco'));
       wr(SUB_KEY, k);
     }
@@ -277,11 +290,12 @@
       if (!a) return;
       if (!isFinite(ms)) { if (a.parentNode) a.remove(); return; }
       var when = function (t) { return new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
-      $('bx-hene').hidden = $('bx-how-hene').hidden = !hene.at;
-      if (hene.at) $('bx-hene').innerHTML = HENE_LINK + ', ' + esc(when(hene.at));
+      var on = hene.at && !onCozy();
+      $('bx-hene').hidden = !on || !!o.prices; $('bx-how-hene').hidden = !on;
+      if (on) $('bx-hene').innerHTML = HENE_LINK + ', ' + esc(when(hene.at));
       var age = ageOf(data.priced, Date.now());
       a.className = age.old ? 'old' : '';
-      a.textContent = (hene.at ? 'Cozy Markets where HeneFM has none, made ' : 'Prices from Cozy Markets, made ') + when(ms) +
+      a.textContent = (on ? 'Cozy Markets where HeneFM has none, made ' : 'Prices from Cozy Markets, made ') + when(ms) +
         (age.old ? ' · ' + age.days + (age.days === 1 ? ' day old' : ' days old') : '');
     }
     function visibleItems() {
@@ -530,10 +544,11 @@
       var fresh = !round;
       if (fresh) { round = { crate: c.key, round: Math.max(Date.now(), lastRound + 1) }; lastRound = round.round; }
       saveRound();
+      // the character's name only on one read off the game: a tap may be about any crate, long after
       var pr = priceFor(it), rnd = round.round, basis = pr.basis === 'hene' ? 'listed' : pr.basis;   // (fromHene reads it back)
       busy = true; adding = true; render();
       var g = gen;
-      Promise.resolve().then(function () { return api.addBoxOpen(c.key, id, rnd, pr.price, pr.est, basis, pr.win); }).then(function (row) {
+      Promise.resolve().then(function () { return api.addBoxOpen(c.key, id, rnd, pr.price, pr.est, basis, pr.win, fin && o.who ? o.who() : null); }).then(function (row) {
         if (g !== gen) return;
         busy = false; adding = false;
         var d = norm(row);
@@ -958,8 +973,9 @@
     }
     function secDraw() {
       if (!sec || !sec.body) return;   // before secSetup, or a render before these lines ran
-      var h = secView() + (hene.at && !sec.picking ? '<p class="g-snote">' + HENE_LINK + '</p>' : '');
+      var h = secView() + (hene.at && !o.prices && !sec.picking ? '<p class="g-snote">' + HENE_LINK + '</p>' : '');
       if (h !== sec.html) { sec.body.innerHTML = h; sec.html = h; }
+      if (sec.foot) sec.foot.hidden = !!sec.picking;
     }
     // reading by itself: while Crates shows and Grind reads the game, the crates' share joins Grind's (no picker, no button).
     // Leaving the section doesn't end it. A share stopped by hand (Stop sharing on NX Crates) stays stopped until Crates is left and shown again
@@ -974,6 +990,7 @@
       var el = P.sec.el;
       el.innerHTML = '<input class="bx-find" type="search" placeholder="Find any NX item" aria-label="Find any NX item" autocomplete="off"><div class="bx-sbody"></div>';
       sec.body = el.lastChild;
+      if (o.prices) el.append(sec.foot = priceFoot());
       el.firstChild.addEventListener('input', function (e) { sec.q = e.target.value; sec.all = false; secDraw(); });
       el.addEventListener('click', function (e) {
         var t = e.target;

@@ -3,11 +3,12 @@
 // nowhere else, never into an answer or a log line. Design: docs/superpowers/specs/2026-12-17-fm-price-check-design.md.
 //
 // The page posts JSON { id, min: { watk: 8 }, history: true }: a game item id, up to three stats with the least you want of each, and
-// whether it wants the 14 day line, and optionally the player's sign in token. The answer is { unknown, usual, common, cheapest, listed, sellers, full, sold, shops, found, past, line } or { error, slow }.
+// whether it wants the 14 day line, and optionally the player's sign in token. The answer is { unknown, usual, common, cheapest, listed, sellers, full, sold, shops, found, past, line, asOf } or { error, slow }.
+// asOf: when HeneFM's own figures are from, in ms, null when it didn't say. Its shop checks pause now and then, and then its prices are from an earlier day.
 // Or { favs: [{ id, min }] }, one to ten, for its Favorites table (2026-12-18-prices-favorites-design.md). The answer is { rows: [{ usual, common, cheapest, shops,
 // more, ago }] } in the order sent: null is a number that didn't come, 0 is really none, more is all 100 listings came so there can be more shops, ago is minutes.
-// Or { ids }, up to 1,000, for NX Crates (2026-12-18-henefm-prices-first-design.md): { at, items: { id: [usual, sellers, cheapest] } } out of HeneFM's sheet of everything, kept an hour; an id
-// without a price is left out, and at is null when the sheet didn't come.
+// Or { ids }, up to 1,000, for NX Crates (2026-12-18-henefm-prices-first-design.md): { at, asOf, items: { id: [usual, sellers, cheapest] } } out of HeneFM's sheet of everything, kept an hour; an id
+// without a price is left out, and at (when we asked) is null when the sheet didn't come.
 import { allowed, cors, takeTurn, whoIs } from './report.js';
 
 const API = 'https://henefm.com/api/v2/';
@@ -20,6 +21,7 @@ export const CAPS = { mine: 10, all: 25, history: 8, user: 10, acct: 4, favs: 4,
 export const LIMITS = new Map();
 const SAY = { origin: 'Prices only go to the site.', bad: "That isn't an item.", slow: 'Too many lookups. Give it a minute.', busy: "HeneFM isn't answering.", notSetUp: "Prices aren't set up yet." };
 const answer = (status, body, origin) => Response.json(body, { status, headers: origin ? cors(origin) : {} });
+const when = s => Date.parse(s) || null;   // HeneFM's time as ms, null when it's none
 const whole = (v, most) => Number.isInteger(v) && v >= 1 && v <= most;
 // an item and the least wanted of up to three stats, sorted; null when it isn't one
 function wanted(x) {
@@ -71,17 +73,17 @@ export async function handleFm(request, env, deps = {}) {
   const ip = from.includes(':') ? from.split('::')[0].split(':').concat('0', '0', '0', '0').slice(0, 4).join(':') : from;
   const over = async (who, name, cap) => (await takeTurn(env, limits, who, t, name, 0, cap, MIN)).over;
   if (ids) {
-    // sheet2 since the cheapest came as a third number (2026-12-20, the hover price card); box.js reads the first two
-    let sheet = await kept('sheet2');
+    // sheet3 since asOf came (2026-12-23), sheet2 since the cheapest came as a third number; box.js reads the first two
+    let sheet = await kept('sheet3');
     // HeneFM gives the whole app one sheet a minute. Without a turn the answer is empty and the page keeps Cozy's prices
     if (!sheet && !(await over('everyone', 'fmsheet', 1))) {
       const got = await ask('prices/sheet', 0);
       if (got && Array.isArray(got.items) && got.items.length) {
-        sheet = { at: t, items: Object.fromEntries(got.items.filter(x => x.usualPrice > 0).map(x => [x.itemId, [x.usualPrice, x.sellers || 0, x.cheapestPrice || null]])) };
-        await keep('sheet2', sheet, 3600);
+        sheet = { at: t, asOf: when(got.asOf), items: Object.fromEntries(got.items.filter(x => x.usualPrice > 0).map(x => [x.itemId, [x.usualPrice, x.sellers || 0, x.cheapestPrice || null]])) };
+        await keep('sheet3', sheet, 3600);
       }
     }
-    return answer(200, { at: sheet ? sheet.at : null, items: sheet ? Object.fromEntries(ids.filter(i => sheet.items[i]).map(i => [i, sheet.items[i]])) : {} }, origin);
+    return answer(200, { at: sheet ? sheet.at : null, asOf: sheet ? sheet.asOf : null, items: sheet ? Object.fromEntries(ids.filter(i => sheet.items[i]).map(i => [i, sheet.items[i]])) : {} }, origin);
   }
   if (favs) {
     const spots = favs.map(f => 'favs/' + f.id + (f.stats ? '?' + f.stats : '')), rows = await Promise.all(spots.map(kept)), cold = favs.map((f, i) => i).filter(i => !rows[i]);
@@ -135,6 +137,7 @@ export async function handleFm(request, env, deps = {}) {
   const rows = [...shops.values()].sort((a, b) => a.price - b.price), full = all.length >= ASKED, common = price.match === 'most_listed';
   const sold = price.sold24h || {};
   return answer(200, {
+    asOf: when(price.asOf),
     unknown: !price.itemId,   // HeneFM has no such item
     usual: price.usualPrice ?? null, common,
     // the cheapest row there is, so the two never disagree: HeneFM's own number is the most listed version's

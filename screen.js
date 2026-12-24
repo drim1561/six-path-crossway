@@ -1437,6 +1437,28 @@ function loadLoot(sheet, index) {
   loot = { sets, byCell, pic, cellOf: id => (index.items[id] || [])[3], idsBy, nameOf: id => (index.items[id] || [])[1], tabOf: id => (index.items[id] || [])[0] };
   bagCache = { key: '', slots: {} };
 }
+// The NX items' pictures too (data/nx-icons, after loadLoot), for a hovered item's tooltip only: the bag's reader never compares
+// against them. Their cells come after the loot sheet's (NX and up). As native bag.rs with_nx
+const NX = 1 << 20, NX_SOLID = 35;
+function loadNx(sheet, index) {
+  const g = ctx2d(sheet.width, sheet.height); g.drawImage(sheet, 0, 0);
+  const nx = { pics: new Map(), gear: [], other: [], items: new Map(), idsBy: new Map() }, bad = new Set();
+  for (const [id, name, k] of index.items) {
+    if (k == null || bad.has(k)) continue;
+    const cell = NX + k, gear = id < 2000000;
+    if (!nx.pics.has(cell)) {
+      const c = index.cells[k], d = g.getImageData((k % index.cols) * index.cell, Math.floor(k / index.cols) * index.cell, c.w, c.h).data;
+      const on = (x, y) => d[(y * c.w + x) * 4 + 3] > 220;
+      let n = 0; for (let y = 1; y < c.h - 1; y++) for (let x = 1; x < c.w - 1; x++) if (on(x, y) && on(x - 1, y) && on(x + 1, y) && on(x, y - 1) && on(x, y + 1)) n++;
+      // nearly all see-through (clear hats, thin glasses): the few pixels it has fit any item's picture
+      if (n < NX_SOLID) { bad.add(k); continue; }
+      nx.pics.set(cell, { cell, w: c.w, h: c.h, d }); (gear ? nx.gear : nx.other).push(cell); nx.idsBy.set(cell, []);
+    }
+    nx.idsBy.get(cell).push(id);
+    nx.items.set(id, [gear ? 'Deco' : Math.floor(id / 1e6) === 3 ? 'Setup' : 'Cash', name]);
+  }
+  loot.nx = nx; lastHover = null; hoverStill = null;
+}
 // The scrollbar right of the slots, in the window's base pixels: the track runs down x 196 between the arrows and the
 // thumb is a bar of a fixed size (~25 px) in it, so it says how far down the tab is, never how long the tab is. No thumb
 // at all is a tab that fits on one page. Anything else over the track (a tooltip) leaves it unknown (null).
@@ -1861,7 +1883,7 @@ const orange = (r, g, b) => r > 140 && r - b > 70 && g > 80 && r >= g;
 const whiteInk = (r, g, b) => r > 215 && g > 215 && b > 215;
 // RING_SURE: mean colour difference a ring's picture needs on the square; RING_LEAD: how much further the next ring must
 // be. WORD_SURE: the Untradable picture's fit (orange against not). Set from the fixtures (tests/ring-tip.test.js, DUMP=1):
-// the right ring 14 to 25, a lookalike 34 to 36 (Frog Label for Frog Word Bubble), so RING_SURE sits between: the
+// the right ring 14 to 18, a lookalike 32 to 35 (Frog Label for Frog Word Bubble), so RING_SURE sits between: the
 // lookalike must not pass when it is the only ring handed in
 const RING_SURE = 30, RING_LEAD = 1.3, WORD_SURE = 0.6;
 let ringPics = { s: 0, by: new Map() }, wordPic = { s: 0, t: null };
@@ -1871,8 +1893,10 @@ function ringPic(r, s) {
   if (ringPics.s !== s) ringPics = { s, by: new Map() };
   let t = ringPics.by.get(r.id);
   if (t) return t;
-  const im = r.img, w = Math.round(im.width * 2 * s), h = Math.round(im.height * 2 * s), g = ctx2d(w, h);
-  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h);
+  // as the game draws it: twice the size in hard pixels, and that stretched to the window
+  const im = r.img, w = Math.round(im.width * 2 * s), h = Math.round(im.height * 2 * s), g = ctx2d(w, h), two = ctx2d(im.width * 2, im.height * 2);
+  two.imageSmoothingEnabled = false; two.drawImage(im, 0, 0, im.width * 2, im.height * 2);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(two.canvas, 0, 0, w, h);
   const d = g.getImageData(0, 0, w, h).data, few = [], sq = TIP.sq * s;
   for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
     const i = y * w + x;
@@ -2281,33 +2305,112 @@ function readTip(src, o) {
   return done({ ok: true, ids: cells.get(top.c), e: +top.e.toFixed(1), next: +e2.toFixed(1), slots, vals, at, s, px: read.px, fit: +read.fit.toFixed(2), lines: read.lines });
 }
 
-/* ---------- a hovered Use or Etc item's tooltip, for its price (docs/superpowers/specs/2026-12-20-hover-price-design.md) ---------- */
-// A Use or Etc tooltip is a blue dot and the bold white name, then the light square with the picture at twice its size
+/* ---------- a hovered item's tooltip, for its price (docs/superpowers/specs/2026-12-20-hover-price-design.md) ---------- */
+// The Overlay's reader is the same one (grind-app/native/src/read/hover.rs): a rule changed here changes there too.
+// A tooltip is a blue dot and the bold white name, then the light square with the picture at twice its size
 // (the same square as an equip's), the words right of it. Measured on Recording 2026-12-20 135801 at stretch 2: the dot's
 // middle 2.5 base px right of the square's left and 13 above its top
 const HOVER = { dotX: 2.5, dotY: -13, text: 9, h: 16, ink: 0.35, end: 8 };
-// TITLE_SURE, TITLE_LEAD: the fit the best look-alike's name needs and its lead over the next (set from the recording)
-// TITLE_UNKNOWN: what a letter the table lacks counts
-const TITLE_SURE = 0.3, TITLE_LEAD = 0.08, TITLE_UNKNOWN = 0.5;
+// TITLE_SURE, TITLE_LEAD: the fit the best look-alike's name needs (the mean per letter) and its lead over the next, in letters:
+// a long name's mean hides the few letters that tell it (Earring LUK, live try 2026-12-22). TITLE_UNKNOWN: what a letter the table lacks counts
+const TITLE_SURE = 0.3, TITLE_LEAD = 1, TITLE_UNKNOWN = 0.5;
 // the square's grey a little looser than sqLight: a recording's blocks push its blue up to 40 over its red
 const hoverLight = (r, g, b) => r > 150 && g > 150 && b > 165 && b - r > 2 && b - r < 50 && Math.abs(r - g) < 16;
 const blueDot = (r, g, b) => b > 200 && g > 140 && r < 170 && b - r > 70;
 let lastHover = null;
-// the dot, on the line over the square or up to three lines higher (Account-bound, Usable until and such come between):
-// which line it is on (0 the one over the square), or -1
-// The tooltip's own navy just left of a square: its share of the strip there. A window's slot has the window's light grey there
-function navyLeft(src, q, s) {
-  const d = region(src, q.x - 6 * s, q.y, 4 * s, TIP.sq * s).data;
-  let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k + 2] - d[k] > 25 && d[k + 2] < 200 && d[k] < 140 && d[k + 1] < 140) n++;
+// the share of a box dark enough for a tooltip's navy, whatever shows through it (a brown item in the bag)
+function dark(src, x, y, w, h) {
+  const d = region(src, x, y, w, h).data;
+  let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k + 2] < 200 && d[k] < 140 && d[k + 1] < 140) n++;
   return n / (d.length / 4);
 }
+// the tooltip's own navy just left of a square. A window's slot has the window's light grey there
+const navyLeft = (src, q, s) => dark(src, q.x - 6 * s, q.y, 4 * s, TIP.sq * s);
+// a title's blue dot about here
+function dotAt(src, x, y, s) {
+  const d = region(src, x - 5 * s, y - 5 * s, 10 * s, 10 * s).data;
+  let n = 0; for (let k = 0; k < d.length; k += 4) if (blueDot(d[k], d[k + 1], d[k + 2])) n++;
+  return n >= 2 * s * s;
+}
+// the dot, on the line over the square or up to three lines higher (Account-bound, Usable until and such come between):
+// which line it is on (0 the one over the square), or -1
 function hoverDot(src, q, s) {
-  for (let i = 0; i < 4; i++) {
-    const d = region(src, q.x + (HOVER.dotX - 5) * s, q.y + (HOVER.dotY - i * TIP.line - 5) * s, 10 * s, 10 * s);
-    let n = 0; for (let k = 0; k < d.data.length; k += 4) if (blueDot(d.data[k], d.data[k + 1], d.data[k + 2])) n++;
-    if (n >= 2 * s * s) return i;
-  }
+  for (let i = 0; i < 4; i++) if (dotAt(src, q.x + HOVER.dotX * s, q.y + (HOVER.dotY - i * TIP.line) * s, s)) return i;
   return -1;
+}
+// an NX item's round badge on the square's lower right corner, the red coin or the blue one
+function tipBadge(src, q, s) {
+  const S = 2 * s, R = 3.5, img = region(src, q.x + 3 * s + (24.75 - R) * S, q.y + 4 * s + (24 - R) * S, 2 * R * S, 2 * R * S);
+  let red = 0, blue = 0, n = 0;
+  for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) {
+    if ((x + 0.5 - img.w / 2) ** 2 + (y + 0.5 - img.h / 2) ** 2 > (R * S) ** 2) continue;
+    const k = (y * img.w + x) * 4, r = img.data[k], g = img.data[k + 1], b = img.data[k + 2]; n++;
+    if (r > 150 && g < 90 && b < 90) red++; else if (b > 150 && b > r + 20 && b > g + 20) blue++;
+  }
+  return red >= 0.35 * n && blue <= 0.1 * n || blue >= 0.35 * n && red <= 0.1 * n;
+}
+// An item's picture as the tooltip draws it: twice the size in hard pixels, that stretched to the window; its solid pixels inside
+// the art, all but the corner an NX item's badge covers. All 4,800 pictures get the quick look, so its few pixels are worked out
+// one by one from the picture itself (a canvas each was 0.3 ms), in an order that gives a wrong picture up early
+const inBadge = (x, y, w, h, sq) => x + (sq - w) / 2 > 0.55 * sq && y + Math.max(0, 0.956 * sq - h) > 0.55 * sq;
+const SAME_PIC = 0.5;   // two pictures this near each other in score are one picture
+let roughPics = { s: 0, by: new Map() };
+function roughPic(t, s) {
+  const w = Math.round(t.w * 2 * s), h = Math.round(t.h * 2 * s), sq = TIP.sq * s, e = Math.round(1.5 * s), kx = t.w * 2 / w, ky = t.h * 2 / h, D = t.d, c = [0, 0, 0, 0], few = [];
+  const at = (x, y) => {
+    const u = Math.min(t.w * 2 - 1, Math.max(0, (x + 0.5) * kx - 0.5)), v = Math.min(t.h * 2 - 1, Math.max(0, (y + 0.5) * ky - 0.5)), u0 = u | 0, v0 = v | 0, fu = u - u0, fv = v - v0;
+    c[0] = c[1] = c[2] = c[3] = 0;
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      const o = ((Math.min(t.h * 2 - 1, v0 + j) >> 1) * t.w + (Math.min(t.w * 2 - 1, u0 + i) >> 1)) * 4, m = (i ? fu : 1 - fu) * (j ? fv : 1 - fv) * D[o + 3];
+      c[0] += D[o] * m; c[1] += D[o + 1] * m; c[2] += D[o + 2] * m; c[3] += m;
+    }
+    return c[3];
+  };
+  for (let y = e; y < h - e; y += 1) {
+    if (y % 6) continue;
+    for (let x = Math.ceil(e / 8) * 8; x < w - e; x += 8) {
+      if (inBadge(x, y, w, h, sq) || at(x - e, y) <= 220 || at(x + e, y) <= 220 || at(x, y - e) <= 220 || at(x, y + e) <= 220 || at(x, y) <= 220) continue;
+      few.push([x, y, c[0] / c[3], c[1] / c[3], c[2] / c[3]]);
+    }
+  }
+  const out = new Int16Array(few.length * 5); let n = 0;
+  for (let k = 0; k < 7; k++) for (let i = k; i < few.length; i += 7) { out.set(few[i].map(Math.round), n); n += 5; }
+  return { w, h, few: out };
+}
+function fullPic(t, s) {
+  const w = Math.round(t.w * 2 * s), h = Math.round(t.h * 2 * s), sq = TIP.sq * s, e = Math.round(1.5 * s), im = ctx2d(t.w, t.h), two = ctx2d(t.w * 2, t.h * 2), g = ctx2d(w, h);
+  im.putImageData(new ImageData(t.d, t.w, t.h), 0, 0);
+  two.imageSmoothingEnabled = false; two.drawImage(im.canvas, 0, 0, t.w * 2, t.h * 2);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(two.canvas, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 220, few = [];
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (on(x, y) && !inBadge(x, y, w, h, sq) && on(x - e, y) && on(x + e, y) && on(x, y - e) && on(x, y + e)) { const i = (y * w + x) * 4; few.push(x, y, d[i], d[i + 1], d[i + 2]); }
+  return { w, h, few: Int16Array.from(few) };
+}
+// The best place for a picture on the square: mean colour difference over its pixels, over the spots near where the game puts it.
+// beat: the quick look, given up on past that difference; none: every 4th pixel, then all of them near the best
+function tipOn(img, q, t, near, beat) {
+  const W = img.w, D = img.data, F = t.few, qx = q.x - img.x, qy = q.y - img.y, len = F.length / 5;
+  const rough = beat !== undefined, few = Math.max(12, Math.ceil(len / 7));
+  const at = (dx, dy, step, beat) => {
+    const most = beat * Math.ceil(len / step) * 3; let sum = 0, n = 0, m = 0;
+    for (let k = 0; k < F.length; k += step * 5) {
+      const x = qx + dx + F[k], y = qy + dy + F[k + 1]; m++;
+      if (x < 0 || y < 0 || x >= W || y >= img.h) continue;
+      const o = (y * W + x) * 4;
+      sum += Math.abs(D[o] - F[k + 2]) + Math.abs(D[o + 1] - F[k + 3]) + Math.abs(D[o + 2] - F[k + 4]); n++;
+      // (the pixels are shuffled: a seventh of them well past it is enough to know)
+      if (sum > most || rough && n === few && sum > beat * n * 4.8) return Infinity;
+    }
+    return n > 0.6 * m ? sum / (n * 3) : Infinity;
+  };
+  let e = rough ? beat : Infinity, bx = 0, by = 0;
+  // the middle first: where it nearly always sits, and the lower the best so far the sooner the rest are given up on
+  if (rough) e = Math.min(e, at((near.x0 + near.x1) >> 1, (near.y0 + near.y1) >> 1, 1, e));
+  for (let dy = near.y0; dy <= near.y1; dy += 3) for (let dx = near.x0; dx <= near.x1; dx += 3) { const v = at(dx, dy, rough ? 1 : 4, e); if (v < e) { e = v; bx = dx; by = dy; } }
+  if (rough || e === Infinity) return e;
+  e = Infinity;
+  for (let dy = by - 2; dy <= by + 2; dy++) for (let dx = bx - 2; dx <= bx + 2; dx++) e = Math.min(e, at(dx, dy, 1, e));
+  return e;
 }
 // The title is the game's own bold font drawn at base size and stretched (every base pixel a whole block at stretch 2),
 // white on the tooltip's blue, on the dot's line from HOVER.text base px right of the square's left. It is read back at
@@ -2316,11 +2419,17 @@ function hoverDot(src, q, s) {
 // so a look-alike's name can be laid out letter by letter and held against the title.
 let titleTable = null;
 function loadHoverTitle(t) { titleTable = t ? { gap: t.gap, space: t.space, h: t.h, glyphs: new Map(Object.entries(t.glyphs).map(([ch, g]) => [ch, { w: g.w, m: Uint8Array.from(g.m, c => +c) }])) } : null; }
+// how many base px the title's dot is from its line's place: lines under the title aren't always TIP.line apart ("Usable Until"). The dot sits 1.5 above the middle of the letters
+function dotOff(src, q, s) {
+  const r = 9 * s, d = region(src, q.x + (HOVER.dotX - 5) * s, q.y + (HOVER.dotY - q.line * TIP.line) * s - r, 10 * s, 2 * r);
+  let n = 0, y = 0; for (let k = 0; k < d.data.length; k += 4) if (blueDot(d.data[k], d.data[k + 1], d.data[k + 2])) { n++; y += Math.floor(k / 4 / d.w) + 0.5; }
+  return n ? Math.round((y / n - r) / s + 1.5) : 0;
+}
 // the title's line at base size, ink or not: { w, h, m }. The dot's middle is the line's middle
-function titleStrip(src, q, s) {
-  const H = HOVER.h, { w: FW } = sizeOf(src);
-  const x0 = q.x + (HOVER.text - 3) * s, y0 = q.y + (HOVER.dotY - q.line * TIP.line - H / 2) * s;
-  const cw = Math.min(Math.round(300 * s), FW - Math.round(x0)), img = region(src, x0, y0, cw, H * s), w = Math.floor(cw / s), m = new Uint8Array(w * H);
+const titleStrip = (src, q, s) => stripAt(src, q.x + (HOVER.text - 3) * s, q.y + (HOVER.dotY - q.line * TIP.line + dotOff(src, q, s) - HOVER.h / 2) * s, s);
+// a line of text at base size from its top left in frame px
+function stripAt(src, x0, y0, s) {
+  const H = HOVER.h, { w: FW } = sizeOf(src), cw = Math.min(Math.round(300 * s), FW - Math.round(x0)), img = region(src, x0, y0, cw, H * s), w = Math.floor(cw / s), m = new Uint8Array(w * H);
   // each base pixel the mean of its block (a recording smears a stroke's edge into the blue)
   for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) {
     let v = 0, n = 0;
@@ -2344,12 +2453,12 @@ function titleGroups(T) {
   }
   return out;
 }
-// how far a group is from a letter's picture, or two letters drawn together (a bold pair can touch): the share of ink
+// how far a group is from a letter's picture, or two or three letters drawn together ("Att"): the share of ink
 // pixels that differ, best of the picture a column either way. Infinity when the widths are too far apart
 function groupDiff(g, list) {
   const t = titleTable, W = list.reduce((n, c) => n + c.w, 0), m = new Uint8Array(W * t.h);
   let x = 0; for (const c of list) { for (let y = 0; y < t.h; y++) for (let i = 0; i < c.w; i++) m[y * W + x + i] = c.m[y * c.w + i]; x += c.w; }
-  if (Math.abs(W - g.w) > 1) return Infinity;
+  if (Math.abs(W - g.w) > 2) return Infinity;
   let best = Infinity;
   for (let dx = -1; dx <= 1; dx++) {
     let bad = 0, ink = 0;
@@ -2369,7 +2478,7 @@ function joinGroups(a, b) {
 }
 // whether a group w wide can hold letters cs (null for one the table lacks, 2 to 12 base px), a column either way
 const unknownFits = (w, cs) => { const k = cs.reduce((n, c) => n + (c ? c.w : 0), 0), u = cs.filter(c => !c).length; return w >= k + 2 * u - 1 && w <= k + 12 * u + 1; };
-// a name against the title's groups: each letter one group, two letters one group, or one letter two groups a column
+// a name against the title's groups: each letter one group, two or three letters one group, or one letter two groups a column
 // apart; a space must sit at a wide gap
 // and only there. The mean difference per letter, a letter missing from the table counting TITLE_UNKNOWN when its group is
 // about as wide as the table's letters are. Infinity when the name can't be laid over the title at all
@@ -2382,10 +2491,10 @@ function nameDiff(name, groups) {
   for (let i = 0; i < n; i++) for (let j = 0; j < G; j++) {
     if (D[i][j] === Infinity) continue;
     const g = groups[j], wide = g.gap >= titleTable.space;
-    // a word's first letter after a wide gap, any other after a narrow one
-    if (j > 0 && wide !== L[i].sp) continue;
-    for (const k of [1, 2]) {
-      if (i + k > n || (k === 2 && L[i + 1].sp)) continue;
+    // a word's first letter after a wide gap, any other after a narrow one; a gap of exactly `space` can be either ("Ca" in Christmas Candy)
+    if (j > 0 && g.gap !== titleTable.space && wide !== L[i].sp) continue;
+    for (const k of [1, 2, 3]) {
+      if (i + k > n || L.slice(i + 1, i + k).some(l => l.sp)) continue;
       const cs = L.slice(i, i + k).map(l => glyph(l.ch));
       // a letter the table lacks fits any group of about its width, alone or touching its neighbour: a name is never ruled
       // out for a letter we can't draw, or a known name the title only half fits could win in its place
@@ -2402,20 +2511,30 @@ function nameDiff(name, groups) {
   return { e: D[n][G] / n };
 }
 // { name, ids, e, next } or { name: null, why, e, next }
+// the stretches a title is read at: the bag's is measured a hair off (2.007 for 2), which smears the letters at the end of
+// a long title together
+const TITLE_S = [1, 0.9965, 1.0035];
 function hoverTitle(src, q, s, ids) {
   if (!titleTable) return { name: null, why: 'no letter table' };
-  const names = [...new Set(ids.map(loot.nameOf))], groups = titleGroups(titleStrip(src, q, s));
-  if (!groups.length) return { name: null, why: 'no title' };
-  const scores = names.map(name => Object.assign({ name }, nameDiff(name, groups))).sort((a, b) => a.e - b.e);
+  const names = [...new Set(ids.map(nameOf))];
+  // no dot: the title is centred on two lines over the square, where a dot's line and the one above would be, a base px either way
+  const line = (k, dy, i) => titleGroups(stripAt(src, q.x - 4 * s * k, q.y + (HOVER.dotY + dy - i * TIP.line - HOVER.h / 2) * s * k, s * k));
+  const two = (k, dy) => { const top = line(k, dy, 1), low = line(k, dy, 0); if (!low.length) return []; low[0].gap = titleTable.space + 1; return top.concat(low); };
+  const reads = (q.line < 0 ? TITLE_S.flatMap(k => [-1, 0, 1].map(dy => two(k, dy))) : TITLE_S.map(k => titleGroups(titleStrip(src, q, s * k)))).filter(g => g.length);
+  if (!reads.length) return { name: null, why: 'no title' };
+  const scores = names.map(name => Object.assign({ name }, reads.map(g => nameDiff(name, g)).sort((a, b) => a.e - b.e)[0])).sort((a, b) => a.e - b.e);
   const top = scores[0], next = scores[1] ? scores[1].e : Infinity, out = { e: +top.e.toFixed(3), next: next === Infinity ? null : +next.toFixed(3) };
   // a title the game's edge cut can leave two names that start the same: nothing then
-  if (top.e > TITLE_SURE || next - top.e < TITLE_LEAD) return Object.assign({ name: null, why: top.cut ? 'cut off' : 'unsure', best: top.name }, out);
-  return Object.assign({ name: top.name, ids: ids.filter(id => loot.nameOf(id) === top.name) }, out);
+  if (top.e > TITLE_SURE || (next - top.e) * reads[0].length < TITLE_LEAD) return Object.assign({ name: null, why: top.cut ? 'cut off' : 'unsure', best: top.name }, out);
+  return Object.assign({ name: top.name, ids: ids.filter(id => nameOf(id) === top.name) }, out);
 }
-// readHoverTip(src, { bag }): the item under the pointer on the bag's Use or Etc tab, or on an NPC shop's lists. bag: this
+const nxItem = id => loot.nx && loot.nx.items.get(id), nameOf = id => (nxItem(id) || [0, loot.nameOf(id)])[1], tabOf = id => (nxItem(id) || [loot.tabOf(id)])[0];
+// the items each of the bag's tabs can show: worn NX gear and worn gear both show in the Equipment window beside either gear tab
+const HOVER_TABS = { Equip: ['Equip', 'Deco'], Deco: ['Equip', 'Deco'], Use: ['Use'], Etc: ['Etc'], Setup: ['Cash'], Cash: ['Cash'] };
+// readHoverTip(src, { bag }): the item under the pointer on any of the bag's tabs, or on an NPC shop's lists. bag: this
 // look's readBag answer (its box places the window); the shop is where readShop last found it. Nothing else is searched.
-// win: { rect, s, tabs } one more place to look (the tests' crops)
-// { ok, ids (every Use and Etc id with that picture), tab, stats: {}, cell, e, next, at, s } or { ok: false, reason, at }
+// win: { rect, s, tabs } one more place to look (the tests' crops); tabs: Equip, Use, Etc, Deco (NX gear), Cash (the other NX items)
+// { ok, ids (every id with that picture), tab, stats: {}, cell, e, next, at, s } or { ok: false, reason, at }
 // The places a look reads, as one number from every 2nd pixel each way, the 2 lowest bits of each colour dropped against a stream's noise (a tooltip or the pointer changes far more than that),
 // and how long they've stood just so (the Overlay's HOVER_STILL_MS, live.rs): hovering an item moves the pointer over them, and
 // its tooltip comes up right away, so with none found for 2 s none comes and the next looks are skipped. A capture without the
@@ -2437,7 +2556,7 @@ function hoverSig(src, wins) {
 // one picture in the same slot (the bag scrolled) differ only in the title
 function hoverKey(src, q, s, where) {
   const { w: FW } = sizeOf(src), sq = Math.round(TIP.sq * s);
-  const img = region(src, q.x - 4, q.y - 4, sq + 8, sq + 8), line = region(src, q.x, q.y + (HOVER.dotY - q.line * TIP.line - 6) * s, Math.min(300 * s, FW - q.x), 12 * s);
+  const img = region(src, q.x - 4, q.y - 4, sq + 8, sq + 8), line = region(src, q.x, q.y + (HOVER.dotY - Math.max(q.line, 0) * TIP.line - 6) * s, Math.min(300 * s, FW - q.x), 12 * s);
   let key = q.x + ',' + q.y + ',' + where;
   for (const px of [img.data, line.data]) { let h = 0; for (let i = 0; i < px.length; i += 32) h = (h * 31 + px[i] + px[i + 1] * 3 + px[i + 2] * 7) | 0; key += ',' + h; }
   return key;
@@ -2445,16 +2564,16 @@ function hoverKey(src, q, s, where) {
 function readHoverTip(src, o) {
   if (!loot) { hoverStill = null; return { ok: false, reason: 'no pictures' }; }
   const bag = o && o.bag, wins = [];
-  if (bag && bag.ok && loot.sets[bag.tab]) {
+  if (bag && bag.ok && HOVER_TABS[bag.tab]) {
     const win = windowOf(bag.box), g0 = slotRect(win, 0, 0), g1 = slotRect(win, SLOT.rows - 1, SLOT.cols - 1);
-    // shortcut: on Equip it also looks 200 base px left of the bag, where the Equipment window's tooltips fall when it sits beside
+    // shortcut: on Equip and Deco it also looks 200 base px left of the bag, where the Equipment window's tooltips fall when it sits beside
     // the bag as the game opens it; an Equipment window moved elsewhere wants a reader that finds it (as native hover.rs)
-    const left = bag.tab === 'Equip' ? 200 * win.s : 0;
-    wins.push({ rect: { x: g0.x - left, y: g0.y, w: g1.x + g1.w - g0.x + left, h: g1.y + g1.h - g0.y }, s: win.s, tabs: [bag.tab] });
+    const left = HOVER_TABS[bag.tab][0] === 'Equip' ? 200 * win.s : 0;
+    wins.push({ rect: { x: g0.x - left, y: g0.y, w: g1.x + g1.w - g0.x + left, h: g1.y + g1.h - g0.y }, s: win.s, tabs: HOVER_TABS[bag.tab] });
   }
   if (lastShop) {
     const at = lastShop, k = region(src, at.x0 + (SHOP.lx + 20) * at.s, at.y0 + SHOP.ly * at.s, 6, Math.max(2, 2 * at.s));
-    if (isRed(k.data, 0) || isRed(k.data, (k.w * k.h - 1) * 4)) wins.push({ rect: { x: at.x0, y: at.y0 + SHOP.ly * at.s, w: 465 * at.s, h: (379 - SHOP.ly) * at.s }, s: at.s, tabs: ['Equip', 'Use', 'Etc'] });
+    if (isRed(k.data, 0) || isRed(k.data, (k.w * k.h - 1) * 4)) wins.push({ rect: { x: at.x0, y: at.y0 + SHOP.ly * at.s, w: 465 * at.s, h: (379 - SHOP.ly) * at.s }, s: at.s, tabs: ['Equip', 'Use', 'Etc', 'Deco', 'Cash'] });
   }
   if (o && o.win) wins.push(o.win);
   if (!wins.length) { hoverStill = null; return { ok: false, reason: 'no bag or shop' }; }
@@ -2479,23 +2598,39 @@ function readHoverTip(src, o) {
     const D = g.getImageData(0, 0, W, y1 - y0).data;
     for (let y = y0 + step; y < y1; y += step) {
       const o = (y - y0) * W * 4;
-      for (let x = 0, run = 0; x <= W; x++) {
-        if (x < W && hoverLight(D[o + x * 4], D[o + x * 4 + 1], D[o + x * 4 + 2])) { run++; continue; }
-        if (run >= 0.5 * sq && run <= 1.1 * sq && !hits.some(h => Math.abs(h.x - (x0 + x - run)) < 8 && y - h.y < sq / 2)) hits.push({ x: x0 + x - run, y });
-        run = 0;
+      // a few px of an item reaching the square's top don't end the run (Superstar Headphones, the Overlay's live try 2026-12-22)
+      for (let x = 0, run = 0, hole = 0; x <= W; x++) {
+        if (x < W && hoverLight(D[o + x * 4], D[o + x * 4 + 1], D[o + x * 4 + 2])) { run += 1 + hole; hole = 0; continue; }
+        if (x < W && run > 0 && hole < step * 4) { hole++; continue; }
+        const hx = x0 + x - hole - run;
+        if (run >= 0.5 * sq && run <= 1.1 * sq && !hits.some(h => Math.abs(h.x - hx) < 8 && y - h.y < sq / 2)) hits.push({ x: hx, y });
+        run = hole = 0;
       }
     }
     for (const h of hits) {
       const img = region(src, h.x - 8, h.y - sq - 4, sq + 24, 2 * sq + 8);
-      for (const q of tipSquares(img, ws, hoverLight)) if ((q.line = hoverDot(src, q, ws)) >= 0 && !sqs.some(o => Math.abs(o.x - q.x) < 8 && Math.abs(o.y - q.y) < 8)) { sqs.push(q); s = ws; }
+      for (const q of tipSquares(img, ws, hoverLight)) {
+        q.line = hoverDot(src, q, ws);
+        // a title on two lines has no dot (Ink-and-Wash Painting Name Tag Ring): the tooltip's navy over the square will do
+        if ((q.line >= 0 || dark(src, q.x, q.y - 5 * ws, TIP.sq * ws, 3 * ws) >= 0.7) && !sqs.some(o => Math.abs(o.x - q.x) < 8 && Math.abs(o.y - q.y) < 8)) { sqs.push(q); s = ws; }
+      }
     }
   }
+  // a square with no dot that overlaps one with a dot is that same square found askew
+  const wide = Math.round(TIP.sq * s), sure1 = sqs.filter(q => q.line >= 0);
+  const tips = sqs.filter(q => q.line >= 0 || !sure1.some(d => Math.abs(d.x - q.x) < wide && Math.abs(d.y - q.y) < wide));
   // gear shows what you wear beside the hovered one: the hovered one comes first, on the left (Rimmah, 2026-12-21). A square cut by
   // the edge of where it was looked at, or with no navy left of it, is a slot's grey (the Equipment window's, which shows the item
   // worn there). As native hover.rs
-  const whole = sqs.filter(q => !q.cut && navyLeft(src, q, s) >= 0.5).sort((a, b) => a.x - b.x)[0];
+  let whole = tips.filter(q => !q.cut && navyLeft(src, q, s) >= 0.5).sort((a, b) => a.x - b.x)[0];
+  // a tooltip's navy right beside it and that one's dot a tooltip's width to the left: that one is hovered and its square wasn't found,
+  // so this is the one worn
+  if (whole && dark(src, whole.x - 30 * s, whole.y, 16 * s, TIP.sq * s) >= 0.8) {
+    const y = whole.y + (HOVER.dotY - Math.max(whole.line, 0) * TIP.line) * s;
+    for (let k = -9; k <= 9 && whole; k++) if (dotAt(src, whole.x + (HOVER.dotX - TIP.w - 1) * s, y + k * 5 * s, s)) whole = null;
+  }
   st.none = !whole; st.at = now;
-  if (!whole) return sqs.some(q => q.cut) ? { ok: false, reason: 'cut off', at: { x: sqs[0].x, y: sqs[0].y } } : { ok: false, reason: 'no tooltip' };
+  if (!whole) return tips.some(q => q.cut) ? { ok: false, reason: 'cut off', at: { x: tips[0].x, y: tips[0].y } } : { ok: false, reason: 'no tooltip' };
   // one stretch for the pictures while the window stays (a stretch measured off each square changed by a pixel's worth from
   // look to look and stretched all 900 pictures again each time)
   s = Math.round(s * 50) / 50;
@@ -2507,27 +2642,34 @@ function readHoverTip(src, o) {
   st.tip = { q: { x: q.x, y: q.y, line: q.line }, s };
   if (lastHover && lastHover.key === key) return Object.assign({}, lastHover.r, { same: true });
   const done = r => { lastHover = { key, r }; return r; };
-  const cellsOf = tabs => [...new Set(tabs.flatMap(t => loot.sets[t].map(x => x.cell)))].filter(c => loot.idsBy.has(c));
-  const pic = c => ringPic({ id: 'tip' + c, img: loot.pic(c) }, s);
+  // where ordinary gear and NX gear can both show, NX gear is told by its badge: Work Gloves has an NX look-alike
+  const pics = new Map(), take = list => { for (const t of list) if (!pics.has(t.cell)) pics.set(t.cell, t); };
+  for (const w of wins) for (const t of w.tabs) {
+    if (loot.sets[t]) take(loot.sets[t].filter(x => loot.idsBy.has(x.cell)));
+    else if (loot.nx && (t !== 'Deco' || !w.tabs.includes('Equip') || tipBadge(src, q, s))) take((t === 'Deco' ? loot.nx.gear : loot.nx.other).map(c => loot.nx.pics.get(c)));
+  }
   // the game draws the picture about in the square's middle across, its foot about 4 base px over the square's (measured
   // on the recording: 2 to 4 px either way), so only spots near there are looked at
   const near = t => { const cx = Math.round((sq - t.w) / 2), by = Math.round(sq * 0.956) - t.h, m = Math.round(5 * s); return { x0: cx - m, x1: cx + m, y0: Math.max(-m, by - m), y1: Math.max(by, 0) + m }; };
-  // a quick look at every picture, then a full one at the dozen nearest
-  const rank = cells => cells.map(c => { const t = pic(c); return { c, e: ringOn(img, q, t, null, 12, near(t)) }; }).sort((a, b) => a.e - b.e).slice(0, 12)
-    .map(x => { const t = pic(x.c); return { c: x.c, e: ringOn(img, q, t, null, 0, near(t)) }; }).sort((a, b) => a.e - b.e);
-  const sure = sc => sc[0] && sc[0].e <= TIP_SURE && !((sc[1] ? sc[1].e : Infinity) < sc[0].e * TIP_LEAD);
-  // Use and Etc first (556 pictures); the 1,231 gear pictures only when they aren't sure, so a shop's potion costs what it did
-  const tabs = [...new Set(wins.flatMap(w => w.tabs))], small = tabs.filter(t => t !== 'Equip');
-  let scores = small.length ? rank(cellsOf(small)) : [];
-  if (!sure(scores) && tabs.includes('Equip')) scores = rank(cellsOf(tabs));
-  const top = scores[0], e2 = scores[1] ? scores[1].e : Infinity;
-  if (!sure(scores)) return done({ ok: false, reason: 'no item', at, e: top && +top.e.toFixed(1), next: +e2.toFixed(1) });
-  const ids = loot.idsBy.get(top.c), tab = loot.tabOf(ids[0]);
-  const r = { ok: true, ids, tab, stats: {}, cell: top.c, e: +top.e.toFixed(1), next: +e2.toFixed(1), at, line: q.line, s };
+  // a quick look at every picture, keeping the dozen nearest, then a full one at those
+  if (roughPics.s !== s) roughPics = { s, by: new Map() };
+  const few = [];
+  for (const [c, raw] of pics) {
+    let t = roughPics.by.get(c); if (!t) roughPics.by.set(c, t = roughPic(raw, s));
+    const beat = few.length < 12 ? Infinity : few[11].e, e = tipOn(img, q, t, near(t), beat);
+    if (few.length < 12 || e < beat) { few.splice(few.filter(x => x.e <= e).length, 0, { c, e }); few.length = Math.min(few.length, 12); }
+  }
+  const scores = few.map(x => { const t = fullPic(pics.get(x.c), s); return { c: x.c, e: tipOn(img, q, t, near(t)) }; }).sort((a, b) => a.e - b.e);
+  // the same picture again, as an NX twin of an ordinary item has: all their items, for the title to settle
+  const top = scores[0], twins = scores.filter(x => x.e < top.e + SAME_PIC), e2 = scores[twins.length] ? scores[twins.length].e : Infinity;
+  if (!top || !(top.e <= TIP_SURE) || e2 < top.e * TIP_LEAD) return done({ ok: false, reason: 'no item', at, e: top && +top.e.toFixed(1), next: +e2.toFixed(1) });
+  // (an ordinary picture's cell comes before an NX one's)
+  const same = twins.map(x => x.c).sort((a, b) => a - b), ids = same.flatMap(c => c >= NX ? loot.nx.idsBy.get(c) : loot.idsBy.get(c));
+  const r = { ok: true, ids, tab: tabOf(ids[0]), stats: {}, cell: same[0] >= NX ? 'nx' + (same[0] - NX) : same[0], e: +top.e.toFixed(1), next: +e2.toFixed(1), at, line: q.line, s };
   // look-alikes (scrolls above all): the title picks one name among theirs, or the answer stays all of them, unsure
-  if (new Set(ids.map(loot.nameOf)).size > 1) { const t0 = performance.now(); r.title = hoverTitle(src, q, s, ids); r.title.ms = +(performance.now() - t0).toFixed(1); }
+  if (new Set(ids.map(nameOf)).size > 1) { const t0 = performance.now(); r.title = hoverTitle(src, q, s, ids); r.title.ms = +(performance.now() - t0).toFixed(1); }
   // the title's letters, for tools/make-hover-title.js
-  if (o && o.strip) r.groups = titleGroups(titleStrip(src, q, s)).map(g => ({ w: g.w, gap: g.gap, m: Array.from(g.m).join('') }));
+  if (o && o.strip && q.line >= 0) r.groups = titleGroups(titleStrip(src, q, s)).map(g => ({ w: g.w, gap: g.gap, m: Array.from(g.m).join('') }));
   return done(r);
 }
 
@@ -3064,6 +3206,6 @@ function readMap(src, frameH, opts) {
 function mapHome(spot) { if (arguments.length) mapSpot = spot || null; return mapSpot; }
 
 window.MapleScreen = { expSeeds: s => (s ? (EXP_SEEDS = s) : EXP_SEEDS), loadMaps, readMap, mapHome, load, sizeOf, findExpLine, greenProbe, readExp, expGlyphs, measure, readLevel, readCounts, slotBar, readIcon, readParty, readPartyList, readPartyWindow, readMyName, sameName, inkPic, packInk, unpackInk, levelArea, slotArea, partyArea,
-  findMesoBox, mesoHome, mesoGlyphs, readMesos, invGeometry, readInventory, loadLoot, readBag, readWorn, wornHome, readRingTip, readTip, readHoverTip, loadHoverTitle, readScroll, readShop, shopHome, loadBuffs, readBuffs, gameRect,
+  findMesoBox, mesoHome, mesoGlyphs, readMesos, invGeometry, readInventory, loadLoot, readBag, readWorn, wornHome, readRingTip, readTip, readHoverTip, loadHoverTitle, loadNx, readScroll, readShop, shopHome, loadBuffs, readBuffs, gameRect,
   scans: { boxCands, wornCands, shopAt } };
 })();

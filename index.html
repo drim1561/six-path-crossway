@@ -138,7 +138,7 @@ window.BT_ERRORS = [];
   --snow: #fff; --snow-lo: #d5e8f5; --snow-e: #9fbdd4; --r-snow: 7px 9px 4px 5px;
   /* Frosted Cabin (December): ice glass, its edge and faces, the dock, the candy cane and the gold of the best run and Count my loot */
   --ice: rgba(16, 42, 54, .72); --ice-dock: rgba(16, 42, 54, .6); --ice-e: rgba(226, 242, 255, .45); --ice-in: rgba(226, 242, 255, .1); --ice-div: rgba(226, 242, 255, .22);
-  --ice-ink: #eef6ff; --ice-face: rgba(255, 255, 255, .12); --ice-face-hi: rgba(255, 255, 255, .2); --ice-face-lo: rgba(255, 255, 255, .08); --ice-shade: rgba(0, 0, 0, .45);
+  --ice-ink: #eef6ff; --ice-face: rgba(255, 255, 255, .12); --ice-face-hi: rgba(255, 255, 255, .2); --ice-face-lo: rgba(255, 255, 255, .08); --ice-shade: rgba(0, 0, 0, .45); --ups-scrim: rgba(0, 0, 0, .8);
   --cane: #c8323c; --gold-edge: rgba(255, 214, 107, .7); --gold-pill: rgba(255, 214, 107, .13); --gold-glow: rgba(255, 214, 107, .3); --fs-mini: 11px;
   /* the pop-out's potion bottle (2026-11-26, mockup D): in em, so it scales with the panel */
   --fs-xs: 13px; --fs-tag: 14px; --fs-sm: 15px; --fs-nav: 16px; --fs-md: 17px; --fs-lg: 19px;
@@ -832,6 +832,10 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #ga-win .ga-ph small { margin-left: auto; color: var(--muted); font: 600 var(--fs-sm) var(--font-num); font-variant-numeric: tabular-nums; }
 /* the shared drop rates (2026-12-18): the notice over Drops here, the Rate column's new drops, and an item opened to its rate map by map */
 .dr-ask { display: grid; gap: .5em; padding: .6em 0; font: 400 var(--fs-xs)/1.35 var(--font-body); color: var(--ink); }
+/* in the panel: over Drops here, and over a run that ended while you're signed in */
+.g-strip .g-sec > .dr-ask { display: none; contain: inline-size; padding: .4em 1.23em .7em; font-size: .8125em; }
+.g-strip .g-sec > .dr-ask .k-btn { min-height: 0; padding: .35em .9em; font-size: 1em; }
+.g-strip[data-sec="run"][data-sub="drops"] .g-sec > .dr-ask:not([hidden]), .g-strip[data-sec="run"][data-ended="1"] .g-sec > .dr-ask:not([hidden], .out) { display: grid; }
 .dr-ask[hidden], #ga-win #ga-drops.shut .dr-ask { display: none; }
 .dr-ask p { margin: 0; }
 .dr-ask div { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1113,7 +1117,7 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
    the dashes and dots were, no boxes, numbers in even columns. Pressed buttons are lime */
 :is(#view-grind, #view-boxes, #view-recipes) :is(.k-btn:not(.key), .k-sq)[aria-pressed="true"] { --face: var(--lime); border-color: transparent; color: var(--lime-ink); }
 #view-grind .g-pill { --lamp: var(--lime); gap: 9px; padding: 3px 4px; background: none; box-shadow: none; color: var(--ink); }
-#view-grind .g-pill.wait { --lamp: var(--lamp-wait); } #view-grind .g-pill.bad { --lamp: var(--lamp-bad); } #view-grind .g-pill.off { --lamp: var(--lamp-idle); }
+#view-grind .g-pill.rest { --lamp: var(--exp); } #view-grind .g-pill.wait { --lamp: var(--lamp-wait); } #view-grind .g-pill.bad { --lamp: var(--lamp-bad); } #view-grind .g-pill.off { --lamp: var(--lamp-idle); }
 #view-grind .g-pill::before { width: 10px; height: 10px; opacity: 1; animation: none; background-color: var(--lamp); box-shadow: inset 2px 2px 4px var(--lamp-hi), 0 0 4px var(--lamp), 0 0 14px 4px color-mix(in srgb, var(--lamp) 40%, transparent); }
 #view-grind .g-pill.off::before { box-shadow: inset 2px 2px 4px var(--lamp-hi); }
 #view-grind :is(.k-row, .k-dash, .g-bagcheck li) { background-image: none; border-bottom: 1px solid var(--at-line); }
@@ -1733,7 +1737,7 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip.g-mini .g-minib:focus-visible { outline: 2px solid var(--lime); outline-offset: -2px; }
 .g-minib .g-om { width: 30px; height: 28px; }
 .g-minib .g-dot { position: absolute; right: 5px; top: 5px; margin: 0; width: 8px; height: 8px; }
-.g-strip[data-lamp=ok] .g-minib { --lamp: var(--lime); } .g-strip[data-lamp=wait] .g-minib { --lamp: var(--lamp-wait); } .g-strip[data-lamp=bad] .g-minib { --lamp: var(--lamp-bad); }
+.g-strip[data-lamp=ok] .g-minib { --lamp: var(--lime); } .g-strip:is([data-lamp=rest], [data-lamp=dim]) .g-minib { --lamp: var(--exp); } .g-strip[data-lamp=wait] .g-minib { --lamp: var(--lamp-wait); } .g-strip[data-lamp=bad] .g-minib { --lamp: var(--lamp-bad); }
 .g-strip.g-mini .g-bub { left: auto; right: calc(100% + 6px); bottom: 9px; max-width: none; transform-origin: 100% 50%; }
 @media (prefers-reduced-motion: reduce) { .g-strip, body.g-ov .g-strip { transition: none; } }
 .g-strip button:focus-visible { outline: .14em solid var(--focus); outline-offset: .1em; }
@@ -1923,24 +1927,25 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-alert .g-notnow { padding: 0; border: 0; border-bottom: 1px dotted currentColor; border-radius: 0; font-weight: 400; color: var(--muted); }
 .g-alert .g-notnow:hover { color: var(--ink); }
 .g-l3b { display: flex; flex-wrap: wrap; gap: .4em; }
-/* the light, first in the title bar (Bar: at the left end): a soft round light glowing in its state's colour (grey has no glow) and two or three words,
-   green reading everything, amber it wants something (EXP still counts), red paused, grey not running. Its box takes no
+/* the light, first in the title bar (Bar: at the left end): a mushroom wheel glowing in its state's colour (grey has no glow) and two or three words,
+   green reading everything, blue waiting for you, amber it wants something (EXP still counts), red paused, grey not running. Its box takes no
    room of its own in the title bar (fit() measures the panel's longest line): it has what the title bar has left, and
    the wordmark and the map step aside for words that ask for something */
 .g-lamp { display: flex; align-items: center; gap: .45em; flex: 1 1 0; width: 0; min-width: calc(5 * var(--u)); font-size: .88em; font-weight: 500; line-height: 1.25; white-space: nowrap; }
-.g-dot { flex: none; width: calc(5 * var(--u)); height: calc(5 * var(--u)); margin-inline: calc(2 * var(--u)); border-radius: 50%; background-color: var(--lamp, var(--lamp-idle));
+.g-dot { flex: none; }
+.g-minib .g-dot { border-radius: 50%; background-color: var(--lamp, var(--lamp-idle));
   box-shadow: inset var(--u) var(--u) calc(2 * var(--u)) var(--lamp-hi), 0 0 calc(2 * var(--u)) var(--lamp, transparent), 0 0 calc(7 * var(--u)) calc(2 * var(--u)) color-mix(in srgb, var(--lamp, transparent) 40%, transparent); }
-.g-lamp.ok { --lamp: var(--lime); } .g-lamp.wait { --lamp: var(--lamp-wait); } .g-lamp.bad { --lamp: var(--lamp-bad); }
-/* green with nothing to say is the dot alone: the words stay for screen readers (and the hover), the light takes only the dot's room.
-   Each read gives the dot a soft beat (grind.js beat(), a Web Animation on the dot) */
+/* the mushroom wheel (grind-light.js draws it in this colour), its glow over the light's own margins */
+.g-lamp .g-dot { display: block; width: calc(14 * var(--u)); height: calc(14 * var(--u)); margin-inline: calc(-2.5 * var(--u)); color: var(--lamp, var(--lamp-idle)); }
+.g-lamp:is(.rest, .dim) { --lamp: var(--exp); } .g-lamp.ok { --lamp: var(--lime); } .g-lamp.wait { --lamp: var(--lamp-wait); } .g-lamp.bad { --lamp: var(--lamp-bad); }
+/* Grinding on the line is the wheel alone: the word stays for screen readers (and the hover), the light takes only the wheel's room */
 .g-strip[data-layout] .g-lamp.quiet { position: relative; min-width: 0; flex: none; width: fit-content; }
 .g-strip[data-layout] .g-lamp.quiet .g-lw { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .g-lw { display: flex; align-items: baseline; gap: .7em; min-width: 0; overflow: hidden; }
 .g-lt { overflow: hidden; text-overflow: ellipsis; text-wrap: balance; }
-/* what it just found, on Tile, one line cut with dots in the steady word's place, which stays for screen readers */
-.g-lf { display: none; }
-.g-strip[data-layout="tile"] .g-lf:not([hidden]) { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.g-strip[data-layout="tile"] .g-lf:not([hidden]) + .g-lt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* what just happened, one line cut with dots in the steady word's place, which stays for screen readers */
+.g-lf:not([hidden]) { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-lf:not([hidden]) + .g-lt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* flipping the bag: a little light for each tab, on a row of its own (the map and how long step aside for it): grey to go,
    amber scroll on, lime seen. The names always show whole */
 .g-flip { display: flex; flex: none; align-items: center; gap: 1.2em; margin-top: .25em; padding-left: calc(2.5 * var(--u)); font-size: .88em; font-weight: 600; line-height: 1.25; white-space: nowrap; color: var(--muted); }
@@ -1966,10 +1971,10 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip[data-layout="tile"] .g-btns > * { flex: none; }
 .g-strip[data-layout="tile"] .g-btns:has(> .g-close) { width: calc(22 * var(--u) + .1em); }
 .g-strip[data-layout="tile"] .g-btns > :not(.g-more) { border-radius: var(--r-b); background-color: var(--glass); box-shadow: -.5em 0 .5em var(--glass); }
-/* Tile's four small buttons are a little smaller, so the light's words (Idle, Open your bag, Bag counted) have a line to themselves */
+/* Tile's four small buttons are a little smaller, so the light's words (Grinding, Needs you, Bag counted) have a line to themselves */
 .g-strip[data-layout="tile"] .g-btns { gap: .1em; }
 .g-strip[data-layout="tile"] .g-btns .k-sq { width: calc(11 * var(--u)); height: calc(11 * var(--u)); }
-/* Tile: the light's row is one height whatever it says. Words that wrap (Timing your EXP, Can't read quickslots) sit
+/* Tile: the light's row is one height whatever it says. Words that wrap (Waiting for a kill, Can't read quickslots) sit
    closer and spill evenly above and below it, so the window keeps its size */
 .g-strip[data-layout="tile"] .g-lamp { height: calc(14 * var(--u)); }
 .g-strip[data-layout="tile"] .g-lt { line-height: 1.1; }
@@ -2091,7 +2096,7 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-secb[aria-pressed="true"] { color: var(--lime); font-weight: 500; background-color: color-mix(in srgb, var(--lime) 8%, transparent); }
 .g-strip[data-layout="tile"] .g-sec { grid-area: grid; display: block; max-height: 26.25em; overflow-y: auto; overscroll-behavior: contain; }
 .g-strip[data-layout="tile"]:is([data-sec="run"], [data-sec="pq"]) .g-sec { max-height: 20em; }
-.g-strip[data-layout="tile"][data-sec="home"] .g-sec { max-height: 29em; }
+.g-strip[data-layout="tile"][data-sec="home"] .g-sec { box-sizing: border-box; max-height: 26.5em; }   /* (the room the site's window has: a full card scrolls and never squeezes the text small) */
 /* its scrollbar is a thin line of the window's own, no arrows or track */
 .g-sec::-webkit-scrollbar { width: 6px; }
 .g-sec::-webkit-scrollbar-thumb { border-radius: var(--r-pill); background: color-mix(in srgb, var(--muted) 40%, transparent); }
@@ -2102,6 +2107,7 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip.g-noroom[data-layout="tile"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-sub="now"] .g-sec { box-sizing: border-box; height: 12.5em; }
 .g-strip.g-noroom[data-layout="tile"][data-wide="1"][data-open="1"][data-sec="run"]:not([data-ended="1"])[data-sub="now"] .g-sec { height: 11em; }
 .g-strip.g-noroom[data-layout="tile"][data-open="1"]:not([data-wide=""]):is([data-sec="home"], [data-sec="prices"]) .g-sec { box-sizing: border-box; min-height: 26.5em; }
+.g-strip.g-noroom[data-layout="tile"][data-wide=""][data-sec="home"] .g-sec { max-height: 17em; }   /* (still as short as a party quest left it, till a press) */
 /* the numbers on top are Run's (and PQ's own there). The bag's tab lights come out in the top bar on every tab */
 .g-strip[data-layout="tile"][data-open="1"]:not([data-sec="run"], [data-sec="pq"]) .g-body :is(.g-tiles, .g-four, .g-k-exp) { display: none !important; }
 .g-strip[data-layout="tile"] .g-ssec { contain: inline-size; padding: 0 1em .5em; border-top: 1px solid var(--g-line); }
@@ -2147,17 +2153,36 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-srow { display: flex; align-items: baseline; justify-content: space-between; gap: .75em; padding: .25em 0; }
 .g-strip .g-srow .g-kl { font: 400 .8125em/1.25 var(--font-body); color: var(--muted); }
 /* Home (spec 2026-12-16-home-look-and-item-search): your character and its ranks, what you ate, your record, one gap (--hg) between everything.
-   The numbers sit in columns with a thin line between, one size and one weight. Only the level is big and gold */
+   The numbers sit in columns with a thin line between, one size and one weight. Your character is the Overlay's card: a porthole, the name, three numbers */
 .g-strip .g-sfind { --hg: .75em; }
 .g-strip .g-sfind .bx-find { margin: var(--hg) 0; }
 .g-strip .g-homeb { display: grid; gap: var(--hg); align-content: start; }
 .g-strip .g-homeb > * { min-width: 0; }
-.g-strip .g-me { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--hg); align-items: center; }
-.g-strip .g-me > :is(img, .hr-nopic) { width: 3em; height: 3em; object-fit: contain; border-radius: var(--r-b); background: color-mix(in srgb, var(--page) 55%, transparent); }
+.g-strip .g-me { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+.g-strip .g-me-port { display: grid; place-items: center; width: 3.6em; height: 3.6em; margin-bottom: .2em; border: .2em solid var(--wood); border-radius: 50%; background: var(--page); }
+.g-strip .g-me-port > :is(img, .hr-nopic) { width: 2.7em; height: 2.7em; object-fit: contain; image-rendering: pixelated; }
+.g-strip .g-me-port > .hr-nopic { width: 2.4em; height: 2.2em; border-radius: 0; background: var(--night-shroom-stand, none) center / contain no-repeat; }
+.g-strip .g-me-three, .g-strip .g-me-rk { justify-self: stretch; margin-top: .5em; }
+.g-strip .g-me-three { display: flex; }
+.g-strip .g-me-three:empty { display: none; }
+.g-strip .g-me-three > div { flex: 1; min-width: 0; }
+.g-strip .g-me-three > div + div { border-left: 1px solid var(--g-line); }
+.g-strip .g-me-three b { display: block; font: 600 1.25em/1.15 var(--font-num); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.g-strip .g-me-three b i { font: 500 .65em/1 var(--font-num); }
+.g-strip .g-me-three .on b { color: var(--lime); }
+.g-strip .g-me-rk .g-cell { justify-content: center; padding: 0 .3em; }
+/* Your Path's next step, as builds.js left it (grind.pathStep) */
+.g-strip .g-nextup { display: grid; gap: .2em; padding: .4em .7em; border: 1px solid var(--g-line); border-radius: var(--r-b); background: color-mix(in srgb, var(--page) 55%, transparent); }
+.g-strip .g-nextup h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font: 600 .75em/1.3 var(--font-body); color: var(--muted); }
+.g-strip .g-nextup .g-smore { padding: 0; font-size: 1.0833em; }
+.g-strip .g-nx { display: flex; align-items: center; gap: .6em; }
+.g-strip .g-nx > img { flex: none; width: 2em; height: 2em; object-fit: contain; image-rendering: pixelated; }
+.g-strip .g-nx > div { flex: 1; min-width: 0; }
+.g-strip .g-nx b { font: 500 .9375em/1.3 var(--font-body); color: var(--ink); }
+.g-strip .g-nx small { display: block; font: 400 .8125em/1.3 var(--font-body); color: var(--muted); }
+.g-strip .g-nx .g-gain { flex: none; font-family: var(--font-num); color: var(--lime); }
 .g-strip .g-me small, .g-strip .g-cell small, .g-strip .g-me-by { display: block; font: 400 .8125em/1.3 var(--font-body); color: var(--muted); }
-.g-strip .g-me .g-me-nm { display: block; font: var(--tt-w) 1.2em/1.2 var(--font-title); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.g-strip .g-me .g-me-lv { font: 600 2em/1 var(--font-num); color: var(--num-big); }
-.g-strip .g-me .g-me-rk { grid-column: 1 / -1; }
+.g-strip .g-me .g-me-nm { display: block; max-width: 100%; font: var(--tt-w) 1.375em/1.15 var(--font-title); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g-strip .g-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: .5em; }
 .g-strip .g-cells:empty { display: none; }
 .g-strip .g-cells.four { grid-template-columns: repeat(4, auto); }
@@ -2183,7 +2208,7 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-me-by a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--muted); }
 .g-strip .g-me-by a:hover { color: var(--lime); }
 .g-strip .g-homeb :is(.g-snote, .g-me-add) { padding: 0; }
-.g-strip .g-homeb .g-me-add { justify-self: start; font-size: .8125em; }
+.g-strip .g-homeb .g-me-add { font-size: .8125em; }
 /* Home's find box (spec 2026-12-16-home-look-and-item-search): the results lie over Home, which keeps its room, so the panel never gets shorter
    while you type. Rows are Crates' with a bigger picture; an item is picture, name and price, then its monsters */
 .g-strip .g-hin { display: grid; }
@@ -2202,7 +2227,7 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-item { display: grid; grid-template-columns: 2.5em minmax(0, 1fr) auto; column-gap: .75em; align-items: center; padding: .5em 0 .4em; }
 .g-strip .g-item > :is(img, i) { width: 2.5em; height: 2.5em; object-fit: scale-down; image-rendering: pixelated; }
 .g-strip .g-item .g-me-nm { font: var(--tt-w) 1.2em/1.2 var(--font-title); color: var(--ink); overflow-wrap: break-word; }
-.g-strip .g-item > div { text-align: right; }
+.g-strip .g-item > div { max-width: 7.5em; text-align: right; }
 .g-strip .g-item .g-kn { font: 600 1.375em/1.1 var(--font-num); color: var(--num-big); text-decoration: none; }
 .g-strip .g-item a.g-kn { display: inline-block; margin-bottom: .15em; border-bottom: 1px dotted var(--muted); }
 .g-strip .g-item a.g-kn:hover { color: var(--lime); }
@@ -2329,6 +2354,15 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip .g-sfoot { display: flex; justify-content: space-between; align-items: baseline; gap: .5em; padding: .45em 0 0; border-top: 1px solid var(--g-line); font-size: .8125em; color: var(--muted); }
 .g-strip .g-smore { margin: 0; padding: 0; border: 0; background: none; color: var(--num-big); font: inherit; cursor: pointer; }
 .g-strip .g-smore:hover { text-decoration: underline; }
+/* where the prices come from (priceFrom.foot): under Prices, Your Path and NX Crates, in the panel and on the page */
+.psrc { margin-top: .75em; padding-top: .5em; border-top: 1px solid var(--hair, var(--g-line)); font: 400 var(--fs-xs)/1.4 var(--font-body); color: var(--muted); }
+.b-dpanel > .psrc, .bx-prices > .psrc { margin-top: 0; }
+.g-strip .psrc { font-size: .8125em; border-top-color: var(--g-line); }
+.psrc p { display: flex; flex-wrap: wrap; align-items: center; gap: .25em .5em; margin: 0; } .psrc p + p { margin-top: .4em; } .psrc p.old { color: var(--key-hi); }
+.psrc-l { padding: 0; border: 0; background: none; color: var(--num-big); font: inherit; cursor: pointer; } .psrc-l:hover { text-decoration: underline; }
+.psrc-c { padding: .15em .65em; border: 1px solid var(--hair, var(--g-line)); border-radius: var(--r-pill); background: none; color: var(--muted); font: inherit; text-decoration: none; cursor: pointer; }
+.psrc-c:hover { color: var(--ink); } .psrc-c.on { border-color: var(--lime); color: var(--ink); }
+.g-strip .g-sprices[data-view="favs"] > .psrc { display: none; }
 /* Run opened (spec 2026-12-17-run-tab): EXP an hour with its line, the potions once there are some, the numbers in one line of columns (two and two
    in the narrow panel), Home's cells, then the sub tabs. One gap (--hg) between them, no lines across */
 .g-strip[data-layout="tile"][data-open="1"][data-sec="run"] { --hg: .75em; }
@@ -3021,7 +3055,7 @@ a.cozy:hover { border-color: var(--muted); }
 #view-updates .ups-before h3 { color: var(--lime); }
 .ups-pics img { cursor: zoom-in; }
 #ups-big { max-width: 96vw; max-height: 96vh; padding: 0; border: 0; background: none; cursor: zoom-out; }
-#ups-big::backdrop { background: rgba(0, 0, 0, .8); }
+#ups-big::backdrop { background: var(--ups-scrim); }
 #ups-big img { display: block; max-width: 96vw; max-height: 92vh; width: auto; height: auto; border-radius: var(--r-card); }
 .ups-get { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap); }
 @media (max-width: 760px) { .ups-tiles, .ups-two, .ups-pics { grid-template-columns: minmax(0, 1fr); } }
@@ -4023,11 +4057,11 @@ const CONFIG = {
   claimUrl: 'https://sixpathcrossway.pages.dev/api/claim',
   // the pop-out's Prices tab: functions/api/fm.js asks HeneFM
   fmUrl: 'https://sixpathcrossway.pages.dev/api/fm',
-  // NX Crates: HeneFM's usual price first, Cozy as backup. false puts every price back to Cozy's
+  // HeneFM's usual price first, Cozy as backup, and the player picks (priceFrom). false puts every price back to Cozy's, with nothing to pick
   heneFirst: true,
   discordInvite: 'https://discord.gg/nUc4QferBr',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-23c',
+  version: '2026-12-24a',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4364,8 +4398,8 @@ function makeSupabaseApi(cfg) {
       const { count, error } = await sb.from('box_opens').select('id', { count: 'exact', head: true });
       if (error) throw new Error(error.message); return count || 0;
     },
-    async addBoxOpen(crate, itemId, round, price, est, basis, win) {
-      const { data, error } = await sb.from('box_opens').insert({ crate, item_id: itemId, round, price, est, basis, win }).select('id, crate, item_id, created_at, round, price, est, basis, win, mine').single();
+    async addBoxOpen(crate, itemId, round, price, est, basis, win, who) {
+      const { data, error } = await sb.from('box_opens').insert({ crate, item_id: itemId, round, price, est, basis, win, ...(who ? { char_name: who } : {}) }).select('id, crate, item_id, created_at, round, price, est, basis, win, mine').single();
       if (error) throw new Error(error.message); return data;
     },
     async removeBoxOpen(id) { check(await sb.from('box_opens').delete().eq('id', id)); },
@@ -4558,6 +4592,66 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* private window */ } },
   remove(k) { try { localStorage.removeItem(k); } catch { /* private window */ } },
 };
+/* price source: HeneFM's prices or Cozy's, one choice for Prices, the hover price, Your Path and NX Crates, as the Overlay's (grind-app/native/src/source.rs).
+   Only the player switches. A Hene is HeneFM as it is for what's on screen { of: when its prices are from, in ms, null while that isn't known, came: when they
+   were fetched, down: it didn't answer }; sheet is the shared one, told by whoever asked /api/fm for many. test:boss price-from reads this block */
+const priceFrom = (() => {
+  const KEY = 'grind.source', HOUR = 3600000, OLD = 12, SITE = { hene: ['HeneFM', 'https://henefm.com'], cozy: ['Cozy', 'https://cozy.markets/'] };
+  let on = CONFIG.heneFirst && store.get(KEY) !== 'cozy' ? 'hene' : 'cozy', sheet = { of: null, came: null, down: false };
+  const listeners = [], feet = [];
+  const many = (n, what) => Math.floor(n) + ' ' + what + (Math.floor(n) === 1 ? '' : 's');
+  const monthDay = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  // a file's date, "2026-12-23", as "Dec 23". Anything else is no date: ""
+  const day = s => { const d = new Date(s + 'T12:00:00'); return /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(d) ? monthDay(d) : ''; };
+  const hours = (h, now) => Math.max(0, now - h.of) / HOUR;
+  // old already when they came: ones that aged here, on a page left open overnight, say nothing about HeneFM
+  const old = (h, now) => h.of != null && hours(h, h.came ?? now) > OLD;
+  function age(h, now) {
+    if (h.of == null) return '';
+    const n = hours(h, now), d = new Date(h.of);
+    return n > OLD && d.toDateString() !== new Date(now).toDateString() ? 'from ' + monthDay(d) : n >= 1 ? many(n, 'hour') + ' ago' : n * 60 >= 1 ? Math.floor(n * 60) + ' min ago' : 'just now';
+  }
+  function notice(h, now) {
+    if (h.down) return "HeneFM isn't answering.";
+    const n = hours(h, now);
+    return old(h, now) ? "HeneFM's prices are " + (n < 48 ? many(n, 'hour') : many(n / 24, 'day')) + ' old.' : '';
+  }
+  const drawFeet = () => { for (const f of feet) f(); };
+  function set(s) {
+    if (s === on || !CONFIG.heneFirst) return;
+    on = s; store.set(KEY, s);
+    for (const f of listeners) f();
+    drawFeet();
+  }
+  // picked in another tab: this one follows
+  addEventListener('storage', e => { if (e.key === KEY) set(e.newValue === 'cozy' ? 'cozy' : 'hene'); });
+  // the foot under a list of prices. o.cozy: Cozy's date; o.hene: the Hene of what's open, the shared sheet's when it isn't given
+  function foot(o) {
+    const box = el('div', { class: 'psrc', role: 'group', 'aria-label': 'Where the prices come from' });
+    let was = '';
+    const draw = () => {
+      const now = Date.now(), h = o.hene ? o.hene() : sheet, cozy = on === 'cozy', said = cozy ? '' : notice(h, now), when = cozy ? day(o.cozy()) : age(h, now);
+      const key = JSON.stringify([on, said, when]);
+      if (key === was) return;
+      was = key;
+      const had = box.contains(box.ownerDocument.activeElement);
+      const link = (words, to) => el('button', { type: 'button', class: 'psrc-l', onclick: () => set(to) }, words);
+      const chip = k => k === on ? el('a', { class: 'psrc-c on', href: SITE[k][1], target: '_blank', rel: 'noopener', 'aria-current': 'true', title: 'Open ' + SITE[k][0],
+        onclick: e => { if (APP) { e.preventDefault(); window.open(SITE[k][1], '_blank'); } } }, SITE[k][0] + (when ? ', ' + when : ''))
+        : el('button', { type: 'button', class: 'psrc-c', onclick: () => set(k) }, SITE[k][0]);
+      box.replaceChildren(...(!CONFIG.heneFirst ? [] : cozy ? [el('p', {}, 'Showing Cozy prices. ', link('Back to HeneFM', 'hene'))] : said ? [el('p', { class: 'old' }, said + ' ', link('Show Cozy prices?', 'cozy'))] : []),
+        el('p', {}, 'Prices from', ...(CONFIG.heneFirst ? ['hene', 'cozy'] : ['cozy']).map(chip)));
+      if (had) box.querySelector('.on').focus({ preventScroll: true });
+    };
+    feet.push(draw); draw();
+    return box;
+  }
+  return { on: () => on, set, onSwitch: f => { listeners.push(f); }, foot, drawFeet, age, old, notice, day, sheet: () => sheet,
+    // an answer of /api/fm to { ids }, or null when none came
+    came(j) { sheet = j && j.at ? { of: j.asOf ?? null, came: j.at, down: false } : { ...sheet, down: true }; drawFeet(); } };
+})();
+setInterval(priceFrom.drawFeet, 60000);
+/* price source end */
 const savedBoss = +store.get('bt.boss');
 const savedChannel = +store.get('bt.channel');
 // full: 30 days for the estimate, fetched rarely. recent: the last few hours, refreshed on every change.
@@ -5053,9 +5147,15 @@ function askBoard() {
     const rows = await api.board();
     return { rows: Array.isArray(rows) ? rows : [] };
   })();
-  N.p.then(() => { N.pending = false; N.at = Date.now(); }, () => { if (boardLoad === N) boardLoad = null; });
+  N.p.then(got => { N.pending = false; N.at = Date.now(); N.rows = got.rows; }, () => { if (boardLoad === N) boardLoad = null; });
   boardLoad = N;
   return N.p;
+}
+// the name the pop-out's light may say: your character's. Signed in, only once the board says you aren't hidden there
+function saidName() {
+  if (!rankNames[0] || !state.session) return rankNames[0] || null;
+  const L = boardLoad, mine = L && L.for === state.session.user_id && L.rows ? L.rows.find(r => r.me) : undefined;
+  return L && L.for === state.session.user_id && L.rows && !(mine && !mine.name) ? rankNames[0] : null;
 }
 async function paintBoard() {
   if (!sessionKnown) return;
@@ -5222,19 +5322,24 @@ function rankPanel(openHome) {
 // Grind's For you class: the first card's job while that character is the one seen on screen (nothing seen yet, or a name not tied to it,
 // says nothing about who is played, so the pick stays free). '' when it can't tell
 function rankJob() {
-  if (rankHas !== 'ready') return '';
-  const n = rankNames[0], r = n && rankKept()['c:' + n.toLowerCase()], w = rankSeen;
-  return r && r.c && w && (w.who || inkWho(w)) === n ? r.c.job : '';
+  const n = rankPlayed(), r = n && rankKept()['c:' + n.toLowerCase()];
+  return r && r.c ? r.c.job : '';
+}
+// the first card's name while that character is the one seen on screen, else null (a crate prize is saved with it)
+function rankPlayed() {
+  const n = rankHas === 'ready' && rankNames[0], w = rankSeen;
+  return n && w && (w.who || inkWho(w)) === n ? n : null;
 }
 function rankPanelCard(n, r, c, top, openHome) {
   return () => {
-    if (!n) return el('button', { type: 'button', class: 'g-smore g-me-add', onclick: openHome }, 'Add your character');
-    if (r && r.none) return el('p', { class: 'g-snote' }, "ClassicRank hasn't listed " + n + ' yet');
-    if (!c) return el('div', { class: 'g-me' }, el('b', { class: 'g-me-nm' }, n));
+    // the Overlay's card: the porthole, the name, what you ate (.g-me-three, grind.js fills it), then the ranks
+    const me = (...all) => el('div', { class: 'g-me' }, el('div', { class: 'g-me-port' }, rankPic(c, '')), ...all), three = el('div', { class: 'g-me-three' }), note = words => el('p', { class: 'g-snote' }, words);
+    if (!n) return me(note('Your level, ranks and fame from ClassicRank show here.'), el('button', { type: 'button', class: 'g-smore g-me-add', onclick: openHome }, 'Add your character'), three);
+    if (!c) return me(el('b', { class: 'g-me-nm' }, n), r && r.none ? note("ClassicRank hasn't listed " + n + ' yet') : null, three);
     const rk = (v, label) => v ? el('div', { class: 'g-cell' }, el('div', {}, el('b', {}, v), el('small', {}, label))) : null;
-    return el('div', { class: 'g-me' }, rankPic(c, ''),
-      el('div', {}, el('b', { class: 'g-me-nm' }, c.name || n), el('small', {}, [c.job, rankWorld(c.world)].filter(Boolean).join(' · ')), top ? el('small', {}, top) : null),
-      c.level == null ? null : el('b', { class: 'g-me-lv', title: 'Level' }, String(c.level)),
+    return me(el('b', { class: 'g-me-nm' }, c.name || n),
+      el('small', {}, c.level == null ? null : ['Lv ', el('span', { class: 'g-me-lv' }, String(c.level)), ' '], el('span', { class: 'g-me-job' }, [c.job, rankWorld(c.world)].filter(Boolean).join(' · '))),
+      top ? el('small', { class: 'g-me-top' }, top) : null, three,
       el('div', { class: 'g-me-rk g-cells' }, rk(c.overall && '#' + rankFmt(c.overall), 'Overall'), rk(c.jobRank && '#' + rankFmt(c.jobRank), c.job), rk(c.fame != null && rankFmt(c.fame), 'Fame')));
   };
 }
@@ -5442,7 +5547,7 @@ function loadBuilds() {
   });
   const data = fetch('data/builds.json').then(r => { if (!r.ok) throw new Error('builds.json'); return r.json(); });
   buildsLoading = Promise.all([script, data]).then(([, d]) => {
-    reporters.builds = window.Builds.mount($('builds-root'), { api, store, el, data: d, session: () => state.session, admin: () => state.admin, signIn: () => signIn() });
+    reporters.builds = window.Builds.mount($('builds-root'), { api, store, el, data: d, session: () => state.session, admin: () => state.admin, signIn: () => signIn(), prices: priceFrom, fmUrl: CONFIG.fmUrl });
   }).catch(() => {
     buildsLoading = null; window.track('load_failed', { what: 'builds' });
     $('builds-root').replaceChildren(el('p', { class: 'empty' }, "The calculator didn't load. Try reloading the page."));
@@ -5495,7 +5600,7 @@ function loadBoxes() {
   })).then(reader => { if (!window.MapleScreen) throw new Error('screen.js'); return { screen: window.MapleScreen, reader, tab: window.DecoTab }; });
   deco.catch(() => window.track('load_failed', { what: 'deco' }));
   boxesLoading = Promise.all([script, data]).then(([, d]) => {
-    boxesView = reporters.boxes = window.BoxOdds.mount($('boxes-root'), { el, store, api, data: d, session: state.session, signIn: () => signIn(), crate: boxesCrate(), reader: crateReader, deco, app: APP, fmUrl: CONFIG.heneFirst ? CONFIG.fmUrl : '',
+    boxesView = reporters.boxes = window.BoxOdds.mount($('boxes-root'), { el, store, api, data: d, session: state.session, signIn: () => signIn(), crate: boxesCrate(), reader: crateReader, deco, app: APP, fmUrl: CONFIG.heneFirst ? CONFIG.fmUrl : '', prices: priceFrom, who: rankPlayed,
       // the window over the game is Grind's (one pop-out): its code loads beside this tab, so Start opening can open it in the click
       pop: loadGrind().then(() => (reporters.grind && reporters.grind.pop) || null), quiet: window.BT_CRATE_QUIET,
       report: async (words, details) => {
@@ -5563,7 +5668,7 @@ function loadGrind() {
   let chatSwitch = false; try { chatSwitch = localStorage.getItem('bt.chat') === 'on'; } catch (e) { /* private mode */ }
   const CHAT_ON = !!APP && (window.BT_CHAT === true || chatSwitch);
   const chatJs = () => CHAT_ON ? Promise.all(['chat-models.js', 'chat-ocr.js', 'chat-read.js', 'chat-translate.js', 'chat-strip.js'].map(script)).catch(() => { delete window.ChatStrip; }) : null;   // a chat file that won't load leaves Grind without Chat
-  const scripts = loadReaderJs().then(() => Promise.all([script('screen.js'), script('grind-session.js'), script('grind-overlay.js'), script('grind-settings.js'), script('grind-now.js'), script('drop-rates.js'), script('grind-app-view.js'), script('grind-card.js'), script('grind-alltime.js'), chatJs()])).then(() => script('grind.js'));
+  const scripts = loadReaderJs().then(() => Promise.all([script('screen.js'), script('grind-session.js'), script('grind-overlay.js'), script('grind-settings.js'), script('grind-light.js'), script('grind-now.js'), script('drop-rates.js'), script('grind-app-view.js'), script('grind-card.js'), script('grind-alltime.js'), chatJs()])).then(() => script('grind.js'));
   // pickup lines (the live loot log from the game's pickup strip): on unless window.BT_PICKUPS is false
   const PICKUPS_ON = window.BT_PICKUPS !== false;
   const pickups = PICKUPS_ON ? Promise.all([script('pickup-lines.js'), json('pickup-templates.json')]).then(([, tpl]) => window.PickupLines.setTemplates(tpl)) : Promise.resolve();
@@ -5572,7 +5677,7 @@ function loadGrind() {
       signOut: () => api.signOut().catch(() => {}).then(() => setSession(null)), app: APP,
       // the flag on the pop out: the small report form, its pictures taken now
       report: (close, done) => loadFlag().then(() => window.Flag.quick({ api, el, config: CONFIG, view: 'grind', reporter: reporters.grind, game: window.Reader && window.Reader.grab ? window.Reader.grab() : null, gameAt: null, session: state.session, onDone: sent => { done(sent); close(); } })), appDownload: CONFIG.appDownload,
-      claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl, fmUrl: CONFIG.fmUrl, board: askBoard, character: rankPanel, playing: rankPlaying, job: rankJob, crates: () => loadBoxes(),
+      claimsOn: CLAIMS_ON, claimUrl: CONFIG.claimUrl, fmUrl: CONFIG.fmUrl, prices: priceFrom, board: askBoard, character: rankPanel, playing: rankPlaying, job: rankJob, saidName, crates: () => loadBoxes(),
       // recipes: the panel's Recipes section (recipes.js panel) over the data the Recipes tab loads
       recipes: box => loadRecipes().then(() => { if (box.dataset.on) return; if (!recipesData) { box.innerHTML = '<p class="g-snote">Recipes didn\'t load. Pick Recipes again to try once more.</p>'; return; } box.dataset.on = '1'; window.Recipes.panel(box, { data: recipesData, app: !!APP }); }),
       // path: the panel's Path section (builds.js panel), the Your Path page's own guide; Read stats there is its Read from game
