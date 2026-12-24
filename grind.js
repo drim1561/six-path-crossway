@@ -2178,6 +2178,16 @@ function mount(root, deps) {
   // Count my loot's bag, a page at a time while the inventory is open (closing it ends the flip), and the shop's meso box
   // in both modes. quick: only where the shop already is
   function readLoot(src, S, quick) {
+    // the hover price: a tooltip over the bag's Use or Etc tab or the shop's lists (spec 2026-12-20-hover-price), Count my loot on
+    // the bag's last good read places the hover looks, the fast ticks between and the ones a tooltip makes: a gear tooltip over the
+    // meso box reads as no inventory, and the bag is only gone once it has been for BAG_NEAR_MS (the other tab's find, 2026-12-21).
+    // Before the bag is read: readBag leaves what a tooltip covers alone, and has to know it's there
+    const bagNear = st.mesoOpen || Date.now() - (st.mesoSeen || -Infinity) < BAG_NEAR_MS;
+    const looks = () => session && lootOn && lootReady && (st.hbag || st.shopOpen);
+    const look = () => { if (!FAST || hoverDue({ fast: true, since: Date.now() - (st.hoverT || 0), bag: true })) hoverLook(src, st.hbag); };
+    if (!bagNear) st.hbag = null;
+    const looked = looks();
+    if (looked) look();
     let bag = null;
     if (session && lootOn && lootReady) {
       if (st.mesoOpen) {
@@ -2201,12 +2211,8 @@ function mount(root, deps) {
         else if (st.shopOpen && sr.reason === 'no shop') { st.shopOpen = false; GS().add(session, { t: Date.now(), shopOpen: false }); }
       }
     }
-    // the hover price: a tooltip over the bag's Use or Etc tab or the shop's lists (spec 2026-12-20-hover-price), Count my loot on
-    // the bag's last good read places the hover looks, the fast ticks between and the ones a tooltip makes: a gear tooltip over the
-    // meso box reads as no inventory, and the bag is only gone once it has been for BAG_NEAR_MS (the other tab's find, 2026-12-21)
-    const bagNear = st.mesoOpen || Date.now() - (st.mesoSeen || -Infinity) < BAG_NEAR_MS;
-    st.hbag = bag && bag.ok ? bag : bagNear ? st.hbag : null;
-    if (session && lootOn && lootReady && (st.hbag || st.shopOpen)) { if (!FAST || hoverDue({ fast: true, since: Date.now() - (st.hoverT || 0), bag: true })) hoverLook(src, st.hbag); }
+    if (bag && bag.ok) st.hbag = bag;
+    if (looks()) { if (!looked) look(); }
     else if (HV.shown) hoverSaw({ ok: false, reason: 'no bag or shop' }, Date.now());
   }
   // the NX items' pictures come with the first look, for a tooltip only; until they're here (or a minute after they didn't come) the rest still reads
@@ -4273,7 +4279,7 @@ function mount(root, deps) {
   function cozyView(B, it) {
     const sales = it.sales > 0 ? ' · ' + fmt(it.sales) + (it.sales === 1 ? ' sale' : ' sales') + ' this week' : it.sales === 0 && !it.sold ? ' · no sales this week' : '';
     return [priceBack(B), itemHead(itemPic(it), it.name, it.price ? outLink('https://cozy.markets/items/' + it.cozy, { class: 'g-kn', title: 'Open on Cozy Markets' }, mesos(it.price)) : el('b', { class: 'g-kn' }, '·'), it.price ? (it.sold ? 'usual sold price' : 'usual asking price') + sales : ''),
-      el('p', { class: 'g-snote' }, !it.price ? 'Cozy has no price for this one.' : 'Cozy has no shop list, only the usual price' + (it.ids.length && isGear(it.ids[0]) ? ', whatever its stats.' : '.'))];
+      el('p', { class: 'g-snote' }, !it.price ? 'Cozy has no price for this one.' : 'Cozy has no shop list, only the usual price' + (it.ids.length && isGear(it.ids[0]) ? ', whatever its stats.' : '.'), it.price ? [' ', outLink('https://cozy.markets/items/' + it.cozy, {}, 'See it on Cozy')] : null)];
   }
   const startStats = () => { PR.stats = window.GrindNow.shopStats(PR.id, gearAll[PR.id]).map(k => [k, 0]); };
   function priceView(B, it) {

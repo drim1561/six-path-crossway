@@ -1702,17 +1702,26 @@ function readBag(src) {
   // the cache holds while the bag sits still: the same tab, spot and scroll position (a scroll moves other items into a
   // slot, and every equip and scroll shows a 1)
   const sc = countScale(src, win, box), set = loot.sets[tab], slots = [];
-  const key = tab + Math.round(box.x) + ',' + Math.round(box.y) + '@' + (scroll ? Math.round(scroll.at * 100) : '-');
-  if (bagCache.key !== key) bagCache = { key, slots: {} };
+  const spot = tab + Math.round(box.x) + ',' + Math.round(box.y) + '@', key = spot + (scroll ? Math.round(scroll.at * 100) : '-');
+  // a tooltip over the scroll bar hides how far down it is: the slots kept stay, each one's own pixels say whether it's the same
+  if (bagCache.key !== key && !(!scroll && bagCache.key.startsWith(spot))) bagCache = { key, slots: {} };
   // the slot grid as one picture, with the margin the count reader and the item match look into around each slot: a slot
   // whose pixels are as they were at the last look reuses its whole answer (the bag is read twice a second while open,
   // and re-reading all 30 counts each time was most of the work)
   const m = Math.ceil(3 * win.s) + 3, g0 = slotRect(win, 0, 0), g1 = slotRect(win, SLOT.rows - 1, SLOT.cols - 1);
   const grid = region(src, g0.x - m, g0.y - m, g1.x + g1.w - g0.x + 2 * m, g1.y + g1.h - g0.y + 2 * m);
+  // a tooltip over the bag (the last hover look's): a slot it changed is unsure until it's gone, and keeps its last answer for then. Reading
+  // what the tooltip covers against every picture held the page for a second or two, the hover price with it (2026-12-24)
+  const tipUp = !!(hoverStill && hoverStill.tip);
   let pt0;
   for (let r = 0; r < SLOT.rows; r++) for (let c = 0; c < SLOT.cols; c++) {
-    const rect = slotRect(win, r, c), rc = r + ',' + c, fp = pixelsOf(grid, rect, m), prev = bagCache.slots[rc];
+    const rect = slotRect(win, r, c), rc = r + ',' + c, fp = pixelsOf(grid, rect, m);
+    let prev = bagCache.slots[rc];
+    // uncovered again (the pointer or a tooltip was over it): the answer from before
+    if (prev && prev.was && samePixels(prev.was.fp, fp)) prev = bagCache.slots[rc] = prev.was;
     if (prev && samePixels(prev.fp, fp)) { if (prev.out) slots.push(Object.assign({}, prev.out, { kept: true })); continue; }
+    if (prev && tipUp) { slots.push({ r, c, value: null, cell: null, diff: null, rect: { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.w), h: Math.round(rect.h) } }); continue; }
+    const was = prev && (!prev.out || prev.ic && prev.ic.cell != null ? Object.assign({}, prev, { was: null }) : prev.was);   // the last sure answer, not what covered it
     let n = slotNumber(src, rect, sc, true);
     // the pointer where one more digit would sit, just left or right of the number, may be hiding it (its glove over the 1
     // of 81 read 8, Rimmah's 2026-11-24 recording): unsure, as a slot with no count. The pointer is found once a read
@@ -1727,7 +1736,7 @@ function readBag(src) {
       let out = null;
       if (slotFilled(src, rect, box.s)) { const pt = pointerOn(src, rect, box.s); if (!pt || slotFilled(src, rect, box.s, pt)) out = { r, c, value: null, cell: null, diff: null, rect: box4 }; }
       if (out) slots.push(out);
-      bagCache.slots[rc] = { fp, out, ic: null };
+      bagCache.slots[rc] = { fp, out, ic: null, was };
       continue;
     }
     const kept = prev && prev.ic;
@@ -1739,7 +1748,7 @@ function readBag(src) {
     }
     if (!ic) { ic = bagIcon(src, rect, box.s, set); ic.value = n.value; }
     const out = { r, c, value: n.value, cell: ic.cell, diff: ic.diff, rect: box4, unknown: ic.cell == null && ic.why !== 'flat' };
-    bagCache.slots[rc] = { fp, out, ic };
+    bagCache.slots[rc] = { fp, out, ic, was };
     slots.push(Object.assign({}, out, { kept: ic === kept }));
   }
   return { ok: true, tab, box, scroll, slots };

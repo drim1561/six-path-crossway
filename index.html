@@ -4061,7 +4061,7 @@ const CONFIG = {
   heneFirst: true,
   discordInvite: 'https://discord.gg/nUc4QferBr',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-24a',
+  version: '2026-12-24b',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4304,7 +4304,9 @@ function makeSupabaseApi(cfg) {
   // the Appraiser's tables never hand out who wrote a row (appraiser.sql grants no select on user_id)
   const REPORT_COLUMNS = 'id,item_id,bonus,slots_left,price,kind,reporter,created_at';
   const HISTORY_COLUMNS = 'item_id,stats_key,day,price,low,high,sold,listed,confidence,updated_at';
-  const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+  // pkce: the address a sign in comes back to carries a code that works once and only in this browser, never the token itself (Zen's pop-out
+  // shows the page's address, so the token sat in a player's screenshot, 2026-12-24)
+  const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { flowType: 'pkce' } });
   const who = s => {
     if (!s || !s.user) return null;
     const m = s.user.user_metadata || {};
@@ -4318,7 +4320,11 @@ function makeSupabaseApi(cfg) {
     // supabase-js awaits these callbacks while holding its auth lock; calling back into Supabase from
     // inside one (isAdmin does) waits on that same lock forever. Hand off to a fresh task instead.
     onAuth(cb) { sb.auth.onAuthStateChange((_event, s) => { setTimeout(() => cb(who(s)), 0); }); },
-    async signIn() { check(await sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.href.split('#')[0] } })); },
+    async signIn() {
+      const to = new URL(location.href.split('#')[0]);
+      for (const k of ['code', 'error', 'error_code', 'error_description']) to.searchParams.delete(k);   // left by a sign in that was cancelled
+      check(await sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: to.href } }));
+    },
     async signOut() { check(await sb.auth.signOut()); },
     async list(bossId, sinceMs) {
       const { data, error } = await sb.from('sightings').select(COLUMNS).eq('boss_id', bossId)
