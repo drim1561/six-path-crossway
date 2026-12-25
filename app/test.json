@@ -1,15 +1,15 @@
 {
-  "version": "2.0.15",
-  "notes": "A lemon wheel light that breathes while you grind, a status word that calls out level ups, big drops and new maps, a small button that opens with one click, and hover prices for NX items and long scroll names.",
-  "pub_date": "2026-12-23T06:43:14.632Z",
+  "version": "2.0.16",
+  "notes": "Your Path has its own tab for every class, with a Check up. In Market, sort an item's shops by Price or Newest and pick HeneFM or Cozy prices. Get your NX crates counted, and be asked for the Party window when a level is missing. Shorter Settings, whole map names, a sign in line on Home, and tooltips no longer upset the bag.",
+  "pub_date": "2026-12-25T14:17:55.378Z",
   "platforms": {
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUdBZS9JekpheXNCVkhKNTg3N1FzL1huKytaN01xMFdET1VEUk9YZktKTjhFdTFvYXlkQ0VZUVRaYlg3aU96YUNVQWhxM3B3eWR5Mm55cjhkZmQrdFFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDA4MTkxCWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjE1X3g2NC1zZXR1cC5leGUJdmVyc2lvbjoyLjAuMTUKSjNlWTRhNTZJbXFxSjF6M1pwd3psTFcveVVwTXJSeWlPb1RmRFlnZ1FDZTRiUUZXSUdRTU9KaFdnY1MrUWhnbzlPZk5Bb1VrOEJvc20wOFE3dHRoRFE9PQo=",
-      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.15/SixPathOverlay_2.0.15_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUNvaWJRM2t6ajFZQ2NFVUVmeHhId3VlWVN3M3dDVmUya3RoUjV0ak4yTDBWRHk0aDlhbWVOUHZ3Y0ovY3lITTVWbE5mblRma1BNWUNhRW9qYjBONWc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjA4MjcxCWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjE2X3g2NC1zZXR1cC5leGUJdmVyc2lvbjoyLjAuMTYKQ3BnUVJtY2hhNTFLQjcrRE1Tei8zSG5SdVNqNEtTSWJhbmVPL0Z2QW5kdUlVS3ZaOHJWaVlqWUUxRHc0K3VBUmFxZHgvdHVFQys0LzRJM0swaWdOQnc9PQo=",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.16/SixPathOverlay_2.0.16_x64-setup.exe"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUdBZS9JekpheXNCVkhKNTg3N1FzL1huKytaN01xMFdET1VEUk9YZktKTjhFdTFvYXlkQ0VZUVRaYlg3aU96YUNVQWhxM3B3eWR5Mm55cjhkZmQrdFFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDA4MTkxCWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjE1X3g2NC1zZXR1cC5leGUJdmVyc2lvbjoyLjAuMTUKSjNlWTRhNTZJbXFxSjF6M1pwd3psTFcveVVwTXJSeWlPb1RmRFlnZ1FDZTRiUUZXSUdRTU9KaFdnY1MrUWhnbzlPZk5Bb1VrOEJvc20wOFE3dHRoRFE9PQo=",
-      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.15/SixPathOverlay_2.0.15_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHJGMVNjdnNQWUNvaWJRM2t6ajFZQ2NFVUVmeHhId3VlWVN3M3dDVmUya3RoUjV0ak4yTDBWRHk0aDlhbWVOUHZ3Y0ovY3lITTVWbE5mblRma1BNWUNhRW9qYjBONWc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjA4MjcxCWZpbGU6U2l4UGF0aE92ZXJsYXlfMi4wLjE2X3g2NC1zZXR1cC5leGUJdmVyc2lvbjoyLjAuMTYKQ3BnUVJtY2hhNTFLQjcrRE1Tei8zSG5SdVNqNEtTSWJhbmVPL0Z2QW5kdUlVS3ZaOHJWaVlqWUUxRHc0K3VBUmFxZHgvdHVFQys0LzRJM0swaWdOQnc9PQo=",
+      "url": "https://github.com/drim1561/six-path-crossway/releases/download/overlay-2.0.16/SixPathOverlay_2.0.16_x64-setup.exe"
     }
   }
 }
