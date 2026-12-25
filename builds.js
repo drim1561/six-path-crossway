@@ -225,9 +225,20 @@ const ADVANCE = 30, NEXT_ADVANCE = 70;
 /* ---------- Formulas ---------- */
 
 const mastery = level => (level / 10 + 0.1) * 0.7;
-// Physical: MAX = S·W·(1 + (P·mult + sec)/100 + ap/50); MIN swaps 1 for 0.8 and P for P·M.
+// Physical (melee, bow, crossbow and claw alike): MAX = S·W·(1 + (P·mult + sec)/100 + ap/50); MIN swaps 1 for 0.8 and P for
+// P·M. VERIFIED on osmsdataexplorer.com's Formulas page, Dealing Damage (saved 2026-12-04, checked 2026-12-24): Physical Damage
+// and its two separate rolls (physAct), mastery's 0.7, WEAPONS, the swing and stab shares, Weapon Defense, the level penalty,
+// Critical Hit and Iron Arrow's falloff. Not VERIFIED, so attackModel gives it an estimated line: Lucky Seven's lowest hit,
+// Power Knockback's animation. Not mirrored: Spear Mastery's chance to ignore defense and Axe Mastery's bleed (they say
+// estimated too), and a hit that lands doing 1 to 99,999.
 function physRange({ S, W, P, sec, mult, M, ap }) {
   return [S * W * (0.8 + (P * M * mult + sec) / 100 + ap / 50), S * W * (1 + (P * mult + sec) / 100 + ap / 50)];
+}
+// One attack's roll: [its share of the casts, lowest, highest, how much of the spread the stat roll makes]. The game rolls the
+// stat part (P·M to P) and the base part (0.8 to 1) apart, so hits cluster toward the middle.
+function physAct(share, o) {
+  const [lo, hi] = physRange(o), stat = o.S * o.W * o.P * (1 - o.M) * o.mult / 100;
+  return [share, lo, hi, hi > lo ? stat / (hi - lo) : 0];
 }
 // Spells: MAX = S·Magic·(1 + INT/125), MIN = S·Magic·(1 + INT·M/125). VERIFIED on osmsdataexplorer.com's Formulas page,
 // Dealing Damage, 2026-12-22: Magical Damage, mastery's 0.7, Physical & Magical Accuracy (hitChance), Magic Defense (defend),
@@ -241,8 +252,9 @@ function weaponAttackFromMax(max, { P, sec, mult, ap }) {
   const W = max / (1 + (P * mult + sec) / 100 + ap / 50);
   return W > 0 && isFinite(W) ? W : NaN;
 }
-// Classic weapon multipliers on the main stat (meowdb's Classic damage formulas page). Skills swing, stab or shoot;
-// the stat window shows MAX with the largest one and MIN with the smallest melee one (or shoot for ranged weapons).
+// Classic weapon multipliers on the main stat. VERIFIED on the same page (Weapon Min/Max Multipliers); mixed is its Other.
+// The stat window shows MAX with the largest one and MIN with the smallest melee one (or shoot for ranged weapons); real
+// windows matched it for a claw (808s, JPark), a sword and a polearm (Ohmohnah).
 const WEAPONS = {
   'One-Handed Sword': { swing: 1.8, stab: 1.8, mixed: 1.8 }, 'Two-handed Sword': { swing: 2.5, stab: 2.5, mixed: 2.5 },
   'One-Handed Axe': { swing: 2.4, stab: 1.2, mixed: 1.8 }, 'One-Handed Blunt Weapon': { swing: 2.4, stab: 1.2, mixed: 1.8 },
@@ -251,8 +263,9 @@ const WEAPONS = {
   Bow: { swing: 1.0, stab: 1.0, shoot: 2.5, mixed: 1.0 }, Crossbow: { swing: 1.0, stab: 1.0, shoot: 2.5, mixed: 1.0 },
   Claw: { swing: 1.0, stab: 1.0, shoot: 2.5, mixed: 1.0 },
 };
-// Weapon types whose multiplier a real stat window has matched (Claw: 808s and JPark; sword and polearm: Ohmohnah).
-const CHECKED_WEAPONS = new Set(['Claw', 'One-Handed Sword', 'Polearm']);
+// A skill without its own animation (Power Strike, Slash Blast) plays the weapon's normal attacks: 60% swings, 40% stabs.
+// Double Stab and Savage Blow always stab.
+const SWING = 0.6, STABS = [4001002, 4201003];
 const windowMults = slot => { const w = WEAPONS[slot]; return w.shoot ? [w.shoot, w.shoot] : [Math.min(w.swing, w.stab), Math.max(w.swing, w.stab)]; };
 // The stat window's ATTACK range for a weapon type: S 1, floored like the game shows it.
 function windowRange({ W, P, sec, slot, M, ap = 0 }) {
@@ -285,23 +298,25 @@ function makeRng(seed) {
 }
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
 // Average casts over n simulated kills; null when the monster is effectively unkillable (over 20 casts).
-function castsToKill({ hp, range, hits, crit, hit, mult }, rng, n = 2000) {
+function castsToKill({ hp, range, acts, hits, crit, hit, mult }, rng, n = 2000) {
   if (!(hit * mult > 0)) return null;
   // Far past 20 casts on average damage: no need to simulate it to know.
   if (hp / (hits * hit * mult * (range[0] + range[1]) / 2 * (1 + crit.rate * crit.dmg)) > 25) return null;
-  const mean = killCounts({ hp, range, hits, crit, hit, mult }, rng, n).reduce((t, c, i) => t + c * i, 0) / n;
+  const mean = killCounts({ hp, range, acts, hits, crit, hit, mult }, rng, n).reduce((t, c, i) => t + c * i, 0) / n;
   return mean > 20 ? null : mean;
 }
-// n simulated kills: how many took each number of casts (index = casts).
-function killCounts({ hp, range, hits, crit, hit, mult }, rng, n) {
+// n simulated kills: how many took each number of casts (index = casts). acts: a physical attack's rolls (physAct), one picked
+// a cast; a spell has none and rolls once over its range.
+function killCounts({ hp, range, acts, hits, crit, hit, mult }, rng, n) {
   const out = [];
   for (let i = 0; i < n; i++) {
     let left = hp, casts = 0;
     while (left > 0 && casts < 50) {
       casts++;
+      const a = acts && (acts.length > 1 && rng() >= acts[0][0] ? acts[1] : acts[0]);
       for (let k = 0; k < hits; k++) {
         if (rng() >= hit) continue;
-        let x = (range[0] + rng() * (range[1] - range[0])) * mult;
+        let x = (a ? a[1] + (a[2] - a[1]) * (a[3] * rng() + (1 - a[3]) * rng()) : range[0] + rng() * (range[1] - range[0])) * mult;
         if (rng() < crit.rate) x *= 1 + crit.dmg;
         left -= Math.floor(x);
       }
@@ -459,7 +474,7 @@ function validateStats(raw, clsId) {
     take('atkMin', () => Math.round(r[0]));
     take('atkMax', () => Math.round(r[1]));
     if (assumed.includes('atkMin') !== assumed.includes('atkMax')) errors.push('Type both ends of the attack range.');
-    take('acc', () => Math.floor((1.2 * stats.dex + 2 * lv + 0.6 * stats.luk) / 4 + 15) + 15);
+    take('acc', () => baseAcc(cls, stats) + 15);
     const ct = DATA && DATA.skills[4100001], c = level(ct, stats.skills[4100001]) || {};
     take('critRate', () => 5 + (c.crtX || 0));
     take('critDmg', () => 120 + (c.crdX || 0));
@@ -477,24 +492,33 @@ function validateStats(raw, clsId) {
     take('atkMin', () => r[0]);
     take('atkMax', () => r[1]);
     if (assumed.includes('atkMin') !== assumed.includes('atkMax')) errors.push('Type both ends of the attack range.');
-    const skillAcc = Object.entries(stats.skills).reduce((t, [id, n]) => t + num((level(DATA && DATA.skills[id], n) || {}).accX), 0);
-    take('acc', () => Math.floor(0.8 * stats.dex + 0.5 * stats.luk) + lv + skillAcc);
-    const c = critSkill(stats, cls);
-    take('critRate', () => 5 + num(c.crtX));
-    take('critDmg', () => 120 + num(c.crdX));
+    const c = passives(stats.skills, cls, shape.slot);
+    take('acc', () => baseAcc(cls, stats) + c.acc);
+    take('critRate', () => 5 + c.rate);
+    take('critDmg', () => 120 + c.dmg);
     if (!errors.length && stats.atkMax < stats.atkMin) errors.push('The attack range looks backwards.');
   }
   return { stats, assumed, errors, levelOnly: !!noneTyped };
 }
-// Main stat, secondary, mastery and attack power for a physical class holding a weapon type.
+// Main stat, secondary and mastery for a physical class holding a weapon type. Attack Power comes only from buffs and Claw
+// Mastery: the other masteries' x is something else (MASTERY_X).
 function physShape(s, cls, slot) {
   const ms = cls.mastery && cls.mastery[slot], row = level(DATA && DATA.skills[ms], s.skills[ms]) || {};
-  return { slot, P: s[cls.mainStat], sec: cls.secBoth ? s.str + s.dex : s[cls.reqStat], M: mastery(num(row.mastery)), ap: num(row.x) };
+  return { slot, P: s[cls.mainStat], sec: cls.secBoth ? s.str + s.dex : s[cls.reqStat], M: mastery(num(row.mastery)), ap: 0 };
 }
-// The crit skill a physical class has: Precise Strikes (warriors), Critical Shot (bowmen).
-function critSkill(s, cls) {
-  const id = { 1: 1000002, 4: 3000000 }[cls.jobMask];
-  return (id && level(DATA && DATA.skills[id], s.skills[id])) || {};
+// Accuracy from stats and level (the same site's Accuracy page, VERIFIED), by jobMask: warrior, bowman, thief.
+const baseAcc = (cls, s) => { const [div, add] = { 1: [2.5, 10], 4: [4.8, 20], 8: [4, 15] }[cls.jobMask]; return Math.trunc((1.2 * s.dex + 2 * s.level + 0.6 * s.luk) / div + add); };
+// What a weapon mastery's x raises, by the client's own words. Polearm Mastery's is speed, Axe and Spear Mastery have none.
+const MASTERY_X = { 1100000: 'acc', 1200000: 'acc', 1200001: 'dmg', 3100000: 'rate', 3200000: 'dmg', 4200000: 'rate' };
+// Accuracy, crit rate and crit damage a phys class gets from its skills with this weapon in hand.
+function passives(skills, cls, slot) {
+  const t = { acc: 0, rate: 0, dmg: 0 }, ms = cls.mastery && cls.mastery[slot];
+  for (const id in skills) {
+    const r = level(DATA && DATA.skills[id], skills[id]) || {};
+    t.acc += num(r.accX); t.rate += num(r.crtX); t.dmg += num(r.crdX);
+    if (+id === ms && MASTERY_X[id]) t[MASTERY_X[id]] += num(r.x);
+  }
+  return t;
 }
 
 /* ---------- Ranking ---------- */
@@ -528,7 +552,9 @@ function attackModel(s, cls, Wover, skillId) {
     const cm = sk(cls.mastery), ap = cm.x || 0, sec = s.str + s.dex;
     const W = Wover !== undefined ? Wover : s.W !== undefined ? s.W : weaponAttackFromMax(s.atkMax, { P: s.luk, sec, mult: 2.5, ap });
     const l7 = sk(cls.attack);
-    return { range: physRange({ S: (l7.damage || 0) / 100, W, P: s.luk, sec, mult: 3, M: 0.5, ap }), hits: l7.bulletCount || 2,
+    // Lucky Seven's 3.0 is VERIFIED; its own mastery isn't on the page, 0.5 is meowdb's
+    const act = physAct(1, { S: (l7.damage || 0) / 100, W, P: s.luk, sec, mult: 3, M: 0.5, ap });
+    return { range: [act[1], act[2]], acts: [act], hits: l7.bulletCount || 2, estimated: "Lucky Seven's lowest hit isn't confirmed yet.",
       crit: { rate: s.critRate / 100, dmg: s.critDmg / 100 - 1 }, def: 'pdd', element: null, W, skill: cls.attack, targets: 1 };
   }
   const P = phaseOf(cls, s.level), id = skillId || mainAttack(cls, P, s.skills), targets = Math.max(1, num(sk(id).mobCount));
@@ -541,10 +567,16 @@ function attackModel(s, cls, Wover, skillId) {
     const g = DATA.gear.find(x => x.id === s.weapon), slot = g ? g.slot : cls.weapons[0], sh = physShape(s, cls, slot);
     // A typed attack range gives the weapon attack back (as the claw does); otherwise the attack box is used.
     const W = Wover !== undefined ? Wover : s.W !== undefined ? s.W : weaponAttackFromMax(s.atkMax, { P: sh.P, sec: sh.sec, mult: windowMults(slot)[1], ap: sh.ap });
-    const a = sk(id), w = WEAPONS[slot], mult = w.shoot || w.mixed;
-    return { range: physRange({ S: num(a.damage) / 100, W, P: sh.P, sec: sh.sec, mult, M: sh.M, ap: sh.ap }),
+    const a = sk(id), w = WEAPONS[slot], push = id === 3001003;
+    // Power Knockback always crits and swings the bow (the client files it with the melee skills, the page doesn't list it)
+    const list = push ? [[1, w.swing]] : w.shoot ? [[1, w.shoot]] : STABS.includes(id) || w.swing === w.stab ? [[1, w.stab]] : [[SWING, w.swing], [1 - SWING, w.stab]];
+    const acts = list.map(([share, mult]) => physAct(share, { S: num(a.damage) / 100, W, P: sh.P, sec: sh.sec, mult, M: sh.M, ap: sh.ap }));
+    const mean = i => acts.length > 1 ? acts[0][0] * acts[0][i] + acts[1][0] * acts[1][i] : acts[0][i], ms = cls.mastery && s.skills[cls.mastery[slot]] >= 1;
+    return { range: [mean(1), mean(2)], acts, fall: id === 3201004 ? 0.8 : 1,
+      estimated: push ? "Power Knockback's damage isn't confirmed yet." : ms && slot === 'Spear' ? "Spear Mastery's chance to ignore defense isn't counted."
+        : ms && /Axe/.test(slot) ? "Axe Mastery's bleed isn't counted." : null,
       hits: Math.max(1, num(a.attackCount)) * Math.max(1, num(a.bulletCount)),
-      crit: { rate: s.critRate / 100, dmg: s.critDmg / 100 - 1 }, def: 'pdd', element: null, W, slot, skill: id, targets };
+      crit: { rate: push ? 1 : s.critRate / 100, dmg: s.critDmg / 100 - 1 }, def: 'pdd', element: null, W, slot, skill: id, targets };
   }
   // the class element is its own 2nd job attack's (Cold Beam's Ice); Magic Claw and other 1st job spells have none
   const ha = sk(id), el = SKILL_ELEMENT[id] || (P.phase === 2 && id === cls.attack ? cls.element : null);
@@ -569,8 +601,12 @@ function fightModels(s, cls, road) {
 }
 // One skill on one monster: hit chance, damage multiplier, monsters per cast, range, and a quick pace guess on average damage.
 function fightOf(s, mob, am, count, cap) {
-  const hit = hitChance(s.acc, s.level, mob), mult = defend(1, mob[am.def]) * elemMult(mob, am.element) * levelScale(mob.level, s.level);
-  const k = crowdHits(count, am.targets, cap), range = am.rangeFor ? am.rangeFor(k) : am.range;
+  const hit = hitChance(s.acc, s.level, mob), k = crowdHits(count, am.targets, cap);
+  let mult = defend(1, mob[am.def]) * elemMult(mob, am.element) * levelScale(mob.level, s.level);
+  // Iron Arrow: each monster it passes through takes 80% of the one before.
+  // shortcut: the whole group takes the average share, simulate each place in line if a real run disagrees
+  if (am.fall < 1) mult *= (1 - am.fall ** k) / (1 - am.fall) / k;
+  const range = am.rangeFor ? am.rangeFor(k) : am.range;
   const avg = am.hits * hit * mult * (range[0] + range[1]) / 2 * (1 + am.crit.rate * am.crit.dmg);
   return { am, hit, mult, k, range, avg, guess: avg > 0 ? k * mob.exp / (Math.max(1, mob.hp / avg) + groupGap(k)) : 0 };
 }
@@ -582,7 +618,7 @@ function bestFight(s, mob, models, countFor, cap, seed, n) {
   const top = Math.max(...fights.map(f => f.guess));
   for (const { am, hit, mult, k, range, guess } of fights) {
     if (guess < 0.8 * top) continue;
-    const casts = castsToKill({ hp: mob.hp, range, hits: am.hits, crit: am.crit, hit, mult }, makeRng(seed ^ mob.id), n);
+    const casts = castsToKill({ hp: mob.hp, range, acts: am.acts, hits: am.hits, crit: am.crit, hit, mult }, makeRng(seed ^ mob.id), n);
     if (casts === null) continue;
     const pace = k * mob.exp / (casts + groupGap(k));
     if (best && best.pace >= pace) continue;
@@ -1211,7 +1247,7 @@ function bracket(s, cls, scrolls, ap, swaps = [], seed = hash(JSON.stringify(s))
     const t = withGain(statsFor(lv), cls, d), am = attackModel(t, cls), f = fightOf(t, mob, am, mob.maps[0][1], Infinity);
     let out = null;
     if (f.hit * f.mult > 0 && mob.hp / (f.avg || 1e-9) <= 25) {
-      const c = killCounts({ hp: mob.hp, range: f.range, hits: am.hits, crit: am.crit, hit: f.hit, mult: f.mult }, makeRng(seed ^ mob.id), BRACKET_N);
+      const c = killCounts({ hp: mob.hp, range: f.range, acts: am.acts, hits: am.hits, crit: am.crit, hit: f.hit, mult: f.mult }, makeRng(seed ^ mob.id), BRACKET_N);
       const mean = c.reduce((a, n, i) => a + n * i, 0) / BRACKET_N;
       if (mean <= 20) out = { c, mean, pace: f.k * mob.exp / (mean + groupGap(f.k)), skill: am.skill };
     }
@@ -1565,8 +1601,8 @@ function buildGuide(raw, clsId, data, roads) {
   const held = cls.family === 'phys' && DATA.gear.find(x => x.id === s.weapon);
   const weapon = physical(cls) ? { id: held ? held.id : null, slot, name: held ? held.name : null, wat: held ? held.inc.wat || 0 : null, W: am.W } : null;
   for (const r of rank) r.expHour = expHour(r.pace);
-  return withMaps({ ok: true, sec: STEP_SEC, phase: P.phase, estimated: cls.family === 'phys' && !CHECKED_WEAPONS.has(slot), weapon, assumed: v.assumed, stats: s,
-    attack: { min: Math.round(am.range[0]), max: Math.round(am.range[1]), avg: Math.round(sum / 2 * am.hits), skill: am.skill },
+  return withMaps({ ok: true, sec: STEP_SEC, phase: P.phase, estimated: am.estimated || null, weapon, assumed: v.assumed, stats: s,
+    attack: { min: Math.round(am.acts ? Math.min(...am.acts.map(a => a[1])) : am.range[0]), max: Math.round(am.acts ? Math.max(...am.acts.map(a => a[2])) : am.range[1]), avg: Math.round(sum / 2 * am.hits), skill: am.skill },
     heal: hasHeal(s, cls) ? (h => ({ min: h.range[0], max: h.range[1], level: s.skills[HEAL], targets: h.targets }))(attackModel(s, cls, undefined, HEAL)) : null,
     paths, overview: overviewSpots(s, cls, rank), ranked: rank, train: rank.slice(0, 10), here: rank[0] || null, tryNext: worthTry(rank, s.level, rank[0] && rank[0].id), stages,
     stageHours: stageHours(s, stages),
@@ -1702,7 +1738,9 @@ function statsAt(s, cls, lv, ap) {
   const cur = held ? held.inc.wat || 0 : now ? now.inc[key] || 0 : 0, gain = Math.max(0, (then ? then.inc[key] || 0 : 0) - cur);
   if (physical(cls)) {
     t.W = attackModel(s, cls).W + gain;
-    t.acc = Math.round(s.acc + (lv - s.level) + 0.8 * d.dex + 0.5 * d.luk);
+    t.acc = s.acc + baseAcc(cls, t) - baseAcc(cls, s);
+    if (cls.family === 'phys') { const a = passives(s.skills, cls, slot), b = passives(t.skills, cls, slot);
+      t.acc += b.acc - a.acc; t.critRate = Math.min(100, s.critRate + b.rate - a.rate); t.critDmg = s.critDmg + b.dmg - a.dmg; }
   } else {
     t.magic = s.magic + Math.floor(d.int / 2) + gain;
     t.acc = s.acc + (lv - s.level);
@@ -1819,6 +1857,35 @@ function loadForm() {
       ...(f.gear && typeof f.gear === 'object' && !Array.isArray(f.gear) ? { gear: Object.fromEntries(Object.entries(f.gear).filter(([, w]) => w && Number.isInteger(w.id) && Number.isInteger(w.slots) && w.v && typeof w.v === 'object')), ...(f.gearDone === true ? { gearDone: true } : {}) } : {}) }; ui.firstVisit = false; }
   } catch { /* nothing saved yet */ }
 }
+// The Overlay's "Full path on the site": #builds/fighter?level=47&…&t=<when read, ms>, made by steps.rs link(). Puts that character in the
+// form and the address back to #builds. Anything odd in it and the page stays as it was (false).
+function takeLink() {
+  const link = window.btLink; window.btLink = null;   // index.html took it out of the address before anything else ran
+  if (!link) return false;
+  const [, cls, rest] = /^#builds\/([a-z]+)\?(.*)$/.exec(link) || [], q = new URLSearchParams(rest), v = {};
+  for (const k of [...BASE_KEYS, ...DETAIL_KEYS]) if (q.has(k)) v[k] = q.get(k);
+  const t = Number(q.get('t')), whole = k => /^\d{1,5}$/.test(v[k]) && Number(v[k]) <= (k === 'level' ? 200 : LIMIT[k]);
+  if (!Object.hasOwn(CLASSES, cls || '') || BASE_KEYS.some(k => !(k in v)) || !Object.keys(v).every(whole) || Number(v.level) < 1 || !(t > 0 && t < 8.64e15)
+    || 'atkMin' in v !== 'atkMax' in v || Number(v.atkMin) > Number(v.atkMax) || 'critRate' in v !== 'critDmg' in v) return false;
+  // the same character, by its class and level: the skills, weapon and gear given here before are still its own
+  const old = ui.form, same = old.cls === cls && old.from !== 'friend' && old.from !== 'community' && Number(old.v.level) <= Number(v.level);
+  const { weapon, wat } = old.v, kept = same && !blank(weapon) ? { weapon, wat } : {};
+  ui.form = { cls, v: { ...kept, ...v }, s: same ? old.s : {}, from: 'read', ...(same && old.gear ? { gear: old.gear, ...(old.gearDone ? { gearDone: true } : {}) } : {}) };
+  ui.read = new Set(Object.keys(v).map(k => 'v:' + k));
+  ui.editing = null; ui.loaded = null; ui.linked = t; ui.firstVisit = false;
+  // a link has no name in it, and a second character can be the same class: Save build asks for the name again
+  ui.lastIgn = ''; ui.deps.store.set('bt.ign', '');
+  saveForm();
+  if (window.track) window.track('overlay_link', { cls });
+  return true;
+}
+function renderLinked() {
+  const line = ui.root && ui.root.querySelector('#b-linked'), m = Math.max(0, Math.floor((Date.now() - ui.linked) / 60000));
+  if (!line) return;
+  line.hidden = !ui.linked;
+  const ago = (n, word) => n + ' ' + word + (n === 1 ? '' : 's') + ' ago';
+  if (ui.linked) line.textContent = 'From your Overlay, read ' + (m < 1 ? 'just now' : m < 60 ? ago(m, 'minute') : m < 2880 ? ago(Math.floor(m / 60), 'hour') : ago(Math.floor(m / 1440), 'day'));
+}
 // The Skill paths switch and pick, per class on the device (bt.roads): { reach: { cls: n }, pick: { cls: roadId } }.
 // Broken or odd values are left to comparePaths, which falls back to the class's start and the road the points are on.
 function loadRoads() {
@@ -1845,6 +1912,7 @@ function buildForm() {
   let weapon = null;
   ui.root.querySelector('#b-name').textContent = cls.name;
   ui.root.querySelector('#b-branch').textContent = BRANCHES[branchOf(cls.id)].name;
+  renderLinked();
   const lvBox = ui.root.querySelector('#b-f-level'), lv = ui.form.v.level == null ? '' : String(ui.form.v.level);
   if (lvBox.value !== lv) lvBox.value = lv;
   lvBox.classList.toggle('b-read', ui.read.has('v:level'));
@@ -1925,7 +1993,7 @@ function dropHiddenCrit(id) {
 function pickClass(id) {
   if (!CLASSES[id]) return;
   if (window.track && ui.form.cls !== id) window.track('class_picked', { cls: id });
-  if (ui.form.cls !== id) { delete ui.form.gear; delete ui.form.gearDone; dropHiddenCrit(id); }
+  if (ui.form.cls !== id) { ui.linked = 0; delete ui.form.gear; delete ui.form.gearDone; dropHiddenCrit(id); }
   ui.form.cls = id;
   const w = ui.form.v.weapon && ui.data.gear.find(x => x.id === Number(ui.form.v.weapon));
   if (w && !(CLASSES[id].weapons || []).includes(w.slot)) { delete ui.form.v.weapon; delete ui.form.v.wat; }
@@ -2577,7 +2645,7 @@ function standingText(st) {
 }
 
 // Scrolls tab: where you stand, a card per slot with the three tiers priced from Cozy, and what a stat is worth.
-// Item pictures from the client, the same sheet Count my loot uses (data/loot-icons.*, npm run boss:grind), loaded the
+// Item pictures from the client, the same sheet the loot count uses (data/loot-icons.*, npm run boss:grind), loaded the
 // first time the Scrolls tab draws a card; a card drawn before then gets its picture when the sheet arrives.
 // the picture sits in a ring (the kit's) wherever a row has one: .b-icon is the 38 pixel cell inside it
 function itemPic(id) { const e = E('div', { class: 'b-icon', 'data-item': String(id || ''), 'aria-hidden': 'true' }); paintPic(e); return E('span', { class: 'k-ring', 'aria-hidden': 'true' }, e); }
@@ -2695,7 +2763,7 @@ function compareCard(c) {
       .map((h, j) => E('th', { class: j ? 'n' : '' }, h)))), E('tbody', {}, c.tiers.map(row))));
 }
 // Scrolls tab: where you stand, one row a family (the best per meso deal first), compare and what a stat is worth
-// folded away. Item pictures from the client, the same sheet Count my loot uses (data/loot-icons.*, npm run
+// folded away. Item pictures from the client, the same sheet the loot count uses (data/loot-icons.*, npm run
 // boss:grind), loaded the first time the tab draws; a row drawn before then gets its picture when the sheet arrives.
 function renderScrolls(g) {
   const box = ui.root.querySelector('#scrolls'), st = g.standing;
@@ -3007,6 +3075,7 @@ function renderGuide() {
       E('button', { type: 'button', class: 'linkish', onclick: goStats }, 'Add them'), ' for a sharper guide.');
   } else msg.replaceChildren();
   out.querySelector('#b-estimated').hidden = !g.estimated;
+  out.querySelector('#b-estimated-why').textContent = g.estimated || '';
   renderBig(g, cls); renderPanels(g); renderPaths(g, cls);
   if (ui.quests === undefined) loadQuests();
   g.questPlan = renderQuests(g, cls);
@@ -3018,14 +3087,14 @@ function renderGuide() {
 // New build: a blank form in the same class for another character. Saved builds stay as they are, and Save makes a new one.
 function newBuild() {
   ui.form = { cls: ui.form.cls, v: {}, s: {} };
-  ui.read.clear(); ui.editing = null; ui.loaded = null; ui.lastIgn = ''; ui.deps.store.set('bt.ign', '');
+  ui.read.clear(); ui.linked = 0; ui.editing = null; ui.loaded = null; ui.lastIgn = ''; ui.deps.store.set('bt.ign', '');
   saveForm(); buildForm(); renderGuide(); renderSave();
 }
 
 // New friend's build: the same blank form, marked as someone else's character (EXP an hour isn't tuned from your sessions).
 function newFriendBuild() {
   ui.form = { cls: ui.form.cls, v: {}, s: {}, from: 'friend' };
-  ui.read.clear(); ui.editing = null; ui.loaded = null; ui.lastIgn = ''; ui.deps.store.set('bt.ign', '');
+  ui.read.clear(); ui.linked = 0; ui.editing = null; ui.loaded = null; ui.lastIgn = ''; ui.deps.store.set('bt.ign', '');
   saveForm(); buildForm(); renderGuide(); renderSave();
 }
 
@@ -3034,7 +3103,7 @@ function fill(raw, clsId, from) {
   const { skills, friend, ...v } = raw || {};
   if (friend) from = 'friend';
   ui.form = { cls: CLASSES[clsId] ? clsId : ui.form.cls, v: {}, s: {}, ...(FROM.includes(from) ? { from } : {}) };
-  ui.read.clear();
+  ui.read.clear(); ui.linked = 0;
   for (const [k, x] of Object.entries(v)) if (x != null) ui.form.v[k] = String(x);
   for (const [k, x] of Object.entries(skills || {})) if (x != null) ui.form.s[k] = String(x);
   saveForm(); buildForm(); renderGuide();
@@ -3530,9 +3599,9 @@ function signedOut() { if (ui.root && ui.form && ui.form.from === 'mine') newBui
 function mount(root, deps) {
   ui.root = root; ui.deps = deps; ui.data = deps.data; DATA = deps.data;
   ui.editing = null; ui.loaded = null; ui.mineRows = null; ui.done = {}; ui.fresh = { build: null, ids: new Set() }; ui.busy = new Set(); ui.tickNote = null; ui.qArgs = null; ui.limited = false; ui.lastIgn = ''; try { ui.lastIgn = ui.deps.store.get('bt.ign') || ''; } catch { /* no saved name */ } ui.listGen = 0; ui.who = null; ui.filter = { cls: '', minLv: '', maxLv: '', sort: 'level' };
-  loadForm(); loadRoads();
+  loadForm(); loadRoads(); ui.linked = 0; takeLink();
   // coming back to Your Path (from the Grind tab, say): a run saved since then should show, so the sessions load again
-  if (!ui.hashed && window.addEventListener) { ui.hashed = true; window.addEventListener('hashchange', () => { if (location.hash === '#builds' && ui.root && me() && ui.grind && ui.grind.rows) loadGrind(true); }); }
+  if (!ui.hashed && window.addEventListener) { ui.hashed = true; setInterval(renderLinked, 60000); window.addEventListener('hashchange', () => { if (ui.root && takeLink()) { buildForm(); renderGuide(); renderSave(); renderMine(); } if (location.hash === '#builds' && ui.root && me() && ui.grind && ui.grind.rows) loadGrind(true); }); }
   const shut = open => open ? {} : { hidden: '' };
   const P = window.PixelIcons;
   // a flat button with its pixel picture (the Grind page's buttons); the minus is built from the same bitmap tool
@@ -3556,7 +3625,8 @@ function mount(root, deps) {
           E('button', { id: 'b-readbtn', type: 'button', class: 'k-btn key', onclick: openReader }, E('i', { 'aria-hidden': 'true' }, P.railIcon('frame')), E('span', {}, 'Read from game')),
           sign('b-savetoggle', 'save', 'Save build', quickSave, { title: 'Save to your profile' }),
           sign('b-new', 'plus', 'New build', newBuild),
-          sign('b-friend', 'plus', "New friend's build", newFriendBuild, { title: "For a build that isn't your character" })),
+          sign('b-friend', 'plus', "New friend's build", newFriendBuild, { title: "For a build that isn't your character" }),
+          E('span', { id: 'b-linked', class: 'push', hidden: '' })),
         E('div', { id: 'b-picker', class: 'b-picker', ...shut(pickOpen) }, E('div', { id: 'b-tiles', class: 'b-tiles' }), E('div', { id: 'b-paths', class: 'b-paths' })),
         E('div', { id: 'b-reader', class: 'b-reader k-card', hidden: '' },
           E('p', { id: 'b-readnote', class: 'small' }, 'Reads your stat and skill windows, from a shared game window or a screenshot.')),
@@ -3595,9 +3665,9 @@ function mount(root, deps) {
       return { canvas: c, at };
     } };
 }
-const estimatedNote = () => E('p', { id: 'b-estimated', class: 'k-foot b-badge', hidden: '' }, E('b', {}, 'Estimated. '), "Damage for this weapon comes from meowdb's table and hasn't been checked against a real stat window yet.");
+const estimatedNote = () => E('p', { id: 'b-estimated', class: 'k-foot b-badge', hidden: '' }, E('b', {}, 'Estimated. '), E('span', { id: 'b-estimated-why' }));
 
-window.Builds = { panel, bracket, planSkills, skillsFor, skillsAt, slotOf, comparePaths, resetLine, roadBar, modelRoads, MODEL_ATTACKS, roadLine, ROADS, roadIds, roadState, recognize, ZERO_OK, REACH, HOLD, ROAD_KILLS, roadTarget, mainAttack, crowdHits, rankWith, attackModel, statsAt, planAP, pathClass, firstJobSkills, indieMagic, roadStats, tuneSeconds, expMinOf, EXP_TABLE, STEP_SEC, expHour, hoursTo, healRange, HEAL, standingText, KILL_GAP, CLASSES, BRANCHES, branchOf, weaponsFor, mastery, physRange, spellRange, weaponAttackFromMax, WEAPONS, CHECKED_WEAPONS, windowRange, levelScale, hitChance, defend, elemMult, makeRng, castsToKill,
+window.Builds = { panel, bracket, planSkills, skillsFor, skillsAt, slotOf, comparePaths, resetLine, roadBar, modelRoads, MODEL_ATTACKS, roadLine, ROADS, roadIds, roadState, recognize, ZERO_OK, REACH, HOLD, ROAD_KILLS, roadTarget, mainAttack, crowdHits, rankWith, attackModel, statsAt, planAP, pathClass, firstJobSkills, indieMagic, roadStats, tuneSeconds, expMinOf, EXP_TABLE, STEP_SEC, expHour, hoursTo, healRange, HEAL, standingText, KILL_GAP, CLASSES, BRANCHES, branchOf, weaponsFor, mastery, physRange, spellRange, weaponAttackFromMax, WEAPONS, physAct, windowRange, levelScale, hitChance, defend, elemMult, makeRng, castsToKill,
   validateStats, rankMobs, rankMaps, mapRuns, whereList, buildGuide, pointsPlan, mount, fill, refresh, signedOut, shrinkImage, take, classOf,
   dropGroups, findItems, droppers, meowMap, wearers, kindOf, gainRange, trusted, bestScroll, money, plural, mobFit, wornFrom, keepWorn, wearable, wornSlots, wornCount, nextSet, nextStep, swapRows,
   fightModels, fightOf, killCounts, spotModel, planScrolls, reprice, sureScroll, planGear, typicalSkills };

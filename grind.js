@@ -11,11 +11,11 @@
 const { shortName, tip: nameTip } = window.ItemNames;   // pixel-icons.js: every item name is drawn short, the game's own in the hover
 const MS = () => window.MapleScreen, GS = () => window.GrindSession;
 const MAP_SEARCH_MS = 5000;
-// KEY_SHARE: the shared drop rates, '' before the notice has shown, then seen, on or off; KEY_DROPQ the rows on their way, KEY_TOTALS everyone's, KEY_DROPPED the last runs sent
+// KEY_SHARE: the shared drop rates, '' before the notice has shown, then seen or on (off: No thanks while signed out, or the old switch: the notice comes up signed in); KEY_DROPQ the rows on their way, KEY_TOTALS everyone's, KEY_DROPPED the last runs sent
 const KEY_SHARE = 'grind.dropShare', KEY_DROPQ = 'grind.dropQ', KEY_TOTALS = 'grind.dropTotals', KEY_DROPPED = 'grind.dropsSent', KEY_STEP = 'grind.pathStep';
 const KEY_OPEN = 'grind.open', KEY_LAST = 'grind.last', KEY_LOCAL = 'grind.local', KEY_SEEN = 'grind.seen', KEY_PRICES = 'grind.prices', KEY_HOME = 'grind.mesoHome', KEY_SIZE = 'grind.size';
 // (no window sizes are kept since round 2: the pop-out fits what it shows, so grind.layoutSizes3 is left behind, never read)
-const KEY_LAYOUT = 'grind.layout', KEY_LOOT = 'grind.loot', KEY_CLASS = 'grind.class';
+const KEY_LAYOUT = 'grind.layout', KEY_CLASS = 'grind.class';
 // the app's overlay: See-through (25 to 100%, in fives) and Size (60 to 160%, in tens), kept on this device
 const KEY_SEE = 'grind.seeThrough', KEY_SCALE = 'grind.overlayScale';
 // the shop window is looked for over the whole frame this often (ticks) until it's been seen, then where it was each tick
@@ -139,7 +139,7 @@ function health(f) {
     : f.counts.ok == null ? { state: 'wait', text: 'looking' } : f.potNone ? { state: 'wait', text: 'none on quickslots' } : { state: 'ok', text: f.potCount ? String(f.potCount) : 'reading' };
   const mesoStale = f.meso.at != null && t - f.meso.at > STALE_MS;
   // "Mesos waiting": the one line (the nudge) is the only place that asks for the inventory
-  // f.loot.lead: the pickup lines count the mesos (and the loot, with Count my loot on), so nothing asks for the bag
+  // f.loot.lead: the pickup lines count the mesos and the loot, so nothing asks for the bag
   const lead = !!(f.loot && f.loot.lead);
   C.mesos = lead ? { state: 'ok', text: f.meso.at == null ? 'from pickups' : ago(f.meso.at) } : f.meso.unclear ? { state: 'wait', text: "can't read clearly" } : f.meso.at == null ? { state: 'wait', text: 'waiting' } : { state: mesoStale ? 'wait' : 'ok', text: ago(f.meso.at) };
 
@@ -186,8 +186,8 @@ function health(f) {
   else if (f.potNone) ask('pots', 'Put potions on your quickslots', 'So what you drink counts', say('wait', 'No quickslot potions', 'Put the potions you drink on your quickslots so they count'));
   // L.quiet (GrindSession.linesQuiet): a minute of kills with no pickup line read, so something sits over the corner they show in
   if (lead && L.quiet) ask('corner', 'Clear the bottom right', 'Loot is read there', say('wait', 'Clear the bottom right', "Can't see the game's pickup lines, so loot isn't counting. Move whatever sits over the bottom right corner of the game"));
-  // Count my loot (f.loot: { on, pictures, started, lead, quiet, bagOpen }). A flip before the item pictures are in reads nothing
-  if (L.on && L.pictures === false) return end(say('wait', 'Loading pictures', 'Loading the item pictures for Count my loot'), true);
+  // Loot (f.loot: { on, pictures, started, lead, quiet, bagOpen }). A flip before the item pictures are in reads nothing
+  if (L.on && L.pictures === false) return end(say('wait', 'Loading pictures', 'Loading the item pictures your loot is read by'), true);
   // the pickup lines lead: nothing asks for the bag. Not read (or a page without them): one flip at the start, every row seen from then on
   // counts (the forgiving bag, 2026-11-15), and a look whenever the last is 15 minutes old (it reads the mesos too)
   // flip: the pop out's light shows the three tabs' own checkmarks beside its words (bagTabStates in drawAsk)
@@ -323,7 +323,7 @@ function elapsedSecs(s, now, live) {
   return s.activeMs / 1000 + (live && s.firstKillT != null && gap >= 0 && gap < (GS() ? GS().CFG.maxGapMs : 30000) ? gap / 1000 : 0);
 }
 
-// Count my loot: what a loot picture is, for the engine. L is data/loot-icons.json and potions grind.json's potions.
+// What a loot picture is, for the engine. L is data/loot-icons.json and potions grind.json's potions.
 // Every scroll of a grade shares one picture, so a scroll is named by its grade; items sharing a picture are worth the
 // lowest NPC price among them; pot is the potion ids in it (the quickslots count those)
 const GRADES = { Lesser: 1, Intermediate: 2, Greater: 3, Chaos: 4 };
@@ -1155,17 +1155,13 @@ function mount(root, deps) {
     const gone = () => { jset(KEY_LOCAL, jget(KEY_LOCAL, []).filter(r => r.id !== id)); viewing = null; if (ended && ended.id === id) { ended = null; store.set(KEY_LAST, ''); } V.del.replaceChildren(delButton()); render(); listSessions(); setStatus('Deleted that session.'); };
     (signedIn() ? dropSaved(id) : Promise.resolve()).then(gone, e => { landsDeleted.delete(id); setStatus("Couldn't delete it (" + e.message + ').'); });
   }
-  // Count my loot: one switch (remembered on this device), the bag's three tabs as checks under it while it's on, and
-  // the session's result card at the top of Session details in both modes (the loot list only when it's on)
-  // lootIdx and lootImg: the item pictures' sheet (the card's lists show them whatever the switch says); lootReady: the reader
-  // has them too, so a flip through the bag counts
-  // on from the start where the pickup lines do the counting (it asks nothing of you then); switched off ('') stays off
-  let lootOn = store.get(KEY_LOOT) == null ? LINES_LEAD : store.get(KEY_LOOT) === '1', lootIdx = null, lootImg = null, sheetLoad = null, lootLoad = null, lootReady = false;
-  const lootBtn = el('button', { type: 'button', id: 'g-loot', class: 'g-switch', role: 'switch', 'aria-checked': String(lootOn), onclick: () => setLoot(!lootOn) },
-    el('span', { class: 'g-knob', 'aria-hidden': 'true' }), el('span', {}, 'Count my loot'));
+  // Loot always counts (the Count my loot switch went 2026-12-24): the bag's three tabs as checks while the pickup lines can't be
+  // read, and the session's result card at the top of Session details. Runs saved with it off keep their mode 'track'
+  // lootIdx and lootImg: the item pictures' sheet; lootReady: the reader has them too, so a flip through the bag counts
+  let lootIdx = null, lootImg = null, sheetLoad = null, lootLoad = null, lootReady = false;
   const bagCheck = el('ul', { class: 'g-check g-bagcheck', id: 'g-bagcheck', hidden: '' }, ['Equip', 'Use', 'Etc'].map(t => el('li', { 'data-k': 'bag-' + t }, el('b', {}, t), el('span', {}, 'Open it in your bag'))));
   // What it earned (V.res), a Window: the session's total as the lead number with Profitable or Losing and the hourly number under it, the
-  // plain rows it adds up from. The kept lines are small print under them. With Count my loot on, What you picked up (V.resLoot) sits
+  // plain rows it adds up from. The kept lines are small print under them. What you picked up (V.resLoot) sits
   // under Now grinding's two columns at the full width (2026-11-21), so it is its own block, shown and hidden with V.res
   V.resLoot = el('div', { class: 'g-res-loot', id: 'g-res-loot', hidden: '' });
   V.res = el('section', { class: 'g-res', id: 'g-res', hidden: '' },
@@ -1176,21 +1172,12 @@ function mount(root, deps) {
           el('div', { class: 'k-card g-res-lead' }, V.resTotal = el('span', { class: 'g-res-total', id: 'g-res-total' }, '·'),
             el('div', { class: 'g-res-side' }, V.resPill = el('span', { class: 'g-res-pill' }), V.resHr = el('span', { class: 'g-res-hr', id: 'g-res-hr' }, '·'))),
           V.resSub = el('p', { class: 'g-note g-res-sub', id: 'g-res-sub' }),
-          V.resRows = el('div', { class: 'k-rows g-res-rows', id: 'g-res-rows' }),
-          V.resNudge = el('div', { class: 'g-res-nudge', id: 'g-res-nudge' }, el('span', {}, "Your loot isn't counted, so this only shows mesos."),
-            el('button', { type: 'button', class: 'k-btn sm', onclick: () => setLoot(true) }, 'Count my loot next time')))),
+          V.resRows = el('div', { class: 'k-rows g-res-rows', id: 'g-res-rows' }))),
       el('div', { class: 'g-res-small' }, V.resLines = el('div', { class: 'g-res-lines', id: 'g-res-lines' }), V.resOther = el('p', { class: 'g-note' }),
         el('details', { class: 'g-howc' }, el('summary', {}, 'How this is counted'),
-          el('p', { class: 'g-note' }, LINES_LEAD ? "Count my loot reads the game's pickup lines, each item at its Free Market price, or its shop price when there isn't one. Only lines close to a kill count, so a trade, a sale or what's in your bag never moves it."
-            : 'Count my loot reads your bag when you flip through Equip, Use and Etc: the first full look and the latest one, at what an NPC pays (the market may pay more later). ' +
-            'Without it, selling loot from an earlier session counts as earned. Items you use, wear, drop or hand over count as loot going down.')))));
-  function setLoot(on) {
-    lootOn = on; store.set(KEY_LOOT, on ? '1' : '');
-    lootBtn.setAttribute('aria-checked', String(on)); bagCheck.hidden = !on || linesLead();
-    if (session) session.mode = on ? 'loot' : 'track';
-    if (on) loadLoot();
-    render();
-  }
+          el('p', { class: 'g-note' }, LINES_LEAD ? "Your loot comes from the game's pickup lines, each item at its Free Market price, or its shop price when there isn't one. Only lines close to a kill count, so a trade, a sale or what's in your bag never moves it."
+            : 'Your loot is read from your bag when you flip through Equip, Use and Etc: the first full look and the latest one, at what an NPC pays (the market may pay more later). ' +
+            'Items you use, wear, drop or hand over count as loot going down.')))));
   // the item pictures, once (about 900 KB), after the page is up: one that fails can be asked for again
   const picture = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
   function loadSheet() {
@@ -1200,13 +1187,14 @@ function mount(root, deps) {
     sheetLoad.catch(() => { sheetLoad = null; });
     return sheetLoad;
   }
-  // the reader learns them the first time the switch is on
+  // the reader learns them; a load that fails tries again every minute
+  let lootFailed = false;
   function loadLoot() {
     if (lootLoad) return lootLoad;
     // the hover price's letters for look-alike titles (screen.js readHoverTip): without them a look-alike stays unsure
     fetch('data/hover-title.json').then(r => r.json()).then(t => MS().loadHoverTitle(t)).catch(() => {});
-    lootLoad = loadSheet().then(() => { MS().loadLoot(lootImg, lootIdx); lootReady = true; render(); },
-      () => { lootLoad = null; setStatus("Couldn't load the item pictures for Count my loot. Turn it off and on to try again."); });
+    lootLoad = loadSheet().then(() => { MS().loadLoot(lootImg, lootIdx); lootReady = true; if (lootFailed) setStatus('The item pictures are in. Your loot counts now.'); render(); },
+      () => { lootLoad = null; lootFailed = true; setTimeout(loadLoot, 60000); setStatus("Couldn't load the item pictures, so your loot isn't counting yet. It tries again every minute."); });
     return lootLoad;
   }
   // a loot picture as an image for the card's list (its cell cut from the sheet, kept)
@@ -1307,18 +1295,17 @@ function mount(root, deps) {
     return jobCls || classId;
   }
   // ⚙ Settings (grind-settings.js): one panel under the strip inside the pop-out (in the app, a window of its own beside
-  // the overlay, with the app's rows), built the first time it opens. Its Count my loot is the Now grinding card's own
-  // (setLoot), and render() hands it the state while it's open, so the two places always agree
+  // the overlay, with the app's rows), built the first time it opens. render() hands it the state while it's open
   let settings = null, pageSet = null;
   const userNow = () => { const s = deps.session && deps.session(); return s ? { name: s.user_name, avatar: s.avatar || null } : null; };
   let share = store.get(KEY_SHARE) || '';
-  const settingsState = () => ({ layout, loot: lootOn, byPerson, playful, shareDrops: share !== 'off', mapId, user: userNow(), see, scale, onTop: prefs.onTop, pass: prefs.pass });
+  const settingsState = () => ({ layout, playful, mapId, user: userNow(), see, scale, onTop: prefs.onTop, pass: prefs.pass });
   // (g-pass on the panel: the app passes clicks through to the game, so ⇆'s row of layouts waits for the mouse on ⇆, and
   // the panel rests see-through even with the mouse on it)
   const syncSettings = () => { strip.classList.toggle('g-pass', !!app && prefs.pass); overlay.solid(); if (settings && overlay.settingsOpen()) settings.update(settingsState()); if (pageSet) pageSet.update(settingsState()); };
   const siteLink = hash => location.origin + location.pathname + hash;
   const buildSettings = extra => window.GrindSettings.build(Object.assign({ el, app, layouts: ORDER,
-    onLayout: l => setLayout(l), onLoot: on => setLoot(on), onByPerson: on => setByPerson(on), onPlayful: on => setPlayful(on), onShareDrops: on => setShare(on ? 'on' : 'off'), onRemoveDrops: () => removeDrops(), onSignIn: () => signIn(), onSignOut: () => signOut(),
+    onLayout: l => setLayout(l), onPlayful: on => setPlayful(on), onRemoveDrops: () => removeDrops(), onSignIn: () => signIn(), onSignOut: () => signOut(),
     onProfile: () => openProfile(), onFull: app ? () => app.showMain() : null, onReport: deps.report ? () => toggleReport() : null, links: { builds: siteLink('#builds') }, onClose: () => closeSettings(),
     onSee: v => setSee(v), onSize: v => setScale(v), onTop: on => setPref('onTop', 'setOnTop', on), onPass: on => setPref('pass', 'setClickThrough', on),
     chat: chat ? { onRemove: () => chat.removeFiles(), credits: e => chat.credits(e) } : null }, extra));
@@ -1481,7 +1468,7 @@ function mount(root, deps) {
   const tools = el('div', { class: 'k-tools', id: 'g-tools' }, shareArea, popBtn, setBtn, quitBtn);
   // Now grinding (grind-now.js): the window with the map's pick and the lantern in its title bar, the numbers line, the buttons, the
   // lines that need you, then the map's monsters, the best drops there and what you picked up
-  const nowCard = window.GrindNow.build({ el, band: V.now, tools, right: el('div', { class: 'g-gres' }, lootBtn, V.res), under: V.resLoot, lamp: V.pill, mapPick, classPick, steps, lines: [V.problem, V.nudge, V.trade, bagCheck, check], mobName: id => (data.mobs[id] || [''])[0],
+  const nowCard = window.GrindNow.build({ el, band: V.now, tools, right: el('div', { class: 'g-gres' }, V.res), under: V.resLoot, lamp: V.pill, mapPick, classPick, steps, lines: [V.problem, V.nudge, V.trade, bagCheck, check], mobName: id => (data.mobs[id] || [''])[0],
     pics: { item: id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null } });
   // all time: Lemons and Meat first (by the client's own pictures), then the totals, the maps, personal bests and the days
   const LEMON_IDS = Object.keys(data.potions).filter(id => data.potions[id][0] === 'Lemon').map(Number);
@@ -1490,10 +1477,9 @@ function mount(root, deps) {
   const LF = {};
   // the session's Lemon and Meat tiles count both Lemon ids, and Meat's HP comes from the game's data
   const eatCfg = () => ({ lemon: LEMON_IDS, meat: MEAT_IDS, meatHp: (data.potions[MEAT_IDS[0]] || [])[2] || 0 });
-  // a session carried on after a reload follows the switch as it is now
-  if (session) { if (!session.eat) session.eat = eatCfg(); session.mode = lootOn ? 'loot' : 'track'; }
-  bagCheck.hidden = !lootOn || linesLead();
-  if (lootOn) loadLoot();
+  if (session) { if (!session.eat) session.eat = eatCfg(); session.mode = 'loot'; }
+  bagCheck.hidden = linesLead();
+  loadLoot();
   // All time (grind-alltime.js): Lemons and Meat in a window of their own at the top, shown once something has been eaten; the rest of it is
   // Your runs and Your record, further down
   // the Frequent Eater card's claims (supabase/eater-claims.sql): the player's own rows, read with the saved runs. A claim saves its row,
@@ -1536,7 +1522,7 @@ function mount(root, deps) {
   // place, What it earned and the other stops under its More row. The class picker rides in the Drops here head on the site only
   const appView = oneWindow ? window.GrindAppView.build({ el, K: fmtK, pic: id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null,
     mobPic: id => (mobSprites && mobSprites[id]) || null,
-    parts: { onLoot: () => setLoot(true), strip: nowCard.el.querySelector('.g-ground'), where: nowCard.el.querySelector('.g-ghead'), nums: nowCard.el.querySelector('#g-now'), share: shareArea, pop: popBtn, set: setBtn, quit: quitBtn, steps,
+    parts: { strip: nowCard.el.querySelector('.g-ground'), where: nowCard.el.querySelector('.g-ghead'), nums: nowCard.el.querySelector('#g-now'), share: shareArea, pop: popBtn, set: setBtn, quit: quitBtn, steps,
       view: viewBar, dropAsk: askEls[1], lines: [V.problem, V.nudge, V.trade, check], loot: V.resLoot, foot: root.querySelector('.g-print'), cls: app ? null : classPick,
         chat: chat && { btn: chat.btn, strip: chat.el } },
     more: [{ key: 'summary', label: 'Run summary', el: detail, show: () => setFold('g-detail', true) }, { key: 'earned', label: 'What it earned', el: nowCard.el.querySelector('.g-gres') },
@@ -1583,7 +1569,7 @@ function mount(root, deps) {
   /* ----- the pickup lines (behind window.BT_PICKUPS) ----- */
   // The strip above the quickslots is cropped from the frame already in hand every tick (lines last a few seconds, so a read
   // every 1.4 s would miss some), fed to the tracker, and each new line is read: an item line for its tab and count (its name
-  // stays unread for now), a mesos line for its amount. They are the Profit (GrindSession.roughOf); with Count my loot off only the mesos lines are
+  // stays unread for now), a mesos line for its amount. They are the Profit (GrindSession.roughOf)
   const PICKUPS = window.BT_PICKUPS !== false && !!window.PickupLines;
   // Party Kills (spec 2026-11-28): the EXP and bonus lines go to the session, which splits your kills from the party's
   const PARTYKILLS = window.BT_PARTYKILLS !== false;
@@ -1640,9 +1626,9 @@ function mount(root, deps) {
     // the tracker tells the shift between reads by each row's ink (sig), as the gate does
     const id = g.getImageData(0, 0, a.w, a.h), img = { w: id.width, h: id.height, data: id.data }, read = PL.readRows(img), rows = read.rows, born = pickTracker.feed(rows, now, read.sig).births;
     if (!born.length) return;
-    const items = [], mesos = [], names = !B && lootOn && born.some(i => rows[i] === 'I') ? pickupNames(session) : {};
+    const items = [], mesos = [], names = !B && born.some(i => rows[i] === 'I') ? pickupNames(session) : {};
     if (!B) for (const i of born) {
-      if (rows[i] === 'I') { if (!lootOn) continue; const r = PL.readItem(img, i), name = PL.nameOf(img, i, names[r.tab]); items.push(Object.assign({ tab: r.tab, qty: r.qty, name }, pickupItem(name, r.tab))); }
+      if (rows[i] === 'I') { const r = PL.readItem(img, i), name = PL.nameOf(img, i, names[r.tab]); items.push(Object.assign({ tab: r.tab, qty: r.qty, name }, pickupItem(name, r.tab))); }
       else if (rows[i] === 'M') mesos.push(PL.readMesos(img, i).amount);
     }
     // the EXP and bonus rows born, top to bottom (null for one that didn't read), with the EXP of each monster on the map
@@ -1776,10 +1762,10 @@ function mount(root, deps) {
     if (SP.secB.pq.hidden !== off) { SP.secB.pq.hidden = off; syncSec(); overlay.fit(); }
     if (off) return;
     if (pqHere() && GS().pqBonus(streak)) {
-      const people = personRows(false), key = 'bonus' + (people ? people.key : byPerson);
+      const people = personRows(false), key = 'bonus' + (people ? people.key : '');
       if (key === sPqKey) return;
       sPqKey = key;
-      SP.sPq.replaceChildren(...(people ? people.els() : byPerson ? [el('p', { class: 'g-snote' }, 'Your party shows here once its list is read.')] : []));
+      SP.sPq.replaceChildren(...(people ? people.els() : [el('p', { class: 'g-snote' }, 'Your party shows here once its list is read.')]));
       if (popOpenNow && strip.dataset.sec === 'pq') overlay.fit();
       return;
     }
@@ -1845,7 +1831,7 @@ function mount(root, deps) {
     if (PACE) paced('pickups', a);
     if (!st.mapsAsked) { st.mapsAsked = true; loadMaps(); loadBuffs(); }
     // the hover price looks on every fast tick, at the bag's last read or the shop (the same look readLoot makes, sooner)
-    if (session && lootOn && lootReady && info.w === st.fw && info.h === st.fh && hoverDue({ fast: FAST, hands: info.hands, since: Date.now() - (st.hoverT || 0), bag: !!st.hbag, shop: st.shopOpen })) hoverLook(src, st.hbag);
+    if (lootReady && info.w === st.fw && info.h === st.fh && hoverDue({ fast: FAST, hands: info.hands, since: Date.now() - (st.hoverT || 0), bag: !!st.hbag, shop: st.shopOpen })) hoverLook(src, st.hbag);
     // a clock set back (a replay) reads in full; without fast every full read is a tick, so the two are the same
     const since = st.tickT ? Date.now() - st.tickT : Infinity, early = st.lastFull ? Date.now() - st.lastFull : Infinity;
     let moved = false;
@@ -1864,7 +1850,7 @@ function mount(root, deps) {
       const bagNear = st.mesoOpen || Date.now() - (st.mesoSeen || -Infinity) < BAG_NEAR_MS;
       // boxes opened in a row push each other out of the six line chat window: read at every tick while a box line shows
       if (PICKUPS && info.w === st.fw && info.h === st.fh && Date.now() - st.boxT < 5000) guard('the chat box lines', () => readChatBoxes(src, info));
-      if (session && info.w === st.fw && info.h === st.fh && ((lootOn && lootReady && bagNear) || st.shopOpen)) quick(src);
+      if (info.w === st.fw && info.h === st.fh && ((lootReady && bagNear) || st.shopOpen)) quick(src);
       return;
     }
     st.lastFull = Date.now(); st.kind = 'full';
@@ -1880,13 +1866,13 @@ function mount(root, deps) {
     if (w !== st.fw || h !== st.fh) { st.fw = w; st.fh = h; st.line = null; S.mesoHome(null); st.homeTried = false; }   // the window changed size
     // the inventory's meso box: checked every tick where it last opened (a few ms, kept on this device for next time);
     // the whole frame is searched every third tick until it's been seen, then once a minute in case it moved (a search
-    // takes a quarter second on a big window). With Count my loot, gone from its spot moments after it was there
+    // takes a quarter second on a big window). Gone from its spot moments after it was there
     // (dragged mid flip, or put beside a shop's window), it's searched for every third tick again; a peek just closed
     // costs a few searches, not a minute of them. While the run has no total, or a stale one (the light is asking for
     // the bag), every third tick too: it may open somewhere other than where it was last time
     if (!st.homeTried) { st.homeTried = true; const hm = jget(KEY_HOME, null); if (hm && hm.w === w && hm.h === h && hm.box && !S.mesoHome()) S.mesoHome(hm.box); }
     let mesos = null;
-    const home = S.mesoHome(), lost = lootOn && home && !st.mesoOpen && Date.now() - (st.mesoSeen || -Infinity) < LOST_MS,
+    const home = S.mesoHome(), lost = home && !st.mesoOpen && Date.now() - (st.mesoSeen || -Infinity) < LOST_MS,
       seen = session && session.meso && session.meso.last, asking = !seen || Date.now() - seen.t > STALE_MS,
       search = st.newTick && st.ticks % (home && !lost && !asking && !st.mesoUnclear ? MESO_SEARCH_EVERY : 3) === 1;   // unclear at its spot: look around soon
     if (home || search) {
@@ -2107,11 +2093,11 @@ function mount(root, deps) {
       st.pqFin = null; pqSend();
     }
     if ((reading.exp != null || reading.counts.length || (session && reading.level)) && !(P && !session)) {
-      if (!session) { session = GS().create({ mapId, t: reading.t, prices, eat: eatCfg() }); session.mode = lootOn ? 'loot' : 'track'; }
+      if (!session) { session = GS().create({ mapId, t: reading.t, prices, eat: eatCfg() }); session.mode = 'loot'; }
       if (!going()) session.fromPq = noMap;
       const drunk = drunkOf(session), levels = session.levels;
       // for the shared drop rates: the monsters of the map on show, while its kills and pickups can both be counted (GrindSession.splitStep)
-      reading.mobs = PICKUPS && lootOn && !st.pickupSlow && reading.here != null ? mobsOf(+reading.here).map(m => [m.id, m.exp]) : null;
+      reading.mobs = PICKUPS && !st.pickupSlow && reading.here != null ? mobsOf(+reading.here).map(m => [m.id, m.exp]) : null;
       GS().add(session, reading); st.reads++;
       if (session.levels > levels) found({ kind: 'level', n: session.level });
       for (const [name, n] of Object.entries(drunkOf(session))) if (n > (drunk[name] || 0)) found({ kind: 'potion' });
@@ -2171,25 +2157,27 @@ function mount(root, deps) {
     if (S.mesoHome()) {
       const mr = S.readMesos(src, { search: false });
       sawBag(mr);
-      if (mr.ok) { st.mesos = mr.value; GS().add(session, { t: Date.now(), mesos: mr.value }); }
+      if (mr.ok) { st.mesos = mr.value; tellRun({ t: Date.now(), mesos: mr.value }); }
     }
     readLoot(src, S, true);   // the next full read draws it
   }
-  // Count my loot's bag, a page at a time while the inventory is open (closing it ends the flip), and the shop's meso box
+  // the bag and the shop are read with no run going too (a party quest starts none), for the hover price
+  function tellRun(x) { if (session) GS().add(session, x); }
+  // The bag, a page at a time while the inventory is open (closing it ends the flip), and the shop's meso box
   // in both modes. quick: only where the shop already is
   function readLoot(src, S, quick) {
-    // the hover price: a tooltip over the bag's Use or Etc tab or the shop's lists (spec 2026-12-20-hover-price), Count my loot on
+    // the hover price: a tooltip over the bag's Use or Etc tab or the shop's lists (spec 2026-12-20-hover-price)
     // the bag's last good read places the hover looks, the fast ticks between and the ones a tooltip makes: a gear tooltip over the
     // meso box reads as no inventory, and the bag is only gone once it has been for BAG_NEAR_MS (the other tab's find, 2026-12-21).
     // Before the bag is read: readBag leaves what a tooltip covers alone, and has to know it's there
     const bagNear = st.mesoOpen || Date.now() - (st.mesoSeen || -Infinity) < BAG_NEAR_MS;
-    const looks = () => session && lootOn && lootReady && (st.hbag || st.shopOpen);
+    const looks = () => lootReady && (st.hbag || st.shopOpen);
     const look = () => { if (!FAST || hoverDue({ fast: true, since: Date.now() - (st.hoverT || 0), bag: true })) hoverLook(src, st.hbag); };
     if (!bagNear) st.hbag = null;
     const looked = looks();
     if (looked) look();
     let bag = null;
-    if (session && lootOn && lootReady) {
+    if (lootReady) {
       if (st.mesoOpen) {
         bag = S.readBag(src);
         if (bag.ok) {
@@ -2198,18 +2186,16 @@ function mount(root, deps) {
           const slots = bag.slots.map(q => q.value == null || (q.cell == null && !q.unknown) ? { r: q.r, c: q.c, n: q.value, key: null }
             : q.cell == null ? { r: q.r, c: q.c, n: q.value, key: bag.tab + '?', name: "An item it can't name", price: 0, kind: 'unknown', rank: 0 }
               : Object.assign({ r: q.r, c: q.c, n: q.value }, lootItem(lootIdx, q.cell, bag.tab, data.potions)));
-          GS().add(session, { t: Date.now(), bagOpen: true, bag: { tab: bag.tab, scroll: bag.scroll, slots } });
+          tellRun({ t: Date.now(), bagOpen: true, bag: { tab: bag.tab, scroll: bag.scroll, slots } });
           st.bagWas = true;
         }
-      } else if (st.bagWas) { st.bagWas = false; GS().add(session, { t: Date.now(), bagOpen: false }); }
+      } else if (st.bagWas) { st.bagWas = false; tellRun({ t: Date.now(), bagOpen: false }); }
     }
-    if (session) {
-      const shome = S.shopHome();
-      if (quick ? shome && st.shopOpen : shome || st.newTick && st.ticks % (st.mapOk || (session.lastKillT && Date.now() - session.lastKillT < SHOP_QUIET_MS) ? SHOP_SEARCH_EVERY : SHOP_SEARCH_TOWN) === 0) {
-        const sr = S.readShop(src, { search: !quick && (!shome || st.ticks % MESO_SEARCH_EVERY === 2) });
-        if (sr.ok) { GS().add(session, { t: Date.now(), shop: sr.value, shopOpen: true }); found({ kind: 'shop' }); st.shopOpen = true; }
-        else if (st.shopOpen && sr.reason === 'no shop') { st.shopOpen = false; GS().add(session, { t: Date.now(), shopOpen: false }); }
-      }
+    const shome = S.shopHome();
+    if (quick ? shome && st.shopOpen : shome || st.newTick && st.ticks % (st.mapOk || (session && session.lastKillT && Date.now() - session.lastKillT < SHOP_QUIET_MS) ? SHOP_SEARCH_EVERY : SHOP_SEARCH_TOWN) === 0) {
+      const sr = S.readShop(src, { search: !quick && (!shome || st.ticks % MESO_SEARCH_EVERY === 2) });
+      if (sr.ok) { tellRun({ t: Date.now(), shop: sr.value, shopOpen: true }); if (session) found({ kind: 'shop' }); st.shopOpen = true; }
+      else if (st.shopOpen && sr.reason === 'no shop') { st.shopOpen = false; tellRun({ t: Date.now(), shopOpen: false }); }
     }
     if (bag && bag.ok) st.hbag = bag;
     if (looks()) { if (!looked) look(); }
@@ -2256,8 +2242,12 @@ function mount(root, deps) {
   // landsDeleted: rows deleted while on their way
   let lastOk = -Infinity, busy = false, nextT = null, failNote = null, sending = null, settled = null;
   const landsDeleted = new Set();
+  // a run played signed out, even for a while, stays out of the drop rates (privacy.html). Asked at every reading and every sign in or out,
+  // before save names its owner. While the page loads nobody knows yet who is signed in
+  const markOut = () => { if (going() && !signedIn() && deps.sessionKnown()) session.signedOut = true; };
   function save(force) {
     if (!session) return Promise.resolve();
+    markOut();
     const now = Date.now();
     if (!force && now - st.lastSave < SAVE_MS) return Promise.resolve();
     st.lastSave = now;
@@ -2649,20 +2639,20 @@ function mount(root, deps) {
   /* ----- is it reading everything: the lantern and checks, and the one thing to do (on the card, and under
      the pop out's tiles) ----- */
   const BAG_COUNTED_MS = 3000;
-  // the pickup lines carry the mesos and, with Count my loot on, the loot, unless 5 minutes of kills went by with no line read
+  // the pickup lines carry the mesos and the loot, unless 5 minutes of kills went by with no line read
   // (every kill prints one, so this window size isn't read): then Profit is the bag's (GrindSession.roughOf) and it's asked for
   function linesLead() { return LINES_LEAD && !GS().linesDead(session); }
   function renderHealth() {
     const s = session;
-    // the bag's opening, in a live run with Count my loot on only; once Bag counted was said for its 3 seconds it's over
+    // the bag's opening, in a live run only; once Bag counted was said for its 3 seconds it's over
     const savedRun = !endView() && !!stripView();   // between runs the light is live
-    const opening = lootOn && !savedRun ? GS().bagOpening(s) : null;
+    const opening = !savedRun ? GS().bagOpening(s) : null;
     const bagNow = opening && !(opening.countedT != null && Date.now() - opening.countedT >= BAG_COUNTED_MS) ? opening : null;
     const pq = pqHere() || pqTop() ? pqDoing() : null;
     const h = lastHealth = health({ t: Date.now(), pq, app: !!app, waiting: !!st.waiting, sharing: st.sharing, stopped: !!st.stopped, hasSession: going(), noGame: !st.reads && (st.noLine || 0) >= NO_GAME_TICKS, exp: st.h.exp, level: st.h.level, levelNow: st.level,
       size: st.h.size, counts: st.h.counts, potNone: st.potNone, potCount: st.potCount, slotsHidden: !!st.slotsHidden, killed: !!s && (s.gainExp > 0 || s.gainPct > 0), idle: !!s && GS().idleNow(s), cut: !!(s && s.cut && s.cut.n >= 3) || !!(held && held.cut >= 3), jump: s && s.meso && s.meso.jump && !linesLead() && !pq ? s.meso.jump : null,
       meso: { at: s && s.meso && s.meso.last ? s.meso.last.t : null, unclear: !!(st.mesoOpen && st.mesoUnclear && !st.mesoGot) },
-      loot: { on: lootOn, pictures: lootReady, started: !!(s && s.bag && s.bag.startT), lead: linesLead(), quiet: GS().linesQuiet(s), bagOpen: !!bagNow } });
+      loot: { on: true, pictures: lootReady, started: !!(s && s.bag && s.bag.startT), lead: linesLead(), quiet: GS().linesQuiet(s), bagOpen: !!bagNow } });
     // the pill over the buttons goes by what the core numbers need (mesos only ever ask)
     const core = (pq ? ['exp', 'level'] : ['exp', 'level', 'potions']).map(k => h.checks[k].state);
     const ps = h.nudge.state === 'idle' ? 'idle' : core.includes('bad') ? 'bad' : h.nudge.state === 'rest' ? 'rest' : core.every(x => x === 'ok') ? 'ok' : 'wait';
@@ -2711,7 +2701,7 @@ function mount(root, deps) {
     clearTimeout(askT);
     if (done) askT = setTimeout(() => guard('the Needs you tab', drawAsk), ASK_DONE - (now - askQ.done.t) + 20);
     // the light: Needs you while the tab is up, but a flip or a look under way keeps its own words (busy)
-    const opening = lootOn && !savedRun ? GS().bagOpening(s) : null, bagNow = h.steady.bag && opening && !(opening.countedT != null && now - opening.countedT >= BAG_COUNTED_MS) ? opening : null;
+    const opening = !savedRun ? GS().bagOpening(s) : null, bagNow = h.steady.bag && opening && !(opening.countedT != null && now - opening.countedT >= BAG_COUNTED_MS) ? opening : null;
     const need = !!up && !up.busy, counted = !!bagNow && bagNow.countedT != null;
     const inPq = !!pqHere(), said = savedRun ? { lamp: 'idle', word: 'Saved run', moment: null } : talk.next({ h, up, sees: !!st.sharing, place: popOpenNow && strip.dataset.sec === 'prices' ? 'Looking up prices' : '', pqTab: !!pqTop(), inPq,
       lastKillT: s ? s.lastKillT : null, map: st.mapOk && st.mapHere != null ? { id: +st.mapHere, name: shortMap(st.mapHere) } : null, hasRun: id => lastRows.some(r => +r.map_id === +id), listed: rowsFor === me(), lastRunT: lastRows.reduce((a, r) => Math.max(a, Date.parse(r.started_at) || 0), 0) || null,
@@ -2940,17 +2930,14 @@ function mount(root, deps) {
   // picture (MapleScreen.readPartyList, never read as text), yours told by the name on the status bar. While some member's
   // level isn't known the Party window is looked for too, and its rows (job, level) go to members by their name pictures,
   // since the window and the list order them differently. Who is counted is worked out from your EXP lines alone
-  // (GrindSession.countedNow). Name pictures live here for the run only: never saved, never sent. Off in Settings: no rows,
-  // no quiet line, and neither reader runs.
-  const KEY_PERSON = 'grind.byPerson', PERSON_EVERY = 4, WIN_EVERY = 6, HINT_MS = 60000, SAME = 0.55, PARTY_MS = 120000;
-  let byPerson = store.get(KEY_PERSON) !== '0';
+  // (GrindSession.countedNow). Name pictures live here for the run only: never saved, never sent.
+  const PERSON_EVERY = 4, WIN_EVERY = 6, HINT_MS = 60000, SAME = 0.55, PARTY_MS = 120000;
   // members: [{ ink, pic, level, job }] in the list's order; me: your index in it (-1 not found); hint: when the quiet line
   // went up (null for none); hinted: it went up already for this party; recheck: levels may be stale, look at the window again
   // staleKey: the levels the stale line last went up for (once for them); shown: rows drawn last, to refit the window when it changes
   const BP = { members: [], me: -1, myInk: null, at: 0, winAt: 0, hint: null, hinted: false, recheck: false, staleKey: '', shown: 0 };
   // the Party window is wanted: for a minute, or until it was read
   const partyHint = now => { if (BP.hint != null && now - BP.hint > HINT_MS) BP.hint = null; return BP.hint != null; };
-  function setByPerson(on) { byPerson = on; store.set(KEY_PERSON, on ? '' : '0'); if (!on) Object.assign(BP, { members: [], me: -1, hint: null, hinted: false }); render(); syncSettings(); }
   // pairs of (a, b) by name, best first, each used once, at least SAME
   function pairNames(as, bs) {
     const S = MS(), all = [];
@@ -2978,7 +2965,7 @@ function mount(root, deps) {
   }
   function readPerson(src, S) {
     const run = partyRun(), K = run && run.kills;
-    if (!byPerson || !st.m || !st.line || !K || K.lastBonusT == null || Date.now() - K.lastBonusT > PARTY_MS || st.ticks < BP.at) return;
+    if (!st.m || !st.line || !K || K.lastBonusT == null || Date.now() - K.lastBonusT > PARTY_MS || st.ticks < BP.at) return;
     BP.at = st.ticks + PERSON_EVERY;
     const rows = S.readPartyList(src, st.line, st.m);
     if (rows.length >= 2) {   // a list hidden for a moment (a tooltip, a window over it) keeps the rows it had
@@ -3024,7 +3011,7 @@ function mount(root, deps) {
   // duo: two a row, the job and level in the hover (Run's Party); else one a row with them written out (the bonus stage)
   function personRows(duo = true) {
     const run = partyRun();
-    if (!byPerson || BP.me < 0 || BP.members.length < 2 || !run) return null;
+    if (BP.me < 0 || BP.members.length < 2 || !run) return null;
     const order = [BP.me].concat(BP.members.map((_, i) => i).filter(i => i !== BP.me)), mem = order.map(i => BP.members[i]);
     const myLv = st.level || run.level || mem[0].level;
     const levels = [myLv].concat(mem.slice(1).map(m => m.level));
@@ -3083,7 +3070,7 @@ function mount(root, deps) {
     put(E.head, endedAt(e));
     // EXP came in but none of it steadily enough to put on a clock (expMsOf gave 0): say that, not 0 minutes and all idle
     const untimed = o.expMins === 0 && o.exp > 0;
-    put(E.mins, (untimed ? 'No steady grinding to time, ' : n + (n === 1 ? ' minute' : ' minutes') + ' of grinding, ' + (o.idleMins >= 1 ? fmtDur(o.idleMins) + ' idle, ' : '')) + timeOfDay(e.t0) + ' to ' + timeOfDay(e.tLast) + '.');
+    put(E.mins, (o.tooSlow ? GS().SLOW_BAR + ' Played ' : untimed ? 'No steady grinding to time, ' : n + (n === 1 ? ' minute' : ' minutes') + ' of grinding, ' + (o.idleMins >= 1 ? fmtDur(o.idleMins) + ' idle, ' : '')) + timeOfDay(e.t0) + ' to ' + timeOfDay(e.tLast) + '.');
     const pic = picOf(LEMON_IDS);
     if (E.lem.children.length !== 5) E.lem.replaceChildren(...[0, 1, 2, 3, 4].map(() => el('img', { alt: '' })));
     [...E.lem.children].forEach((img, i) => { picTo(img, pic, ''); img.classList.toggle('off', i >= r.lemons); });
@@ -3139,12 +3126,14 @@ function mount(root, deps) {
     // a live run with no EXP gained yet has nothing to measure: say so instead of leaving a bare dot (a 16d report read the bare
     // dots as "no numbers are populating"); .wait lets Tile, which hides the usual, show these words
     const waiting = !saved && !!s && p.value == null && !(o.exp > 0);
-    const us = top ? (top.expPer != null ? fmtK(top.expPer) + ' a PQ' : '') : waiting ? '' : saved ? (o.expHr != null ? 'over ' + fmtDur(o.expMins) : '') : usual != null ? (p.vs ? '· ' : '') + 'usual ' + fmtK(usual) : '';
+    // the bar moves too slowly to time and the chat shows no EXP lines: say so instead of a bare dot
+    const slow = !top && o.tooSlow && !bonusTop();
+    const us = top ? (top.expPer != null ? fmtK(top.expPer) + ' a PQ' : '') : slow ? GS().SLOW_BAR : waiting ? '' : saved ? (o.expHr != null ? 'over ' + fmtDur(o.expMins) : '') : usual != null ? (p.vs ? '· ' : '') + 'usual ' + fmtK(usual) : '';
     const val = top ? top.expHr : p.value;
     put(SP.expL, top ? 'PQ EXP/hr' : 'EXP/hr');
     put(SP.exp, val != null ? fmtK(val) : '·');
     show(SP.expUs, !!us);
-    attr(SP.expUs, 'class', 'g-us' + (waiting || top ? ' wait' : ''));
+    attr(SP.expUs, 'class', 'g-us' + (waiting || top || slow ? ' wait' : '') + (slow ? ' slow' : ''));
     put(SP.expUn, us);
     // the pixel arrow and the percent, rewritten only when they change (nothing animates on a number update)
     const vsText = p.vs ? p.vs.text : '';
@@ -3430,7 +3419,7 @@ function mount(root, deps) {
   }
   // the app's Pop out reads Show the overlay, and shows only while the overlay is closed during a session
   // Pop out shows once the game is shared or a session exists (the app also hides it while its overlay is open, or when it is too old);
-  // Before that the row is Share and Count my loot (and the app's Settings and Quit)
+  // Before that the row is Share (and the app's Settings and Quit)
   function showPop() {
     popBtn.hidden = !(st.sharing || going()) || (!!app && (appOld || !!overlay.win()));
   }
@@ -3460,7 +3449,7 @@ function mount(root, deps) {
     else { V.mesoBig.textContent = '·'; V.mesoSub.textContent = st.mesoUnclear ? "Can't read your mesos clearly yet" : 'Not counted yet'; }
   }
   // What it earned (GrindSession.result): the session's total as the lead number, Profitable or Losing, the hourly number under it, plain
-  // rows that add up to it, and with Count my loot on what was picked up. The kept lines are small print
+  // rows that add up to it, and what was picked up. The kept lines are small print
   const money = n => n == null ? '·' : (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(Math.round(n)));
   const moneyK = n => n == null ? '·' : (n > 0 ? '+' : n < 0 ? '−' : '') + fmtK(Math.abs(n));
   const tone = n => n == null || n === 0 ? '' : n > 0 ? 'pos' : 'neg';
@@ -3561,7 +3550,6 @@ function mount(root, deps) {
     if (R.flipped) lines.push(el('div', {}, 'Mesos alone: ', el('b', { class: 'neg' }, money(R.mesosOnly)), '. Your loot turned it around.'));
     if (R.perPct != null) lines.push(el('div', {}, 'Each 1% EXP ' + (R.perPct >= 0 ? 'made you ' : 'cost you '), el('b', { class: tone(R.perPct) }, money(R.perPct)), ' mesos.'));
     V.resLines.replaceChildren(...lines); V.resLines.hidden = !lines.length;
-    V.resNudge.hidden = loot || !!viewing;
   }
   // the three tabs' state: seen in full (with when), part way (pages seen but not yet both its top and its bottom, so
   // it needs a scroll), or not yet. A tab stays ticked across bag openings. Shared by the main card's checklist (renderBag) and the pop out's chips (renderHealth).
@@ -3572,11 +3560,10 @@ function mount(root, deps) {
       return { tab, state: part ? 'fix' : full ? 'done' : '', full };
     });
   }
-  // the bag's three tabs under the switch: seen in full (when), part of it (scroll on), or not yet
+  // the bag's three tabs: seen in full (when), part of it (scroll on), or not yet
   function renderBag() {
     const B = session && session.bag;
-    bagCheck.hidden = !lootOn || linesLead() || !GS().bagListShows(session, Date.now());
-    if (!lootOn) return;
+    bagCheck.hidden = linesLead() || !GS().bagListShows(session, Date.now());
     // the list goes once the start flip is done, so its time stays in Notices
     if (B && B.startT && st.bagNoted !== B.startT) { st.bagNoted = B.startT; st.noted.bag = null; noteOf('bag', 'done', 'Bag counted: Equip, Use and Etc', B.startT); }
     for (const { tab, state, full } of bagTabStates(B)) {
@@ -3705,32 +3692,33 @@ function mount(root, deps) {
       noMap: !mapId, lemon: pictures.Icons[LEMON_IDS[0]] || null });
     const log = PICKUPS && session && !viewing ? GS().logOf(session) : null;
     loadTotals(); drawShareAsk(); renderSecDrops();
-    if (appView) appView.update({ rates: ratesFor(), session: going(), sharing: st.sharing, noMap: !mapId, mobs: mapMobs, D: drops, cls: classNow(), level: levelNow(), lootOn,
+    if (appView) appView.update({ rates: ratesFor(), session: going(), sharing: st.sharing, noMap: !mapId, mobs: mapMobs, D: drops, cls: classNow(), level: levelNow(),
       log, total: session && !viewing ? lootTotal : null,
       ended: viewing ? endedOf(viewing) : null });
   }
   /* ----- the shared drop rates (spec 2026-12-18-community-drop-rates-design.md) ----- */
   // A finished run's kills and pickups (GrindSession.dropRows) go to drop_log for the player it belongs to, and everyone's together come
   // back as a rate beside each drop (drop-rates.js). Nothing is sent before the notice has shown, in Drops here or over a run that ended, nor
-  // while it is up: there is still time to turn it off (this tab's notice: another tab open on Grind may send once it was seen)
-  // as the device has it now: Turn off in another tab counts here too
+  // while it is up (this tab's notice: another tab open on Grind may send once it was seen)
+  // as the device has it now: Got it in another tab counts here too
   const shareNow = () => { const v = store.get(KEY_SHARE); if (v) share = v; return share; };
-  function setShare(v) { share = v; store.set(KEY_SHARE, v); if (v === 'off') jset(KEY_DROPQ, []); sendDrops(); render(); syncSettings(); }
-  // the notice: what is sent, with Turn off right there; signed out, what signing in would add. Got it or Turn off puts it away
+  function setShare(v) { share = v; store.set(KEY_SHARE, v); sendDrops(); render(); }
+  // the notice: what is sent, put away by Got it. Signed out, what signing in would add, and No thanks puts only that away
+  const unseen = () => !share || share === 'off';
   let askKey = null;
   function drawShareAsk() {
     shareNow();
-    const on = !!api.saveDrops && share !== 'on' && share !== 'off', inn = signedIn(), key = on + '|' + inn;
+    const inn = signedIn(), on = !!api.saveDrops && share !== 'on' && (inn || share !== 'off'), key = on + '|' + inn;
     if (key !== askKey) {
       askKey = key;
       for (const box of askEls) {
         box.hidden = !on; box.classList.toggle('out', !inn);
         const b = (words, cls, go) => el('button', { type: 'button', class: 'k-btn sm' + cls, onclick: go }, words);
         box.replaceChildren(...(!on ? [] : [el('p', {}, inn ? 'Your runs help fill in the drop rates. No names are sent.' : 'Sign in and your runs help fill in the drop rates. No names are sent.'),
-          el('div', {}, inn ? b('Got it', ' key k', () => setShare('on')) : b('Sign in', ' key k', () => signIn()), b(inn ? 'Turn off' : 'No thanks', '', () => setShare('off')))]));
+          el('div', {}, inn ? b('Got it', ' key k', () => setShare('on')) : b('Sign in', ' key k', () => signIn()), inn ? null : b('No thanks', '', () => setShare('off')))]));
       }
     }
-    if (inn && !share && askUp()) { share = 'seen'; store.set(KEY_SHARE, share); }
+    if (inn && unseen() && askUp()) { share = 'seen'; store.set(KEY_SHARE, share); }
     if (dropHeld && !askUp()) sendDrops();
   }
   // the notice is on screen, still unanswered. The app's big window can be hidden and not know it, so there only the panel's counts
@@ -3738,7 +3726,7 @@ function mount(root, deps) {
   const askUp = () => !askEls[0].hidden && ((popOpenNow && askEls[0].getClientRects().length > 0) || (!app && !document.hidden && !!appView && appView.dropsShow()));
   function keepDrops() {
     const sent = jget(KEY_DROPPED, []);
-    if (shareNow() === 'off' || !session.owner || !api.saveDrops || sent.includes(session.id)) return;
+    if (!session.owner || session.signedOut || !api.saveDrops || sent.includes(session.id)) return;
     jset(KEY_DROPPED, sent.concat(session.id).slice(-50));   // two tabs close the same run: it goes once
     const ver = ((document.getElementById('credit-ver') || {}).textContent || 'local').slice(0, 20);
     const rows = GS().dropRows(session, ver).map(r => Object.assign({ id: crypto.randomUUID(), owner: session.owner }, r));
@@ -3747,14 +3735,14 @@ function mount(root, deps) {
   // one row at a time, so one the account refuses doesn't hold up the rest: it goes to the back and the next try is in a minute, then two, up to an hour
   let dropBusy = false, dropT = null, dropWait = 60000, dropOut = Promise.resolve(), dropGone = 0;
   function sendDrops() {
-    shareNow(); dropHeld = share !== 'on' && share !== 'off' && (!share || askUp());
+    shareNow(); dropHeld = share !== 'on' && (unseen() || askUp());
     if (dropHeld) return;
-    const uid = me(), row = uid && api.saveDrops && shareNow() !== 'off' && !dropBusy && !dropT ? jget(KEY_DROPQ, []).find(r => r.owner === uid) : null;
+    const uid = me(), row = uid && api.saveDrops && !dropBusy && !dropT ? jget(KEY_DROPQ, []).find(r => r.owner === uid) : null;
     if (!row) return;
     const { owner, ...bare } = row, rest = () => jget(KEY_DROPQ, []).filter(r => r.id !== row.id), gone = dropGone;
     dropBusy = true;
     dropOut = api.saveDrops(bare).then(() => { dropBusy = false; dropWait = 60000; jset(KEY_DROPQ, rest()); sendDrops(); },
-      () => { dropBusy = false; jset(KEY_DROPQ, shareNow() === 'off' ? [] : gone === dropGone ? rest().concat(row) : rest()); dropT = setTimeout(() => { dropT = null; sendDrops(); }, dropWait); dropWait = Math.min(3600000, dropWait * 2); });
+      () => { dropBusy = false; jset(KEY_DROPQ, gone === dropGone ? rest().concat(row) : rest()); dropT = setTimeout(() => { dropT = null; sendDrops(); }, dropWait); dropWait = Math.min(3600000, dropWait * 2); });
   }
   function removeDrops() {
     if (!signedIn() || !api.removeDrops) return Promise.reject(new Error('Sign in first'));
@@ -3831,7 +3819,7 @@ function mount(root, deps) {
     if (subOn('drops')) overlay.fit();
   }
   // Picked up in the panel's Run (one panel step 3): What you picked up as Item, Got and Worth, five rows then Show more, the total as the foot.
-  // items null: Count my loot is off
+  // items null: a run from when loot could be left out
   // All runs by map (spec 2026-12-17-run-tab, ship 2): gotAll over This run, gotMap a map opened, gotItem an item opened ({ k: its id or name, name })
   let sLootKey = null, sLootMore = false, sLootArgs = [[], null], gotAll = false, gotMap = null, gotItem = null;
   const lootK = v => (v < 0 ? '−' : '') + fmtK(Math.abs(v)), note = w => el('p', { class: 'g-snote' }, w);
@@ -3858,7 +3846,7 @@ function mount(root, deps) {
       : m ? [gotBack('Back to maps', null), el('h3', { class: 'g-sh' }, el('span', {}, panelMap(m.id)), el('small', {}, ranFor(m))),
         ...list(m.rows.map(r => ({ k: r.k, id: typeof r.k === 'number' ? r.k : null, src: lootPic(r.k), name: lootName(r.k), got: r.n, worth: r.worth })), m.worth)]
       : gotAll ? [scope(), ...lootMapList(all)]
-      : [scope(), !items ? note('Turn on Count my loot to see what you pick up.') : !items.length ? note('Nothing picked up yet.') : null, ...(items && items.length ? list(items, total) : [])]).filter(Boolean));
+      : [scope(), !items ? note("This run didn't count loot.") : !items.length ? note('Nothing picked up yet.') : null, ...(items && items.length ? list(items, total) : [])]).filter(Boolean));
     const again = held >= 0 && SP.sLoot.querySelectorAll('button')[held];   // new loot redraws it: the keyboard stays where it was
     if (again) again.focus({ preventScroll: true });
     if (subOn('got')) overlay.fit();
@@ -3874,7 +3862,7 @@ function mount(root, deps) {
   function lootMapList(all) {
     if (!all) return [lootWaits(all)];
     const ms = all.maps;
-    return [lootWaits(all), !ms.length && !all.err ? note('No loot kept yet. It fills in as you grind with Count my loot on.') : null,
+    return [lootWaits(all), !ms.length && !all.err ? note('No loot kept yet. It fills in as you grind.') : null,
       ...(sLootMore ? ms : ms.slice(0, 5)).map(m => mapRow(m, lootK(m.worth), ranFor(m) + (m.mins >= 10 ? ' · ' + lootK(m.worth / m.mins * 60) + ' an hour' : ''))),
       ms.length > 5 ? lootFoot([(sLootMore ? 'All ' : '5 of ') + ms.length], ms.length) : null,
       all.left ? note(all.left + (all.left === 1 ? ' older run' : ' older runs') + " can't be split by map, so " + (all.left === 1 ? "it's" : "they're") + ' left out.') : null];
@@ -3922,7 +3910,7 @@ function mount(root, deps) {
   // for the run the panel shows, the last one too, whatever run the page has open: the pickup lines' rows, the bag's list when they name nothing
   function panelLoot(s, saved) {
     const R = s ? GS().result(s, saved ? s.tLast : Date.now()) : null;
-    if (!R) return renderSecLoot(lootOn ? [] : null, null);
+    if (!R) return renderSecLoot([], null);
     if (R.mode !== 'loot') return renderSecLoot(null, null);
     const log = pickedOf(s), pic = id => lootIdx && lootIdx.items[id] ? cellPic(lootIdx.items[id][3]) : null;
     renderSecLoot(log.length ? log.map(r => ({ k: r.id != null ? +r.id : r.name, id: r.id, src: pic(r.id), name: r.name, got: r.count, worth: r.value }))
@@ -4510,7 +4498,6 @@ function mount(root, deps) {
     // the hover price: a readHoverTip answer as a look would give it, at now (ms); state() what the card holds
     hover: { saw: (r, now) => { if (!lootIdx) return loadSheet().then(() => hoverSaw(r, now || Date.now())); hoverSaw(r, now || Date.now()); }, state: () => ({ shown: HV.shown, sheet: HV.sheet, got: HV.got }) },
     // By person's members as the readers would leave them: [{ ink: { w, h, a }, level, job }], me your index; hint: the quiet line up
-    setByPerson,
     seeList: (inks, mine) => { if (mine) BP.myInk = mine; seeList(inks); return { me: BP.me, levels: BP.members.map(m => m.level) }; },
     person: (list, me, hint) => { BP.members = list.map(m => Object.assign({ pic: MS().inkPic(m.ink) }, m)); BP.me = me; BP.hint = hint ? Date.now() : null; render(); },
     // close: the run going closes as it does 30 minutes after its last kill; read: one reading through the reading path (a share's frame stood in for)
@@ -4519,7 +4506,7 @@ function mount(root, deps) {
     close: () => closeDue(Infinity), ended: () => ended, read: r => takeReading(Object.assign({ counts: [] }, r), null),
     setCheck, save: () => save(true), load: row => { viewing = GS().fromRow(row, eatCfg()); render(); setFold('g-detail', true); }, capture: () => capture, mesoLine, lootReady: () => lootReady,
     // a session carried in whole (the page tests' mockup session), as if it had just been read here (an old last kill would close it at once)
-    use: x => { session = x; if (x.lastKillT) x.lastKillT = Math.max(x.lastKillT, Date.now()); viewing = null; if (!session.eat) session.eat = eatCfg(); session.mode = lootOn ? 'loot' : 'track'; render(); },
+    use: x => { session = x; if (x.lastKillT) x.lastKillT = Math.max(x.lastKillT, Date.now()); viewing = null; if (!session.eat) session.eat = eatCfg(); session.mode = 'loot'; render(); },
     // a share stood in for (no frames, no checks; read: with every reading check passed, so the light gets past Looking for game), for a test whose run carried in with use() is being read, as a level up line needs
     // the minimap read as another map (what followMap does with a new read)
     mapRead: id => { newMap(id); render(); },
@@ -4538,9 +4525,9 @@ function mount(root, deps) {
       greenProbe: st.probe || null,
       can: { share: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia), frames: typeof MediaStreamTrackProcessor === 'function', popout: !!window.documentPictureInPicture, platform: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '' },
       slots: st.slots, mesos: st.mesos == null ? null : st.mesos, mesoHome: MS().mesoHome(), checks: lastHealth, recent: st.recent.slice(), drawError,
-      map: mapId, session: session ? GS().stats(session, Date.now(), perKill(session, mapId || session.mapId)) : null, popout: overlay.win() ? { layout } : null,
-      // Count my loot: the switch, the start flip, what sales banked, each tab's rows and how many were seen twice, shop visits and prices learned
-      loot: { on: lootOn, mode: session ? session.mode : null, pictures: lootReady, started: !!(session && session.bag && session.bag.startT), banked: session && session.bag ? session.bag.banked : null,
+      map: mapId, session: session ? GS().stats(session, Date.now(), perKill(session, mapId || session.mapId)) : null, clock: session ? GS().clockLine(session) : null, popout: overlay.win() ? { layout } : null,
+      // loot: the start flip, what sales banked, each tab's rows and how many were seen twice, shop visits and prices learned
+      loot: { mode: session ? session.mode : null, pictures: lootReady, started: !!(session && session.bag && session.bag.startT), banked: session && session.bag ? session.bag.banked : null,
         tabs: session && session.bag && session.bag.tabs ? Object.fromEntries(Object.entries(session.bag.tabs).map(([k, T]) => [k, { len: T.len, seen: T.rows.filter(r => r && r.tb > r.ta).length, strips: T.strips.length }])) : null,
         shop: session && session.shop ? { open: session.shop.open, visits: session.shop.visits.length } : null, learned: session ? session.learned || [] : [],
         rough: !!GS().CFG.ROUGH, pickups: PICKUPS && session ? GS().pickups(session) : null } }),
@@ -4557,7 +4544,7 @@ function mount(root, deps) {
   reporter.listed = firstList;   // the first listing of runs: until it lands, Home doesn't say there is no record
   // the page calls this on every sign in event, coming back to the tab too: the same player's list is asked for again after half an hour
   // (a run saved on another PC)
-  reporter.refresh = again => { showLast(); resend(); return listSessions(again || Date.now() - acct.at > STALE_MS); };
+  reporter.refresh = again => { markOut(); showLast(); resend(); return listSessions(again || Date.now() - acct.at > STALE_MS); };
   // the header's Sign out: the run you were looking at and this player's kept runs leave the page with them; a run still
   // going stays. Nothing is deleted: their kept runs stay hidden and are sent when they sign in again
   reporter.character = renderSecHome;   // Home's character changed

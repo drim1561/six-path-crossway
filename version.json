@@ -1,7 +1,11 @@
 {
-  "version": "2026-12-24b",
-  "note": "The hover price comes up in under a second",
+  "version": "2026-12-24c",
+  "note": "Hover price now works in party quests too, EXP per hour keeps up when the bar barely moves, and Settings is shorter",
   "past": [
+    {
+      "version": "2026-12-24b",
+      "note": "The hover price comes up in under a second"
+    },
     {
       "version": "2026-12-24a",
       "note": "The hover price, the lemon wheel and HeneFM or Cozy, now in your browser's Grind too"
@@ -37,10 +41,6 @@
     {
       "version": "2026-12-21i",
       "note": "Hover gear for a price note, and a lemon that fills toward your best run"
-    },
-    {
-      "version": "2026-12-21f",
-      "note": "Firefox players are told to share the whole screen"
     }
   ]
 }

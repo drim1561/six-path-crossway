@@ -42,14 +42,39 @@ function bucket(s, t) {
   return s.minutes[m];
 }
 // a counted stretch between two kills, shared out to the minutes it ran through (g, grinding milliseconds): the part
-// since this minute began stays here, the rest goes to the minute of the kill before
+// since this minute began stays here, the rest goes to the minute of the kill sign before
 function creditGrind(s, t, gap) {
   const now = bucket(s, t), here = Math.max(0, Math.min(gap, t - (s.t0 + now.m * 60000)));
   now.g = (now.g || 0) + here;
-  if (gap > here) { const was = s.lastKillT != null ? bucket(s, s.lastKillT) : now; was.g = (was.g || 0) + gap - here; }
+  if (gap > here) { const at = lastSign(s), was = at != null ? bucket(s, at) : now; was.g = (was.g || 0) + gap - here; }
 }
 
 /* ---------- EXP ---------- */
+
+// a kill shows twice: the bar steps, and the chat says "You received EXP". At a high level the bar moves once in minutes, so the
+// lines keep the EXP clock too (spec 2026-12-24-coarse-exp-bar-design.md). signTo is the active time of the latest of either
+// (expTo knows only bar steps, all a run from before this has), lastSign its time of day
+const signOf = s => s.expTo == null ? null : Math.max(s.expTo, s.signTo || 0);
+const lastSign = s => s.lastKillT == null ? null : Math.max(s.lastKillT, s.lineKillT || 0);
+// a stretch of 45 seconds or less since the sign before counts. False: it was idle, and is left out whole
+function signClock(s, t) {
+  const gap = Math.max(0, s.activeMs - signOf(s)), on = gap <= CFG.idleMs;
+  if (on) { s.grindMs += gap; creditGrind(s, t, gap); }
+  return on;
+}
+function signSeen(s) {
+  s.signTo = s.activeMs; s.late = [];
+  const tw = townIn(s); if (tw.open != null) { tw.ms += Math.max(0, s.activeMs - tw.open); tw.trips++; tw.open = null; }
+}
+// an EXP line adds time, never EXP. One that ends an idle spell marks it (holeTo): the bar step of that same kill, read a moment
+// later, still came with no time
+const HOLE_MS = 5000;
+function lineSign(s, t, n) {
+  if (s.firstKillT == null || s.expTo == null || s.grindMs == null) return;   // a run begins at a bar step
+  s.expLines = (s.expLines || 0) + n;
+  if (!signClock(s, t)) s.holeTo = s.activeMs;
+  signSeen(s);
+}
 
 // which level this EXP and percent belong to: EXP over percent is the level's size. Null under 0.2% (the percent's rounding
 // is 2.5% there, and neighbouring levels are 5.48% apart from level 8 up) or when no entry is within 2.5%
@@ -243,7 +268,7 @@ function change(s, sl, t, d, t0) {
   } else if (d <= PICKUP) sl.found = (sl.found || 0) + d;   // picked up: stock that cost nothing
   else {   // a refill: back from town (or bought from a player)
     sl.bought += d; s.boughtCost = (s.boughtCost || 0) + d * (sl.price || 0); s.lastRefill = t;
-    if (s.expTo != null) { const tw = townIn(s); if (tw.open == null) tw.open = s.expTo; }   // no kill yet, no trip
+    if (s.expTo != null) { const tw = townIn(s); if (tw.open == null) tw.open = signOf(s); }   // no kill yet, no trip
     if (sl.id) {
       const y = { t: t0 || t, tBook: t, id: sl.id, n: d };
       (s.refills = s.refills || []).push(y);
@@ -391,7 +416,7 @@ function takeShop(s, t, r) {
   if (from !== undefined && s.meso.last.t === t) { if (inside && from != null) { v.steps.push({ t, d: r.shop - from }); if (r.shop - from > 0) bankSale(s, r.shop - from, t); } v.looked = true; }
   else if (s.meso && s.meso.last && s.meso.last.v === r.shop) v.looked = true;
 }
-// A sale closes the bag's stretch (Count my loot): what the rows came to so far is banked, less the mesos the sale
+// A sale closes the bag's stretch (loot counting): what the rows came to so far is banked, less the mesos the sale
 // brought in, and the rows are forgotten, so the next sighting of each row is its new start. Sold goes up by what loot
 // goes down, and Profit doesn't move; an item kept through the sale stays counted in banked
 // With the rough Profit on, the rows are banked at their worth (FM where it counts), but the shop pays the NPC price: each
@@ -535,7 +560,7 @@ function etcOf(s) {
   return { value: v, min: Math.round((m.last.t - m.first.t) / 60) / 1000 };
 }
 
-/* ---------- the bag (Count my loot): pages of Equip, Use and Etc lined up into full looks ---------- */
+/* ---------- the bag (loot counting): pages of Equip, Use and Etc lined up into full looks ---------- */
 
 // A tab is read a page (6 rows of 5 slots) at a time while the player scrolls. Its scrollbar only says whether a page is
 // the top or the bottom (the thumb is a fixed size), so pages are lined up by the rows they share. A page counts once
@@ -1059,8 +1084,8 @@ function takePickup(s, t, p) {
   const K = s.pick || (s.pick = { items: {}, unnamed: { Equip: 0, Use: 0, Etc: 0 }, equips: 0, mesos: { sum: 0, unsure: 0 }, lines: 0, lastLineT: null, cum: [], counted: 0 });
   K.ev = K.ev || []; K.mev = K.mev || [];
   if (linesDead(s)) s.deadT = t;   // back from a stretch with none read: what it missed was pickups (stretch)
+  if (p.exp && p.exp.length) { lineSign(s, t, p.exp.length); s.lineKillT = t; }
   s.lineG = s.grindMs || 0;   // a line of any kind was read: the lines aren't dead
-  if (p.exp && p.exp.length) s.lineKillT = t;
   const near = t - Math.max(s.lastKillT || 0, s.lineKillT || 0) <= CFG.idleMs;
   // where they were picked up: [t, map], a new one when the map changes (lootMaps)
   const here = hereOf(s), at = K.at || (K.at = []);
@@ -1559,7 +1584,7 @@ function buffNow(s, t) { return buffsNow(s, t)[0] || null; }
 // the first kill starts it: its clock and everything counted begin here, and from before it only what things stood at is kept
 // (the EXP, the level, the potion counts, the last meso total and what the bag held)
 function begin(s, t, e, levels) {
-  s.t0 = s.firstKillT = t; s.activeMs = 0; s.pausedMs = 0; s.minutes = []; s.trail = []; s.mark = null;
+  s.t0 = s.firstKillT = t; s.activeMs = 0; s.signTo = s.holeTo = null; s.steps = s.expLines = 0; s.pausedMs = 0; s.minutes = []; s.trail = []; s.mark = null;
   s.gainExp = e.dExp; s.gainPct = e.dPct; s.deaths = s.lostExp = s.lostPct = 0; s.levels -= levels;
   if (s.level) s.levelStart = s.level - s.levels;
   for (const sl of Object.values(s.slots)) { sl.used = sl.bought = sl.found = 0; sl.uses = []; sl.firstUse = null; }
@@ -1571,13 +1596,13 @@ function begin(s, t, e, levels) {
   if (s.etcs && s.etcs.last) s.etcs.first = s.etcs.last;
   if (B) { B.banked = 0; for (const T of Object.values(B.tabs)) { T.spans = []; T.pre = null; for (const R of T.rows) if (R) { R.a = R.b; R.ta = R.tb; } } }
 }
-// it closes 30 minutes by the clock after its last kill, and then it is the session as it stood at that kill. s.over tells the page
+// it closes 30 minutes by the clock after its last kill (lastSign), and then it is the session as it stood at that kill. s.over tells the page
 function expire(s, t) {
-  if (s.over == null && s.firstKillT != null && t - s.lastKillT >= CFG.closeMs) endAt(s);
+  if (s.over == null && s.firstKillT != null && t - lastSign(s) >= CFG.closeMs) endAt(s);
   return s.over != null;
 }
 function endAt(s) {
-  s.over = s.tLast = s.lastKillT; s.activeMs = s.expTo; s.pqT = null;
+  s.over = s.tLast = lastSign(s); s.activeMs = signOf(s); s.pqT = null;
   // deaths after that kill (s.late) come after the end: what they took goes back
   for (const d of s.late || []) {
     s.gainExp -= d.exp; s.gainPct -= d.pct; s.deaths--; s.lostExp += d.exp; s.lostPct += d.pct;
@@ -1652,7 +1677,7 @@ function add(s, r) {
       if (s.lastValidT != null && s.firstKillT != null) { const dt = t - s.lastValidT; if (dt > 0 && dt <= CFG.maxGapMs) s.activeMs += dt; }
       s.lastValidT = t;
       const started = s.firstKillT;
-      // the EXP clock: a kill (a death isn't one) adds the active time since the kill before, when that is 45 seconds or
+      // the EXP clock: a kill (a death isn't one) adds the active time since the kill sign before (signClock), when that is 45 seconds or
       // less. A longer stretch is idle and left out whole, and its kill's EXP, like the first kill's, came with no time
       // freeLast is what the latest gain added to that share: when the next reads take a misread back (EXP down, no
       // death), the share gives it back too. A death gives nothing back, or a real one after a quest's EXP would flatter
@@ -1661,10 +1686,11 @@ function add(s, r) {
         if (s.firstKillT == null) { begin(s, t, e, levels); b = bucket(s, t); }
         if (s.expFrom == null) { s.expFrom = s.activeMs; s.expFirst = e.dExp; s.expFree = s.freeLast = Math.max(0, e.dExp); }
         else {
-          const gap = Math.max(0, s.activeMs - s.expTo);
-          if (gap <= CFG.idleMs) { s.grindMs += gap; creditGrind(s, t, gap); s.freeLast = 0; } else s.expFree += (s.freeLast = Math.max(0, e.dExp));
+          const hole = s.holeTo != null && s.activeMs - s.holeTo <= HOLE_MS;
+          if (signClock(s, t) && !hole) s.freeLast = 0; else s.expFree += (s.freeLast = Math.max(0, e.dExp));
         }
-        s.expTo = s.activeMs; s.lastKillT = t; s.late = []; { const tw = townIn(s); if (tw.open != null) { tw.ms += Math.max(0, s.activeMs - tw.open); tw.trips++; tw.open = null; } } }
+        s.steps = (s.steps || 0) + 1; s.holeTo = null;
+        s.expTo = s.activeMs; signSeen(s); s.lastKillT = t; }
       if (started == null && s.firstKillT != null) s.tally = null;   // the session begins at this kill
       takeTally(s, t, r, e);
       if (e.dExp) { b.exp += e.dExp; b.pct += e.dPct; b.idle = false; }
@@ -1703,8 +1729,8 @@ function add(s, r) {
 /* ---------- for the shared drop rates (spec 2026-12-18-community-drop-rates-design.md) ----------
    Kills come from the EXP bar, not the EXP lines: solo, the line reader misses most of those (3 of 34 on a pale map), while the bar
    takes every kill. A step of the bar is the EXP of the kills in it, so it is split into the map's monsters, and counts only when
-   one mix makes it. r.mobs is [[monster, EXP]...] of the map the minimap shows now, null when nothing may count (Count my loot
-   off, no map read, frames too slow for the lines). s.tally is live only and plain JSON: at is how many of s.pick.ev's lines are
+   one mix makes it. r.mobs is [[monster, EXP]...] of the map the minimap shows now, null when nothing may count (no
+   map read, frames too slow for the lines). s.tally is live only and plain JSON: at is how many of s.pick.ev's lines are
    settled (a run already going when its tally begins keeps its older lines out, their kills weren't counted), last the latest step (a misread taken back undoes it), and each map keeps its kills and the stretches of lines ([from, to)) */
 const TALLY = { most: 8, alt: 20, kills: 50, maxKills: 20000, items: 60, each: 4, badExp: 0.05, noName: 0.1, ones: 0.05, pairs: 40 };
 const lineCount = s => ((s.pick && s.pick.ev) || []).length;
@@ -1791,7 +1817,13 @@ const expMsOf = s => {
   return free * 2 <= earned ? raw * earned / (earned - free) : 0;
 };
 // no kill for over 45 seconds of reading, after a first one: EXP an hour is waiting (the light says Idle)
-const idleNow = s => s.expTo != null && s.activeMs - s.expTo > CFG.idleMs;
+const idleNow = s => s.expTo != null && s.activeMs - signOf(s) > CFG.idleMs;
+// EXP came in for 2 minutes and none of it could be timed: the bar's steps are over 45 seconds apart and the chat's EXP lines aren't
+// read (or fewer than the steps). The page says so (SLOW_BAR). One quest or one stray kill isn't it
+const SLOW_BAR = 'The EXP bar moves too slowly to time here. Keep the chat\u2019s EXP lines in view.';
+const tooSlow = s => s.activeMs >= 120000 && s.gainExp > 0 && s.steps >= 2 && (s.expLines || 0) < s.steps && expMsOf(s) === 0;
+// the EXP clock for a problem report
+const clockLine = s => `Clock: ${s.steps || 0} bar steps, ${s.expLines || 0} EXP lines, ${(s.grindMs / 60000 || 0).toFixed(1)} of ${(s.activeMs / 60000).toFixed(1)} min counted`;
 // whether the run has an EXP an hour yet: 10 seconds on the grinding clock. It swings until settled (2 minutes), and
 // until then the light says Timing your EXP
 const rated = s => expMsOf(s) >= 10000;
@@ -1816,6 +1848,7 @@ function expMinOf(row) {
 function stats(s, t, avgExpPerKill) {
   const mins = s.activeMs / 60000, hrs = mins / 60, o = { exp: s.gainExp, pct: s.gainPct, mins, pausedMins: (s.pausedMs || 0) / 60000, deaths: s.deaths, levels: s.levels };
   const expMins = o.expMins = expMsOf(s) / 60000, has = rated(s);
+  o.tooSlow = tooSlow(s);
   o.expHr = has ? s.gainExp / (expMins / 60) : null;
   o.expMin = has ? s.gainExp / expMins : null;
   o.pctHr = has ? s.gainPct / (expMins / 60) : null;
@@ -1928,7 +1961,7 @@ function profitWords(P, now) {
 }
 
 // Income is only known between looks, so every number is cut to one counted window: from the first meso look to the
-// latest, in both modes. Count my loot adds the bag's loot as it stands (lootOf: every row's latest look against its
+// latest, in both modes. Loot counting adds the bag's loot as it stands (lootOf: every row's latest look against its
 // first, plus what sales banked) once a row has been seen twice or a sale has banked something. Picked up is what's
 // left of mesos earned once the shop is taken out, so the tiles add up: picked up + sold at the shop - other shop buys
 // + loot kept - potions drunk = the session's total. A quickslot potion picked up in the window comes off the potion
@@ -1970,7 +2003,7 @@ function result(s, t) {
   return o;
 }
 // The Profit with CFG.ROUGH on, over the whole run. From the pickup lines alone (spec 2026-12-15-self-running-sessions): their mesos,
-// with Count my loot on their items at worth, less the potions drunk. An hour goes by the grinding clock, as EXP an hour does.
+// with loot counted, their items at worth, less the potions drunk. An hour goes by the grinding clock, as EXP an hour does.
 // bag: the lines can't be read (linesDead), so the bag's looks count and the lines fill in what they don't cover. Mesos: the meso box from its first look to its latest plus the line mesos before and after, or every line meso
 // with no look. Items: each tab's bag loot at worth, plus the named lines outside its looks (all of them for a tab never
 // looked at). sure is 'checked' when the meso box and every tab were looked at within 5 minutes after the first kill and
@@ -2081,7 +2114,7 @@ function soldAll(R, priceOf) {
   }, 0);
   return R.pickedUp + (R.sold || 0) - (R.otherBuys || 0) - (R.potions || 0) + loot + ((L && L.banked) || 0);
 }
-// Count my loot's Equip, Use and Etc list: a to do until the start flip (all three tabs have a length), three ticks for a
+// The loot count's Equip, Use and Etc list: a to do until the start flip (all three tabs have a length), three ticks for a
 // moment after it, then gone for good: later looks count without it
 function bagListShows(s, t) {
   const B = s && s.bag;
@@ -2520,5 +2553,5 @@ function pqPace(K) {
   return { fins: K.fins, ...avg, perHr: K.paceN && K.finT > K.paceT ? K.paceN / ((K.finT - K.paceT) / 3600000) : null,
     expHr: ms >= 300000 ? exp / (ms / 3600000) : null, expPer: K.fins ? (K.done || K.expAt == null ? exp : K.expAt) / K.fins : null };
 }
-window.GrindSession = { CFG, sameSpot, cutNumber, expPerKill, splitStep, dropRows, partyWorth, partyVs, partyWhy, partyCurve, lootByMap, spotsOf, linesDead, linesQuiet, prizeWorth, pqTotals, pqStreak, pqBonus, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
+window.GrindSession = { CFG, sameSpot, cutNumber, expPerKill, splitStep, dropRows, partyWorth, partyVs, partyWhy, partyCurve, lootByMap, spotsOf, linesDead, linesQuiet, prizeWorth, pqTotals, pqStreak, pqBonus, pqFinish, pqPace, pqMine, pqToSend, pqSent, pqMerge, buffNow, buffsNow, EXP_TABLE, levelOfExp, expFromPct, wholeRows, create, add, expire, keeps, stats, expMinOf, idleNow, SLOW_BAR, clockLine, rated, settled, countdown, countdowns, minuteOf, toRow, trimRow, fromRow, mark, trade, keepMesos, movesOf, rebase, lootOf, bagTabs, bagOpening, profitWords, shopOf, learnPrice, result, rateRun, soldAll, townOf, profitOf, usualOf, standing, bagListShows, pickMap, mapParts, pickups, setWorth, worthOf, logOf, lineMesos, partyKills, partyByMinute, partyPower, countedNow, expHrLine, smoothPath, chatTracker, boxOpened };
 })();

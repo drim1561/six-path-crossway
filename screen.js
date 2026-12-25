@@ -1391,7 +1391,7 @@ function readInventory(src) {
   return { ok: true, tab, box, slots };
 }
 
-/* ---------- the bag for Count my loot: every item in the open tab, and where the scrollbar is ---------- */
+/* ---------- the bag, for a run's loot: every item in the open tab, and where the scrollbar is ---------- */
 
 // Every Equip, Use and Etc picture in the client (data/loot-icons.*, one cell per distinct picture), per tab. Each keeps
 // its solid pixels above the bottom 12 rows (where a count is drawn) and a colour histogram of them, so a slot is first

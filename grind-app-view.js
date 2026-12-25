@@ -11,7 +11,7 @@
 //   chat the app's Maple Chat { btn, strip } from chat-strip.js or null: its button is an icon square before Settings, its strip sits under the bar)
 //   more = [{ key, label, el, show }]: blocks that open one at a time in place of the panes (show() runs as one opens; a hidden
 //   el is not offered)
-//   state = { session, sharing, noMap, mobs, D, cls, level, lootOn, log, total, ended }, ended = null | { id, head, expHr, profit, tone, small, lemons, title, lemon, rows: [{ label, value, sub, tone }], sold }, a saved run being looked at
+//   state = { session, sharing, noMap, mobs, D, cls, level, log, total, ended }, ended = null | { id, head, expHr, profit, tone, small, lemons, title, lemon, rows: [{ label, value, sub, tone }], sold }, a saved run being looked at
 (function () {
 'use strict';
 
@@ -83,9 +83,7 @@ function build({ el, parts, more, K, pic, mobPic }) {
   went.sec.hidden = true;
   const lem = el('div', { class: 'ga-lem', role: 'img' }), lemHow = el('p', { class: 'ga-lemhow', id: 'ga-lemhow' }), wentRows = el('div', { class: 'k-rows' });
   went.body.append(lem, lemHow, wentRows);
-  // an empty list says why, with the switch right there while Count my loot is off
-  const noSay = el('p', { class: 'g-note' }), lootBtn = el('button', { type: 'button', class: 'k-btn', id: 'ga-lootbtn', hidden: '', onclick: () => parts.onLoot() }, 'Count my loot');
-  const noLoot = el('div', { class: 'ga-noloot', hidden: '' }, noSay, lootBtn);
+  const noLoot = el('div', { class: 'ga-noloot', hidden: '' }, el('p', { class: 'g-note' }, 'Nothing picked up yet.'));
   picked.body.append(parts.loot, noLoot);
   const panes = el('div', { class: 'ga-panes', id: 'ga-panes' }, drops.sec, went.sec, picked.sec);
   function shutDrops() {
@@ -214,10 +212,6 @@ function build({ el, parts, more, K, pic, mobPic }) {
     credit.hidden = panes.hidden || !(L && L.any);
     print.hidden = credit.hidden && !parts.foot;
     noLoot.hidden = !parts.loot.hidden;
-    const off = x.lootOn === false;
-    const say = off ? 'Count my loot lists what you pick up, as you pick it up.' : 'Nothing picked up yet.';
-    if (noSay.textContent !== say) noSay.textContent = say;
-    lootBtn.hidden = !off;
     drawTotal();
     for (const m of more) btns[m.key].hidden = !!m.el.hidden && m.key !== openKey;
     fit();

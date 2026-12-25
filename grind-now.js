@@ -234,7 +234,7 @@ const NO_MAP_MOBS = [8, 10], LEMON_SPOTS = [9, 37, 58, 90];
 // only), nums whether the numbers line has anything to say, session whether one exists; each part keeps what it last drew and
 // draws again only when that changes, so a frame restarts no walker.
 // Page G (2026-11-20): two columns side by side. The left is the lamp, the label with the map's pick, the numbers (band), the
-// buttons (tools); the right is what grind.js hands in (right: the Count my loot switch and What it
+// buttons (tools); the right is what grind.js hands in (right: What it
 // earned). The grass strip leads the card (2026-11-21), the steps and the lines that need you sit under both columns, then what
 // grind.js hands in as under (What you picked up, the full width). The drop columns left the page: drawCols stays, but cols is
 // never put on the page and nothing calls it.

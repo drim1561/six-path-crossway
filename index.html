@@ -7,6 +7,12 @@
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<script>
+// the Overlay's link to Your Path carries a character's stats (#builds/fighter?...): out of the address before any stats script can see it.
+// builds.js takeLink reads it from btLink
+window.btTakeLink = function () { if (/^#builds\//.test(location.hash)) { window.btLink = location.hash; history.replaceState(null, '', location.pathname + location.search + '#builds'); } };
+window.btTakeLink(); window.addEventListener('hashchange', window.btTakeLink);
+</script>
 <!-- Google Tag Manager (usage stats; GA4 is configured inside the container). Loads only after a Yes in the cookie bar (consent.js). -->
 <script>
 window.dataLayer = window.dataLayer || [];
@@ -136,10 +142,10 @@ window.BT_ERRORS = [];
   --r-slot: .5em; --r-slot-in: .36em;
   /* the December dress's snow (2026-12-01) */
   --snow: #fff; --snow-lo: #d5e8f5; --snow-e: #9fbdd4; --r-snow: 7px 9px 4px 5px;
-  /* Frosted Cabin (December): ice glass, its edge and faces, the dock, the candy cane and the gold of the best run and Count my loot */
+  /* Frosted Cabin (December): ice glass, its edge and faces, the dock, the candy cane and the gold of the best run */
   --ice: rgba(16, 42, 54, .72); --ice-dock: rgba(16, 42, 54, .6); --ice-e: rgba(226, 242, 255, .45); --ice-in: rgba(226, 242, 255, .1); --ice-div: rgba(226, 242, 255, .22);
   --ice-ink: #eef6ff; --ice-face: rgba(255, 255, 255, .12); --ice-face-hi: rgba(255, 255, 255, .2); --ice-face-lo: rgba(255, 255, 255, .08); --ice-shade: rgba(0, 0, 0, .45); --ups-scrim: rgba(0, 0, 0, .8);
-  --cane: #c8323c; --gold-edge: rgba(255, 214, 107, .7); --gold-pill: rgba(255, 214, 107, .13); --gold-glow: rgba(255, 214, 107, .3); --fs-mini: 11px;
+  --cane: #c8323c; --gold-edge: rgba(255, 214, 107, .7); --gold-pill: rgba(255, 214, 107, .13); --fs-mini: 11px;
   /* the pop-out's potion bottle (2026-11-26, mockup D): in em, so it scales with the panel */
   --fs-xs: 13px; --fs-tag: 14px; --fs-sm: 15px; --fs-nav: 16px; --fs-md: 17px; --fs-lg: 19px;
   --tt-s: 19px; --tt-m: 24px; --tt-sign: 25px; --tt-l: 30px; --tt-logo: 36px;
@@ -309,15 +315,12 @@ html.december:where(:not(.nl)) body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #
 /* the mob window: snow underfoot like the top ledge, in the same ice glass as the line under it */
 html.december .g-ground::before { height: 27px; background-image: url(sprites/xmas/snow.png); }
 html.december:where(:not(.nl)) body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-ground { border: 1px solid var(--ice-e); background: var(--ice); }
-/* Grind: no dotted trail and dots, the three steps as numbered dots on a frosted card, Count my loot as a soft gold pill */
+/* Grind: no dotted trail and dots, the three steps as numbered dots on a frosted card */
 html.december:where(:not(.nl)) body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-trail { border-left: 0; padding-left: 0; margin-left: 0; }
 html.december:where(:not(.nl)) body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-stop::before { content: none; }
 html.december:where(:not(.nl)) body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-steps { display: grid; gap: 6px; padding: 14px 18px; border: 1px solid var(--ice-e); border-radius: var(--r-win); background: var(--ice); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); list-style: none; counter-reset: step; }
 html.december:where(:not(.nl)) body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-steps li { display: flex; align-items: center; gap: 10px; padding: 0; counter-increment: step; }
 html.december:where(:not(.nl)) body:not(.only-grind, .g-ov, .g-pip, .g-setwin) #view-grind .g-steps li::before { content: counter(step); flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid var(--ice-e); border-radius: 50%; background: var(--ice-face-lo); color: var(--num-big); font: 700 var(--fs-xs) var(--font-num); }
-html.december :is(#g-loot, #ga-lootbtn) { padding: 2px 8px 2px 4px; border-radius: var(--r-pill); background: var(--gold-pill); box-shadow: 0 0 0 1px var(--gold-edge), 0 0 12px var(--gold-glow); }
-html.december #ga-lootbtn { padding: 6px 14px; }
-html.december #g-loot::after { content: "Recommended"; margin-left: 8px; color: var(--num-big); font: 700 var(--fs-mini) var(--font-body); }
 /* the best run: a faint gold wash and a thin gold edge in place of the words, which stay for screen readers */
 html.december .g-run.best { background-image: linear-gradient(90deg, var(--gold-pill), transparent 70%); box-shadow: inset 2px 0 0 var(--gold-edge); }
 html.december .g-run .g-bestw { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -405,6 +408,7 @@ body.g-pip .credit, body.g-ov .credit, body.g-setwin .credit { display: none; }
 .b-mine-card { color: var(--ink); font: 600 var(--fs-md) var(--font-body); text-align: left; cursor: pointer; }
 .b-mine-card:hover, .b-mine-card:focus-visible { border-color: var(--focus); }
 .b-mine-card[aria-pressed="true"] { border-color: var(--lime); }
+#b-linked { color: var(--muted); font: 600 var(--fs-sm) var(--font-body); }
 #b-msg { order: 8; margin: 0; padding: 0 4px; color: var(--ink); font: 600 var(--fs-sm) var(--font-body); }
 #b-msg:empty { display: none; }
 #b-msg.error { color: var(--bad); }
@@ -878,7 +882,6 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #ga-win .ga-mob { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; padding: 8px 0 6px; background: var(--card-lo); font: 700 var(--fs-md) var(--font-body); color: var(--ink); }
 #ga-win .ga-mob .g-mobs { color: var(--muted); font: 600 var(--fs-sm) var(--font-body); }
 #ga-win .g-nline, #ga-win .ga-noloot { margin: 10px 0 0; color: var(--muted); }
-#ga-win .ga-noloot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gap); }
 #ga-win .ga-noloot > * { margin: 0; }
 /* the monsters here, picture and name, over their drops */
 #ga-win .ga-mobrow { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 0 2px; }
@@ -1059,7 +1062,7 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 /* before a share the checks only list what will be read: no sign, nothing beside them, in line with the heading */
 .g-check li.idle::before { content: none; }
 .g-check li.idle { grid-template-columns: auto minmax(0, 1fr); }
-/* Count my loot: the switch and the bag's tabs under the reading checks, and the result card at the top of Session
+/* The bag's tabs under the reading checks, and the result card at the top of Session
    details (four even tiles, the session's Lemons and Meat, what was picked up). Every tile in a row is the same size */
 .g-bagcheck { margin-top: 8px; }
 .g-bagcheck li { grid-template-columns: 22px 52px minmax(0, 1fr); }
@@ -1125,7 +1128,6 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #view-grind .g-tots { border-block: 1px solid var(--at-line); }
 #view-grind :is(.g-nums, .g-res-lead, .g-sc-big) { padding-inline: 4px; background: none; border: 0; border-bottom: 1px solid var(--at-line); border-radius: 0; }
 #view-grind #g-pots td { border-top: 1px solid var(--at-line); }
-#view-grind .g-res-nudge { padding: 8px 4px; border: 0; border-block: 1px solid var(--at-line); }
 :is(#view-grind, #view-home) .g-at-sw button { margin: 0 2px 0 0; min-height: 25px; border: 1px solid var(--hair); border-radius: var(--r-b); background-color: transparent; color: var(--ink); font-weight: 500; }
 :is(#view-grind, #view-home) .g-at-sw button:hover { background-color: var(--hover); }
 #view-grind .g-classpick { padding: 2px 0; border: 0; }
@@ -1181,12 +1183,6 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 #view-grind .g-rundiv { width: 1px; height: 1.1em; background: var(--at-line); }
 #view-grind .g-gres { display: grid; gap: var(--gap); min-width: 0; }
 #view-grind .g-gres .g-res-grid { grid-template-columns: minmax(0, 1fr); }
-#view-grind .g-switch { display: inline-flex; align-items: center; gap: 10px; justify-self: start; margin: 0; padding: 2px 0; border: 0; background: none; color: var(--ink); font: 700 var(--fs-md) var(--font-body); cursor: pointer; }
-#view-grind .g-knob { position: relative; flex: none; width: 34px; height: 18px; border-radius: var(--r-pill); background: var(--page); box-shadow: inset 0 0 0 1px var(--hair); }
-#view-grind .g-knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: left .15s; }
-#view-grind .g-switch[aria-checked="true"] .g-knob { background: var(--lime); }
-#view-grind .g-switch[aria-checked="true"] .g-knob::after { left: 19px; background: var(--lime-ink); }
-#view-grind .g-switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 #view-grind .g-howc summary { cursor: pointer; color: var(--muted); font: 600 var(--fs-sm) var(--font-body); }
 #view-grind .g-fold { gap: 0; }
 #view-grind .g-foldhead { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 0 0 6px; border: 0; border-bottom: 1px solid var(--at-line); background: none; color: var(--ink); text-align: left; cursor: pointer; }
@@ -1382,7 +1378,7 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 .g-nowpad { display: grid; gap: var(--gap); min-width: 0; }
 .g-nowpad > * { min-width: 0; }
 /* the button row's grass hangs 6px above its buttons: with the row first under the title bar, the gap to the grass is the one 12px */
-.g-nowcard.fold .g-nowpad > :not(.k-tools):not(.k-sr):not(.g-gcols):not(.g-res-loot) { display: none; }   /* What you picked up is the run's record: a saved run keeps it (hidden stays hidden with Count my loot off) */
+.g-nowcard.fold .g-nowpad > :not(.k-tools):not(.k-sr):not(.g-gcols):not(.g-res-loot) { display: none; }   /* What you picked up is the run's record: a saved run keeps it (one that counted none stays hidden) */
 /* page G: the title bar and the button rows sit in the left column, so a fold keeps that column and drops the numbers and the right one */
 .g-nowcard.fold .g-gright, .g-nowcard.fold .g-gleft > .g-nums { display: none; }
 .g-nums { padding: 4px 12px; }
@@ -1540,7 +1536,6 @@ body:has(#view-grind:not([hidden]) #ga-win) .credit { margin: var(--gap) 240px 0
 .g-res-hr { font: 600 var(--fs-sm) var(--font-body); color: var(--muted); }
 .g-res-hr.pos, .g-res-hr.neg { color: var(--muted); }
 .g-res-sub { margin: 0; }
-.g-res-nudge { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 12px 8px; border: 2px dotted var(--dot); font: 600 var(--fs-md) var(--font-body); }
 .g-res-loot { min-width: 0; }
 .g-res-h { margin-bottom: 4px; font: 700 var(--fs-sm) var(--font-body); color: var(--muted); }
 .g-res-loot .k-row > .g-lc:last-child { text-align: right; font: 600 var(--fs-sm) var(--font-body); }
@@ -1841,6 +1836,7 @@ body.g-ov .g-strip[data-layout="tile"][data-tabs="1"] .g-top { padding-left: cal
 .g-strip[data-layout="tile"] .g-over { display: inline; margin-left: .3em; }
 .g-strip[data-layout="tile"] .g-k-exp .g-us { display: none; }
 .g-strip[data-layout="tile"] .g-k-exp .g-us.wait { display: inline; grid-column: 1 / -1; min-width: 0; white-space: normal; contain: inline-size; }
+.g-strip[data-layout="tile"] .g-k-exp :is(.g-kv:has(> .g-us.slow), .g-us.slow) { justify-self: stretch; }   /* a sentence: it wraps beside the dial, not a word a line */
 .g-parts, .g-town { grid-column: 1 / -1; font-size: .88em; line-height: 1.25; color: var(--muted); min-width: 0; }
 /* Profit's parts: Mesos, Loot and Potions, each a word over its number, three even columns */
 .g-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 .4em; text-align: center; white-space: nowrap; }
@@ -3737,8 +3733,8 @@ try { if (!window.sixPathApp && !Object.keys(localStorage).some(function (k) { r
   <ul class="how-todo">
     <li data-step="exp"><b>EXP</b><ol><li>On Grind, press Start and pick MapleStory.</li><li>Keep the EXP bar and your quickslots on screen, with nothing over the bottom of the game.</li></ol></li>
     <li data-step="potions"><b>Potions</b><ol><li>Put every potion you drink on a quickslot, and drink from there.</li><li>Keep the quickslot bar open. The little arrow at the bottom right of the game opens it.</li></ol></li>
-    <li data-step="mesos" hidden><b>Mesos</b><ol><li>Keep Count my loot on in Grind. Mesos count as you pick them up.</li><li>Keep the bottom right of the game clear.</li></ol></li>
-    <li data-step="loot" hidden><b>Loot</b><ol><li>Keep Count my loot on in Grind. Drops count as you pick them up.</li><li>Keep the bottom right of the game clear.</li></ol></li>
+    <li data-step="mesos" hidden><b>Mesos</b><ol><li>Mesos count as you pick them up.</li><li>Keep the bottom right of the game clear.</li></ol></li>
+    <li data-step="loot" hidden><b>Loot</b><ol><li>Drops count as you pick them up.</li><li>Keep the bottom right of the game clear.</li></ol></li>
   </ul>
   </section>
 
@@ -3746,7 +3742,7 @@ try { if (!window.sixPathApp && !Object.keys(localStorage).some(function (k) { r
   <h3>What each number means</h3>
   <div class="how-slipwrap">
   <div class="how-slip" data-mins="55" data-pct="26">
-    <div class="how-shead"><h4>Six Path <b>Crossway</b></h4><p>A sample run with made up numbers. Tap a line for its math.</p><p>55 min run · 3 min in town · 26% EXP · Count my loot on</p></div>
+    <div class="how-shead"><h4>Six Path <b>Crossway</b></h4><p>A sample run with made up numbers. Tap a line for its math.</p><p>55 min run · 3 min in town · 26% EXP</p></div>
     <div class="how-blk">
       <h4>Profit</h4>
       <details class="how-line"><summary><span class="how-ln">Picked up</span><span class="how-pic how-meso" aria-hidden="true"></span><span class="how-lv plus">+142,200</span></summary>
@@ -3757,11 +3753,11 @@ try { if (!window.sixPathApp && !Object.keys(localStorage).some(function (k) { r
         <div class="how-work"><p>What you spent in a shop on anything but the potions on your quickslots, like scrolls.</p></div></details>
       <details class="how-line"><summary><span class="how-ln">Potions drunk <small>240 Lemons</small></span><span class="how-pic how-lemon" aria-hidden="true"></span><span class="how-lv minus">−74,400</span></summary>
         <div class="how-work"><p>Counted off the numbers on your quickslots, each at the lowest shop price. Buy that potion on its own in a shop and the price follows what you really paid, or type your own in the Potions table. A quickslot potion you pick up comes off the cost.</p><span class="how-calc">240 × 310 = 74,400</span></div></details>
-      <details class="how-line"><summary><span class="how-ln">Loot kept <small>with Count my loot</small></span><span class="how-lv plus">+46,600</span></summary>
+      <details class="how-line"><summary><span class="how-ln">Loot kept</span><span class="how-lv plus">+46,600</span></summary>
         <div class="how-work"><p>What the game's pickup lines say you picked up, each item at its Free Market price, or its shop price when there isn't one. If you look through your bag, what changed between looks is used instead.</p><span class="how-calc">38 Etc drops × 900 + 1 scroll × 12,400 = 46,600</span></div></details>
       <div class="how-total"><span class="how-ln">Total</span><span class="how-lv">+143,000</span></div>
       <details class="how-line"><summary><span class="how-ln">Profit an hour</span><span class="how-lv">156,000</span></summary>
-        <div class="how-work"><p>The total over the time it covers: the whole run with Count my loot on, else your first bag look to your latest. Shows once that's 10 minutes.</p><span class="how-calc">143,000 ÷ 55 min × 60 = 156,000</span></div></details>
+        <div class="how-work"><p>The total over the time it covers: the whole run, or your first bag look to your latest when the pickup lines can't be read. Shows once that's 10 minutes.</p><span class="how-calc">143,000 ÷ 55 min × 60 = 156,000</span></div></details>
       <details class="how-line"><summary><span class="how-ln">Mesos per 1%</span><span class="how-lv">5,500</span></summary>
         <div class="how-work"><p>The total over the EXP you gained in the same time. Shows once you've gained 1%.</p><span class="how-calc">143,000 ÷ 26% = 5,500</span></div></details>
     </div>
@@ -3803,7 +3799,7 @@ try { if (!window.sixPathApp && !Object.keys(localStorage).some(function (k) { r
     </details>
     <details class="how-q" id="how-q-mesos"><summary>EXP counts, but mesos or loot don't</summary>
       <p>Mesos and loot are read from the pickup lines at the bottom right of the game.</p>
-      <ol><li>Turn on Count my loot in Grind.</li><li>Keep windows off the bottom right of the game.</li><li>If Grind says it can't read the lines at your window size, open your bag and flip through Equip, Use and Etc at the start and the end.</li></ol>
+      <ol><li>Keep windows off the bottom right of the game.</li><li>If Grind says it can't read the lines at your window size, open your bag and flip through Equip, Use and Etc at the start and the end.</li></ol>
     </details>
     <details class="how-q" id="how-q-potions"><summary>Potions don't count</summary>
       <p>Potions are counted off the numbers on your quickslots.</p>
@@ -3866,7 +3862,7 @@ try { if (!window.sixPathApp && !Object.keys(localStorage).some(function (k) { r
     <li><b>Community builds</b><span>The roads real players share in the Classic World Discord.</span></li>
     <li><b>Your character</b><span>It bends to the points you've already spent.</span></li>
   </ul>
-  <p class="small">Damage math uses meowdb's Classic formulas. Weapons we haven't checked say Estimated.</p>
+  <p class="small">Damage math uses the Classic formulas players have confirmed. Anything not confirmed yet says Estimated.</p>
   </section>
   <section id="how-also">
   <h3>Also here</h3>
@@ -4061,7 +4057,7 @@ const CONFIG = {
   heneFirst: true,
   discordInvite: 'https://discord.gg/nUc4QferBr',
   // which version is live, in every report: the date and a letter, bumped on every ship
-  version: '2026-12-24b',
+  version: '2026-12-24c',
   // where the Windows app downloads from (its releases page); Get the app shows on the site only once this is set
   appDownload: null,
 };
@@ -4904,9 +4900,9 @@ async function setSession(s) {
   if (window.Builds && window.Builds.refresh) window.Builds.refresh();
   if (window.Appraiser && window.Appraiser.refresh) window.Appraiser.refresh();
   // Grind's runs, record and All time are the player's: signing in or out anywhere on the page lists them again
+  sessionKnown = true;
   if (reporters.grind && reporters.grind.refresh) reporters.grind.refresh();
   if (boxesView) boxesView.refresh(s);
-  sessionKnown = true;
   if (viewNow() === 'home') { paintHome(); paintBoxes(); paintBoard(); paintRank(); } else if (rankFor !== rankUid()) { rankTell(''); if (rankSeen) rankRead(); }   // the pop-out's Home reads the names again
 }
 
@@ -4980,7 +4976,7 @@ function viewNow() {
   // the app opens on Home when no tab is asked for; the installed app's own start is site#grind (grind-app main.js START), so its
   // first load in a window's session is sent to #home below, and a #grind after that (a restored hash, a reload) is a real #grind
   const view = how ? 'how' : APP && !location.hash ? 'home' : { '#home': 'home', '#app': 'app', '#app/install': 'app', '#updates': 'updates', '#builds': PATH_ON ? 'builds' : 'how', '#appraiser': 'appraiser', '#grind': 'grind' }[location.hash]
-    || (/^#boxes(\/|$)/.test(location.hash) ? 'boxes' : /^#recipes(\/|$)/.test(location.hash) ? 'recipes' : GUIDES_ON && /^#guides(\/|$)/.test(location.hash) ? 'guides' : TIMER_ON ? 'timer' : location.hash && !/^#(access_token|error)=/.test(location.hash) ? 'how' : firstVisit() ? 'app' : 'home');   // the sign in's own # part is the plain address
+    || (PATH_ON && /^#builds\//.test(location.hash) ? 'builds' : /^#boxes(\/|$)/.test(location.hash) ? 'boxes' : /^#recipes(\/|$)/.test(location.hash) ? 'recipes' : GUIDES_ON && /^#guides(\/|$)/.test(location.hash) ? 'guides' : TIMER_ON ? 'timer' : location.hash && !/^#(access_token|error)=/.test(location.hash) ? 'how' : firstVisit() ? 'app' : 'home');   // the sign in's own # part is the plain address
   const tabs = appTabs();
   return tabs && !how && !tabs.includes(view) ? 'grind' : view;
 }
@@ -5015,7 +5011,7 @@ const guidesJob = () => { const j = location.hash.split('/')[2]; return ['fp', '
 let lastViewSent = null;
 // Anonymous button counts (names only, never anything typed or read): one delegated listener so the tabs' own code stays untouched.
 const TRACKED = [['#b-readbtn', 'read_from_game'], ['#b-savebtn', 'save_build'], ['#g-pop', 'pop_out'], ['#app-dl, #app-dl2', 'app_download'], ['#g-sharearea button', 'share_game_window'],
-  ['#g-loot', 'count_my_loot'], ['#flag', 'something_off']];
+  ['#flag', 'something_off']];
 document.addEventListener('click', e => {
   try {
     const t = e.target.closest && e.target.closest('button, [role=tab], a[href]');
@@ -5679,7 +5675,7 @@ function loadGrind() {
   const PICKUPS_ON = window.BT_PICKUPS !== false;
   const pickups = PICKUPS_ON ? Promise.all([script('pickup-lines.js'), json('pickup-templates.json')]).then(([, tpl]) => window.PickupLines.setTemplates(tpl)) : Promise.resolve();
   grindLoading = Promise.all([scripts, pickups, json('grind.json'), json('grind-pictures.json')]).then(([, , data, pictures]) => {
-    reporters.grind = window.Grind.mount($('grind-root'), { api, store, el, data, pictures, session: () => state.session, signIn: () => signIn(),
+    reporters.grind = window.Grind.mount($('grind-root'), { api, store, el, data, pictures, session: () => state.session, sessionKnown: () => sessionKnown, signIn: () => signIn(),
       signOut: () => api.signOut().catch(() => {}).then(() => setSession(null)), app: APP,
       // the flag on the pop out: the small report form, its pictures taken now
       report: (close, done) => loadFlag().then(() => window.Flag.quick({ api, el, config: CONFIG, view: 'grind', reporter: reporters.grind, game: window.Reader && window.Reader.grab ? window.Reader.grab() : null, gameAt: null, session: state.session, onDone: sent => { done(sent); close(); } })), appDownload: CONFIG.appDownload,

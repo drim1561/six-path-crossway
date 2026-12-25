@@ -1,12 +1,12 @@
 // Settings for the Grind panel: one panel, opened by ⚙ Settings on the panel's top strip. Shared code: on the site it sits
 // under the panel inside the pop-out (grind-overlay.js grows the window to fit it and shrinks it back); the Windows app
 // opens the same panel in its own small window and adds its own rows (o.app). It keeps no state of its own: grind.js owns
-// the layout, Count my loot, the map, who is signed in, See-through, Size and the app's two switches, and hands them in
+// the layout, the map, who is signed in, See-through, Size and the app's two switches, and hands them in
 // through update(), so Settings and the page always agree. Approved look: .superpowers/brainstorm/132005-1793697090/content/overlay-settings.html
-// window.GrindSettings = { build(o), picture(layout), updateLine(r) } -> build: { el, update({ layout, loot, byPerson, user, see, scale, onTop, pass }) };
+// window.GrindSettings = { build(o), picture(layout), updateLine(r) } -> build: { el, update({ layout, playful, user, see, scale, onTop, pass }) };
 //   picture: the little SVG of a layout (⇆ Layout's row on the panel uses them too)
 //   updateLine: the app's update check in words (the main window's version line)
-//   o = { el, app, layouts, onLayout(l), onLoot(on), onByPerson(on), onShareDrops(on), onRemoveDrops() -> a promise, onSignIn(), onSignOut(), onProfile(), onFull() (the app: its big window),
+//   o = { el, app, layouts, onLayout(l), onPlayful(on), onRemoveDrops() -> a promise, onSignIn(), onSignOut(), onProfile(), onFull() (the app: its big window),
 //         links: { builds }, onClose(), onReport() or null, onSee(v), onSize(scale), onTop(on), onPass(on), chat }; user { name, avatar }
 //   chat (the app's Maple Chat, else null): { onRemove() -> a promise, credits(el) -> the credits line }, the Remove Chat files row
 //   or null. With o.app (the app's bridge): See-through (25 to 100%), Size (60 to 160% by 10), Always on top of the game
@@ -78,22 +78,13 @@ function build(o) {
       el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Clicks pass through to the game', el('small', {}, 'Its buttons still take clicks')), A.pass));
   }
 
-  // Tracking: Count my loot, the same switch as the page's Count my loot button. This map stays on the page only (Rimmah,
-  // 2026-11-04: not needed here)
-  const loot = el('button', { type: 'button', id: 'g-set-loot', class: 'g-set-sw', 'aria-pressed': 'false', 'aria-label': 'Count my loot',
-    onclick: () => o.onLoot(loot.getAttribute('aria-pressed') !== 'true') });
-
-  // Party by person (spec 2026-12-13-by-person): one row a member in the Party section. Off, no rows and the party readers rest
-  const byPerson = el('button', { type: 'button', id: 'g-set-person', class: 'g-set-sw', 'aria-pressed': 'false', 'aria-label': 'Party by person',
-    onclick: () => o.onByPerson(byPerson.getAttribute('aria-pressed') !== 'true') });
-
+  // Tracking. Loot, party by person and sharing drops are always on (Rimmah, 2026-12-24), and this map stays on the page only
   // Playful lines (the light's little cheers, as the Overlay's)
   const playful = sw('g-set-playful', 'Playful lines', () => o.onPlayful(flip(playful)));
 
-  // Share my drops (spec 2026-12-18-community-drop-rates): a finished run's kills and pickups go into everyone's drop rates; Remove mine takes them back out
-  const shareDrops = sw('g-set-drops', 'Share my drops', () => o.onShareDrops(flip(shareDrops)));
+  // Shared drops (spec 2026-12-18-community-drop-rates): a finished run's kills and pickups go into everyone's drop rates; Remove mine takes them back out
   const dropSay = el('small', {}, 'Your kills and pickups help fill in the drop rates. No names are sent');
-  const dropRm = btn('Remove mine', () => { dropRm.disabled = true; Promise.resolve().then(() => o.onRemoveDrops()).then(() => { dropSay.textContent = 'Removed. New runs still count while this is on'; }, e => { dropSay.textContent = /Sign in/.test(e && e.message) ? 'Sign in first, then press Remove mine' : "Couldn't remove them. Try again"; }).then(() => { dropRm.disabled = false; }); });
+  const dropRm = btn('Remove mine', () => { dropRm.disabled = true; Promise.resolve().then(() => o.onRemoveDrops()).then(() => { dropSay.textContent = 'Removed. New runs still count while you are signed in'; }, e => { dropSay.textContent = /Sign in/.test(e && e.message) ? 'Sign in first, then press Remove mine' : "Couldn't remove them. Try again"; }).then(() => { dropRm.disabled = false; }); });
   dropRm.id = 'g-set-dropsrm';
 
   // You: who is signed in (the Discord picture, or the name's first letter), then the way to your record and the other tabs
@@ -131,10 +122,8 @@ function build(o) {
     el('div', { class: 'g-set-body' },
       section('g-set-ov', 'Overlay', el('div', { class: 'g-set-pics' }, pics), ...appRows),
       section('g-set-tr', 'Tracking',
-        el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Count my loot', el('small', {}, 'Counts your drops and mesos as you pick them up')), loot),
-        el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Party by person', el('small', {}, 'Who counts in your EXP split right now')), byPerson),
         el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Playful lines', el('small', {}, 'A little cheer beside the light when you level up, find a new map or fill a stamp.')), playful),
-        el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Share my drops', dropSay), dropRm, shareDrops)),
+        el('div', { class: 'g-set-row' }, el('span', { class: 'g-set-lbl' }, 'Shared drops', dropSay), dropRm)),
       chatRow,
       section('g-set-you', 'You', who,
         el('div', { class: 'g-set-links' }, btn('Open my profile', () => o.onProfile(), 'k'), btn('Builds ↗', open(o.links.builds)),
@@ -146,10 +135,7 @@ function build(o) {
   let userKey;   // who You was last drawn for, so a picture isn't fetched again on every update
   function update(s) {
     for (const p of pics) p.setAttribute('aria-pressed', String(p.dataset.l === s.layout));
-    loot.setAttribute('aria-pressed', String(!!s.loot));
-    byPerson.setAttribute('aria-pressed', String(s.byPerson !== false));
     playful.setAttribute('aria-pressed', String(s.playful !== false));
-    shareDrops.setAttribute('aria-pressed', String(s.shareDrops !== false));
     const key = s.user ? s.user.name + '\n' + (s.user.avatar || '') : '';
     if (key !== userKey) { userKey = key; drawYou(s.user); }
     if (app) {
