@@ -4,6 +4,7 @@
 //
 // The page posts JSON { id, min: { watk: 8 }, history: true }: a game item id, up to three stats with the least you want of each, and
 // whether it wants the 14 day line, and optionally the player's sign in token. The answer is { unknown, usual, common, cheapest, listed, sellers, full, sold, shops, found, past, line, asOf } or { error, slow }.
+// With sort: 'new' the shops sent are the ones HeneFM saw last, newest first. HeneFM only gives the 100 cheapest listings, so it's the newest of those. Everything else is the same.
 // asOf: when HeneFM's own figures are from, in ms, null when it didn't say. Its shop checks pause now and then, and then its prices are from an earlier day.
 // Or { favs: [{ id, min }] }, one to ten, for its Favorites table (2026-12-18-prices-favorites-design.md). The answer is { rows: [{ usual, common, cheapest, shops,
 // more, ago }] } in the order sent: null is a number that didn't come, 0 is really none, more is all 100 listings came so there can be more shops, ago is minutes.
@@ -132,7 +133,8 @@ export async function handleFm(request, env, deps = {}) {
   const all = Array.isArray(list.listings) ? list.listings : [], shops = new Map();
   for (const x of all) {
     const has = x.stats || {}, same = JSON.stringify([x.shopId, x.price, Object.entries(has).sort()]), had = shops.get(same);
-    if (had) had.n += x.quantity; else shops.set(same, { price: x.price, n: x.quantity, stats: has, seller: x.seller, ch: x.channel, room: x.room, ago: Math.max(0, Math.round((t - Date.parse(x.seenAt)) / MIN)) });
+    const seen = Date.parse(x.seenAt), ago = seen ? Math.max(0, Math.round((t - seen) / MIN)) : Infinity;   // (null once it's JSON)
+    if (had) { had.n += x.quantity; had.ago = Math.min(had.ago, ago); } else shops.set(same, { price: x.price, n: x.quantity, stats: has, seller: x.seller, ch: x.channel, room: x.room, ago });
   }
   const rows = [...shops.values()].sort((a, b) => a.price - b.price), full = all.length >= ASKED, common = price.match === 'most_listed';
   const sold = price.sold24h || {};
@@ -144,7 +146,7 @@ export async function handleFm(request, env, deps = {}) {
     cheapest: rows.length ? rows[0].price : price.cheapestPrice ?? null,
     // (for the same reason the most listed version's sellers don't stand for all of them)
     listed: common ? all.length : price.listings || 0, sellers: common ? new Set(all.map(x => x.shopId)).size : price.sellers || 0, full,
-    sold: sold.count || 0, shops: rows.slice(0, SHOWN), found: rows.length,
+    sold: sold.count || 0, shops: (body.sort === 'new' ? [...rows].sort((a, b) => a.ago - b.ago) : rows).slice(0, SHOWN), found: rows.length,
     past: want.length > 0 && full && (price.listings || 0) > all.length,
     line: line && Array.isArray(line.asking) ? line.asking.map(d => [Math.round(Date.parse(d.day) / 864e5), Math.round(d.medianAsk)]).filter(d => d[0] >= Math.floor(t / 864e5) - LINE_DAYS) : null,
     // days with sales, newest first: [day, items sold, median, lowest, highest]; null when the history didn't come
